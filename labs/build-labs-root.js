@@ -17,6 +17,8 @@ const output = path.join(root, "dist-labs-root");
 const routeOutput = path.join(output, "routemap");
 const topFruitSource = path.join(labs, "top-fruit-source");
 const topFruitOutput = path.join(output, "top-fruit");
+const shpiffySource = path.join(labs, "shpiffy-source");
+const shpiffyOutput = path.join(output, "shpiffy");
 const files = ["index.html", "styles.css", "accessibility.css", "accessibility.js", "map.js", "manifest.webmanifest", "service-worker.js"];
 const directories = ["assets", "roads_package", "scripts", "trips"];
 const excluded = [
@@ -33,6 +35,8 @@ function insideProject(target) {
 if (!insideProject(output)) throw new Error("Labs output must remain inside the project.");
 if (!fs.existsSync(source)) throw new Error("Route Map Labs source is missing.");
 if (!fs.existsSync(path.join(cakeSource, "cake", "index.html"))) throw new Error("Cake Labs snapshot is missing.");
+if (!fs.existsSync(path.join(shpiffySource, "index.html"))) throw new Error("Shpiffy Labs snapshot is missing.");
+if (!insideProject(shpiffyOutput)) throw new Error("Shpiffy Labs output must remain inside the project.");
 if (!insideProject(cakeOutput)) throw new Error("Cake Labs output must remain inside the project.");
 
 fs.rmSync(output, { recursive: true, force: true, maxRetries: 5, retryDelay: 1000 });
@@ -40,6 +44,7 @@ fs.mkdirSync(routeOutput, { recursive: true });
 fs.copyFileSync(path.join(labs, "index.html"), path.join(output, "index.html"));
 fs.copyFileSync(path.join(labs, "styles.css"), path.join(output, "styles.css"));
 fs.cpSync(path.join(cakeSource, "cake"), cakeOutput, { recursive: true });
+fs.cpSync(shpiffySource, shpiffyOutput, { recursive: true });
 for (const file of ["_headers", "_redirects"]) {
   fs.copyFileSync(path.join(cakeSource, file), path.join(output, file));
 }
@@ -48,6 +53,7 @@ for (const file of ["_headers", "_redirects"]) {
   const rules = fs.readFileSync(path.join(topFruitSource, file), "utf8");
   fs.appendFileSync(path.join(output, file), `\n${rules}`, "utf8");
 }
+fs.appendFileSync(path.join(output, "_redirects"), "\n/shpiffy /shpiffy/ 301\n", "utf8");
 // TOP FRUIT is shown only behind a password. A small gatekeeper (labs/top-fruit-gate) asks for it, then forwards
 // to a private Pages project, so the client's photos are not stored in this public repository. _routes.json makes
 // it run only for /top-fruit and /top-fruit/*; every other Labs page is served exactly as before.
@@ -91,7 +97,7 @@ globalThis.RV_RUNTIME_CONFIG = Object.freeze({
 `;
 fs.writeFileSync(path.join(routeOutput, "scripts", "config", "runtime-config.js"), runtimeConfig, "utf8");
 
-const readme = `# Matt Hall Labs build\n\n- / is the Labs landing page.\n- /routemap/ is the Route Map browser-local sandbox.\n- /cake/ is a generated public snapshot of the Cake studio. Its authoritative source is https://github.com/WalkthroughWimps/cake.\n- /top-fruit/ is behind a password (labs/top-fruit-gate). With the password it shows a private preview of a wholesale candy website with no inquiry or purchase integration; without it, nothing is shown.\n- Cake's route-scoped headers and redirects are retained. The host 404 is a generic Labs page so it does not brand unrelated missing routes as Cake pages.\n- Tracker is intentionally not bundled here; its public demo deploys separately.\n- The demos contain no Cloudflare admin route, GitHub credential, or server write path.\n`;
+const readme = `# Matt Hall Labs build\n\n- / is the Labs landing page.\n- /routemap/ is the Route Map browser-local sandbox.\n- /cake/ is a generated public snapshot of the Cake studio. Its authoritative source is https://github.com/WalkthroughWimps/cake.\n- /top-fruit/ is behind a password (labs/top-fruit-gate). With the password it shows a private preview of a wholesale candy website with no inquiry or purchase integration; without it, nothing is shown.\n- /shpiffy/ is a public storefront prototype. Checkout, account access and request forms are simulated in the browser.\n- Cake's route-scoped headers and redirects are retained. The host 404 is a generic Labs page so it does not brand unrelated missing routes as Cake pages.\n- Tracker is intentionally not bundled here; its public demo deploys separately.\n- The demos contain no Cloudflare admin route, GitHub credential, or server write path.\n`;
 fs.writeFileSync(path.join(output, "README-LABS-DEPLOYMENT.md"), readme, "utf8");
 
 console.log(`Labs package ready: ${output}`);
