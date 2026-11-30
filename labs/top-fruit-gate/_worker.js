@@ -16,6 +16,8 @@
 
 const PREFIX = '/top-fruit'
 const INQUIRY_PATH = PREFIX + '/api/wholesale-inquiry'
+const TRACKER_PATH = PREFIX + '/staff/inquiries/'
+const TRACKER_COOKIE = '__Secure-top-fruit-staff'
 const LABS_ORIGIN = 'https://labs.matthallportfolio.com'
 const DEFAULT_UPSTREAM = 'https://top-fruit-private.pages.dev'
 
@@ -39,8 +41,9 @@ export default {
     if (!env.TOP_FRUIT_PASSWORD || !env.TOP_FRUIT_UPSTREAM_KEY) {
       return new Response('This preview is not set up yet.', { status: 503, headers: quiet })
     }
-    const inquiry = url.pathname === INQUIRY_PATH && request.method === 'POST'
-    if (!inquiry && request.method !== 'GET' && request.method !== 'HEAD') {
+    const tracker = url.pathname === TRACKER_PATH
+    const write = request.method === 'POST' && (url.pathname === INQUIRY_PATH || tracker)
+    if (!write && request.method !== 'GET' && request.method !== 'HEAD') {
       return new Response('Method not allowed', { status: 405, headers: { ...quiet, Allow: 'GET, HEAD' } })
     }
 
@@ -60,7 +63,7 @@ export default {
       })
     }
 
-    if (inquiry && (url.origin !== LABS_ORIGIN || request.headers.get('Origin') !== LABS_ORIGIN)) {
+    if ((tracker && url.origin !== LABS_ORIGIN) || (write && (url.origin !== LABS_ORIGIN || request.headers.get('Origin') !== LABS_ORIGIN))) {
       return new Response('Forbidden', { status: 403, headers: quiet })
     }
 
@@ -72,17 +75,21 @@ export default {
     for (const name of ['Accept', 'Accept-Encoding', 'Accept-Language', 'Range']) {
       if (request.headers.has(name)) headers.set(name, request.headers.get(name))
     }
-    if (inquiry) {
+    if (tracker) {
+      const session = (request.headers.get('Cookie') ?? '').match(/(?:^|;\s*)__Secure-top-fruit-staff=([a-f0-9]{64})(?:;|$)/)?.[1]
+      if (session) headers.set('Cookie', TRACKER_COOKIE + '=' + session)
+    }
+    if (write) {
       headers.set('Origin', LABS_ORIGIN)
       headers.set('Content-Type', request.headers.get('Content-Type') ?? '')
     }
     const response = await fetch(new URL(url.pathname + url.search, upstream), {
-      method: request.method, headers, redirect: 'manual', body: inquiry ? request.body : undefined,
+      method: request.method, headers, redirect: 'manual', body: write ? request.body : undefined,
     })
 
     const out = new Response(response.body, response)
     out.headers.set('Cache-Control', 'private, no-store')
-    out.headers.delete('Set-Cookie')
+    if (!tracker || !out.headers.get('Set-Cookie')?.startsWith(TRACKER_COOKIE + '=')) out.headers.delete('Set-Cookie')
     const location = out.headers.get('Location') // keep any redirect on this address, not the private one
     if (location) out.headers.set('Location', location.replace(upstream.origin, url.origin))
     return out
