@@ -15,6 +15,8 @@
 // /top-fruit and /top-fruit/*. Every other Labs page is served exactly as before.
 
 const PREFIX = '/top-fruit'
+const INQUIRY_PATH = PREFIX + '/api/wholesale-inquiry'
+const LABS_ORIGIN = 'https://labs.matthallportfolio.com'
 const DEFAULT_UPSTREAM = 'https://top-fruit-private.pages.dev'
 
 // Compare two strings without revealing, through timing, how much of them matched.
@@ -37,7 +39,8 @@ export default {
     if (!env.TOP_FRUIT_PASSWORD || !env.TOP_FRUIT_UPSTREAM_KEY) {
       return new Response('This preview is not set up yet.', { status: 503, headers: quiet })
     }
-    if (request.method !== 'GET' && request.method !== 'HEAD') {
+    const inquiry = url.pathname === INQUIRY_PATH && request.method === 'POST'
+    if (!inquiry && request.method !== 'GET' && request.method !== 'HEAD') {
       return new Response('Method not allowed', { status: 405, headers: { ...quiet, Allow: 'GET, HEAD' } })
     }
 
@@ -57,6 +60,10 @@ export default {
       })
     }
 
+    if (inquiry && (url.origin !== LABS_ORIGIN || request.headers.get('Origin') !== LABS_ORIGIN)) {
+      return new Response('Forbidden', { status: 403, headers: quiet })
+    }
+
     if (url.pathname === PREFIX) return new Response(null, { status: 301, headers: { Location: `${PREFIX}/${url.search}`, ...quiet } })
 
     // 2. Forward to the private project, with its key.
@@ -65,7 +72,13 @@ export default {
     for (const name of ['Accept', 'Accept-Encoding', 'Accept-Language', 'Range']) {
       if (request.headers.has(name)) headers.set(name, request.headers.get(name))
     }
-    const response = await fetch(new URL(url.pathname + url.search, upstream), { method: request.method, headers, redirect: 'manual' })
+    if (inquiry) {
+      headers.set('Origin', LABS_ORIGIN)
+      headers.set('Content-Type', request.headers.get('Content-Type') ?? '')
+    }
+    const response = await fetch(new URL(url.pathname + url.search, upstream), {
+      method: request.method, headers, redirect: 'manual', body: inquiry ? request.body : undefined,
+    })
 
     const out = new Response(response.body, response)
     out.headers.set('Cache-Control', 'private, no-store')
