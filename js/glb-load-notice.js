@@ -7,7 +7,8 @@ let notice = null;
 let hideTimer = 0;
 
 export function isGlbLoadNoticeEnabled() {
-  return localPreferences.getItem(SETTING_KEY) !== '0';
+  // Off unless switched on from the Debug panel.
+  return localPreferences.getItem(SETTING_KEY) === '1';
 }
 
 function hideGlbLoadNotice() {

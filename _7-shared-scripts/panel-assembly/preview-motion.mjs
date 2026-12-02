@@ -311,7 +311,7 @@ export class PanelMotion {
     panel.clickTo = Number(panel.clicked);
     panel.clickProgress = this.reducedMotion||immediate ? 1 : 0;
     this._applyMorph(panel);
-    this.rig.updateTransforms();
+    if(this._batchDepth)this._batchTransforms=true;else this.rig.updateTransforms();
     this.onDisplayChange?.(panelId,{preserveVisible});
     this._changed();
     return true;
@@ -381,6 +381,15 @@ export class PanelMotion {
       this.alignCard(id,next?clickedSide:clickedSide==='icon'?'name':'icon');
     }
     return true;
+  }
+  /** Change every card's shape and leave each showing the side it shows now. */
+  toggleShapeKeepSide(){
+    if(!this.focused||!this._safeOptions(this.rig.options))return false;
+    // Shape and side are paired through the clicked-side mapping; inverting the
+    // mapping alongside every shape keeps that pairing without any flip.
+    this.clickedSide=this._clickedSideMapping()==='icon'?'name':'icon';
+    for(const [id,panel] of this.panels)if(panel.record.axes)this.setClicked(id,!panel.clicked,{preserveVisible:true});
+    this._changed();return true;
   }
   toggleDisplayBaselineAnimated(){
     if(!this.focused||!this._safeOptions(this.rig.options))return false;
@@ -552,7 +561,21 @@ export class PanelMotion {
     focused:this.focused,autoFocus:this.autoFocus,active:[...this.active.keys()],queued:[...this.queue.keys()],righting:[...this.righting.keys()],
     reducedMotion:this.reducedMotion,paused:this.paused};}
   subscribe(listener){this.changeListeners.add(listener);return()=>this.changeListeners.delete(listener);}
-  _changed() {const status=this.getStatus();this.onChange?.(status);for(const listener of this.changeListeners)listener(status);}
+  /**
+   * Run a bulk card change with one rig transform update and one change
+   * broadcast at the end, instead of one per card (about 18 ms for 21 cards).
+   */
+  batch(fn){
+    this._batchDepth=(this._batchDepth||0)+1;
+    try{return fn();}
+    finally{
+      if(--this._batchDepth===0){
+        if(this._batchTransforms){this._batchTransforms=false;this.rig.updateTransforms();}
+        if(this._batchChanged){this._batchChanged=false;this._changed();}
+      }
+    }
+  }
+  _changed() {if(this._batchDepth){this._batchChanged=true;return;}const status=this.getStatus();this.onChange?.(status);for(const listener of this.changeListeners)listener(status);}
   dispose() {this.queue.clear();this.active.clear();this.righting.clear();this.rig.canApplyOptions=this.previousOptionGuard;for(const panel of this.panels.values()){
     panel.pivot.quaternion.copy(panel.restQuaternion);panel.pivot.position.copy(panel.restPosition);
     panel.baseQuaternion.copy(panel.restQuaternion);panel.tiltQuaternion.identity();

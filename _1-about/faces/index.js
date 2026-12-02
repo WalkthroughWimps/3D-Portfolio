@@ -52,21 +52,25 @@ export function createFaceRegistry(options) {
       });
       const findNode = name => nodes.get(name) || nodes.get(`${name} Export`) || null;
       try {
-        const version = ++attachVersion, readiness = [];
+        const version = ++attachVersion, readiness = [], byFace = new Map();
         layout = createFaceLayout(context.cube, context.gltf);
         mountRings = createFaceMountRings(layout, findNode);
         for (const id of attachOrder) {
           const face = faces.get(id);
           const result = face.attach?.({...context, cube: layout.space(face.id),
             authoredSpace: layout.space(face.id), physicalCube: context.cube, layout, findNode});
-          if (result?.then) readiness.push(Promise.resolve(result).then(() => {
-            if (!disposed && version === attachVersion && (suspended || disabled.has(face.id))) face.suspend?.();
-          }));
+          if (result?.then) {
+            const ready = Promise.resolve(result).then(() => {
+              if (!disposed && version === attachVersion && (suspended || disabled.has(face.id))) face.suspend?.();
+            });
+            readiness.push(ready); byFace.set(id, ready);
+          }
         }
         travel.attach({...context, layout}); speakers.attach(faces); backings.attach(); interior.attach({...context, layout});
         mountRings.applySettings(settingsSnapshot);
         attached = true;
-        return Promise.all(readiness);
+        // Resolves when every face is ready; byFace lets the host wait for one.
+        return Object.assign(Promise.all(readiness), {byFace});
       }
       catch (error) { detach(); throw error; }
     },

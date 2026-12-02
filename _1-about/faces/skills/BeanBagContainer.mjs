@@ -104,13 +104,12 @@ export function createBeanBagContainer({assembly, camera, canvas, supply, visual
   const backingMeshes=[];backing.traverse(node=>{if(node.isMesh)backingMeshes.push(node);});
   root.updateWorldMatrix(true,false);backing.updateWorldMatrix(true,true);
   const rootInverse=root.matrixWorld.clone().invert();
-  const origin=new THREE.Vector3(),worldDirection=new THREE.Vector3(0,0,-1).transformDirection(root.matrixWorld);
-  const surfaceRay=new THREE.Raycaster();surfaceRay.far=4;
-  function skinZ(x,y){
-    origin.set(x,y,2).applyMatrix4(root.matrixWorld);surfaceRay.set(origin,worldDirection);
-    const hit=surfaceRay.intersectObjects(backingMeshes,false)[0];
-    return hit?hit.point.clone().applyMatrix4(rootInverse).z:null;
-  }
+  // Each sample looks straight down the mount's -z axis from z=2 (4 units deep),
+  // so a 2D lookup over the backing's triangles finds the same first surface
+  // as a Raycaster. The fold path takes ~15,000 samples; raycasting them all
+  // held up the page for seconds.
+  const zScale=new THREE.Vector3().setFromMatrixColumn(root.matrixWorld,2).length()||1;
+  const skinZ=createBackingDepthLookup(backingMeshes,rootInverse,{top:2,depth:4/zScale});
   const clearanceSamples=[];
   for(let i=0;i<=16;i++)for(let j=0;j<=6;j++){
     const u=i/8-1,v=j/6;
@@ -217,5 +216,52 @@ export function createBeanBagContainer({assembly, camera, canvas, supply, visual
     onCatch(){catchPulse=1;},onDestroy(){sadTime=2.6;sad=Math.max(sad,.2);},
     suspend(){suspended=true;},resume(){suspended=false;update(0);},
     dispose(){if(disposed)return;disposed=true;unsubscribe();root.removeFromParent();resources.forEach(resource=>resource.dispose());resources.clear();}
+  };
+}
+
+/**
+ * Finds the highest backing surface below (x, y) in a local frame, looking down
+ * -z from `top` through at most `depth`: what a Raycaster would hit first.
+ * Triangles are moved into that frame once and binned by x. Faces count from
+ * both sides, matching the double-sided backing material.
+ */
+export function createBackingDepthLookup(meshes, toLocal, {top = 2, depth = 4} = {}) {
+  const coords = [], matrix = new THREE.Matrix4(), point = new THREE.Vector3();
+  for (const mesh of meshes) {
+    mesh.updateWorldMatrix(true, false);
+    matrix.multiplyMatrices(toLocal, mesh.matrixWorld);
+    const position = mesh.geometry.attributes.position, index = mesh.geometry.index;
+    const count = index ? index.count : position.count;
+    for (let i = 0; i + 2 < count; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        point.fromBufferAttribute(position, index ? index.getX(i + k) : i + k).applyMatrix4(matrix);
+        coords.push(point.x, point.y, point.z);
+      }
+    }
+  }
+  const triangles = coords.length / 9;
+  let minX = Infinity, maxX = -Infinity;
+  for (let i = 0; i < coords.length; i += 3) { minX = Math.min(minX, coords[i]); maxX = Math.max(maxX, coords[i]); }
+  const binCount = Math.max(1, Math.min(256, Math.ceil(Math.sqrt(triangles)))), width = (maxX - minX) / binCount || 1;
+  const bins = Array.from({length: binCount}, () => []);
+  const binOf = x => Math.min(binCount - 1, Math.max(0, Math.floor((x - minX) / width)));
+  for (let t = 0; t < triangles; t++) {
+    const o = t * 9, xs = [coords[o], coords[o + 3], coords[o + 6]];
+    for (let b = binOf(Math.min(...xs)), last = binOf(Math.max(...xs)); b <= last; b++) bins[b].push(o);
+  }
+  const bottom = top - depth, EPS = 1e-9;
+  return (x, y) => {
+    if (x < minX - EPS || x > maxX + EPS) return null;
+    let best = null;
+    for (const o of bins[binOf(x)]) {
+      const ax = coords[o], ay = coords[o + 1], bx = coords[o + 3], by = coords[o + 4], cx = coords[o + 6], cy = coords[o + 7];
+      const d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+      if (Math.abs(d) < 1e-14) continue;
+      const l1 = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d, l2 = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d, l3 = 1 - l1 - l2;
+      if (l1 < -EPS || l2 < -EPS || l3 < -EPS) continue;
+      const z = l1 * coords[o + 2] + l2 * coords[o + 5] + l3 * coords[o + 8];
+      if (z <= top && z >= bottom && (best === null || z > best)) best = z;
+    }
+    return best;
   };
 }

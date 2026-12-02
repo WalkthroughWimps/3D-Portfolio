@@ -42,13 +42,11 @@ export function createRefsFace({focusFace = () => {}} = {}) {
   const model = createModelFace({id: 'refs', backingName: 'back.refs'});
   let board = null, controls = null, mounted = false, host = null, mount = null, restAnchorDepth = 0;
   let enabled = true, suspended = false, upright = true, reduced = false, roll = 0, rollTarget = 0, lastRaw = null;
-  let wasFocused = false, focusKnown = false;
   let rimLocalY = -REFS_LAYOUT.labelOffset;
   let pointerEvents = null, pointerDown = null, lastDoorTap = 0;
   let operationDrag = null, lastOperationTap = 0;
   const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
   const inverse = new THREE.Matrix4(), screenRight = new THREE.Vector3(), cameraNormal = new THREE.Vector3();
-  const travelBase = new THREE.Vector3(), travelNormal = new THREE.Vector3();
   // Suspension freezes feature activity during cube entrance; it must not hide
   // the About face itself, which is already mounted and should travel with it.
   function show() { if (board?.root) board.root.visible = enabled; }
@@ -64,7 +62,7 @@ export function createRefsFace({focusFace = () => {}} = {}) {
     controls?.dispose(); controls = null;
     if (mounted) board?.root?.removeFromParent();
     board?.dispose(); board = null; mounted = false; host = mount = null;
-    roll = rollTarget = 0; lastRaw = null; wasFocused = focusKnown = false;
+    roll = rollTarget = 0; lastRaw = null;
     model.detach();
   }
   function inside(point, contour) {
@@ -254,9 +252,9 @@ export function createRefsFace({focusFace = () => {}} = {}) {
       mount = frame.mount;
       board.root.position.copy(frame.position);
       board.root.quaternion.copy(frame.quaternion);
-      travelBase.copy(frame.position);
-      travelNormal.set(...mount.normal).normalize();
-      board.setFocused(false);
+      // The doors stay open: closing them whenever the face turns away and
+      // reopening on return read as the face jumping between states.
+      board.setFocused(true);
       board.settlePresentation();
       restAnchorDepth = frame.position.dot(new THREE.Vector3(...mount.normal));
       context.cube.add(board.root); mounted = true;
@@ -279,14 +277,6 @@ export function createRefsFace({focusFace = () => {}} = {}) {
       host.camera.updateWorldMatrix(true, false);
       inverse.copy(board.root.matrixWorld).invert();
       cameraNormal.setFromMatrixColumn(host.camera.matrixWorld, 2).transformDirection(inverse);
-      const facing = cameraNormal.y < -.82;
-      if (facing) focusKnown = true;
-      const travel = board.root.position.clone().sub(travelBase).dot(travelNormal);
-      const travelComplete = facing ? travel >= .0895 : travel <= .0005;
-      if (focusKnown && travelComplete && facing !== wasFocused) {
-        board.setFocused(facing);
-        wasFocused = facing;
-      }
       if (!upright) { roll = rollTarget = 0; lastRaw = null; board.carrier.rotation.y = 0; return; }
       screenRight.setFromMatrixColumn(host.camera.matrixWorld, 0).transformDirection(inverse);
       // A rear or edge-on view offers no stable screen-up heading.

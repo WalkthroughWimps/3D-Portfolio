@@ -126,7 +126,9 @@ export function createPanelAssembly({model,gltf,manifest,renderer,camera,physica
   }
   const cornerActions={
     'set-all-unclicked':()=>motion.normalizeAllClicked(false),'set-all-clicked':()=>motion.normalizeAllClicked(true),
-    'show-names-or-icons':()=>motion.toggleDisplayBaselineAnimated(),'toggle-clicked':()=>motion.invertClicked()};
+    // Bottom-left flips every card and keeps its shape; bottom-right reshapes
+    // every card and keeps the side it shows.
+    'show-names-or-icons':()=>motion.toggleDisplayBaselineAnimated(),'toggle-clicked':()=>motion.toggleShapeKeepSide()};
   assembly.getCornerActions=getCornerActions;motion.getCornerActions=getCornerActions;
   const cornerArtwork=new CornerActionArtwork({motion,manifest,getCornerActions,onChange:()=>assembly.requestRender?.()});assembly.cornerArtwork=cornerArtwork;
   if(interactive)assembly.input=mountPanelInput({renderer,camera,motion,model,physicalCube,manifest,findRawNode,onSelect,onFastPass:surprise,
@@ -154,10 +156,12 @@ export function createPanelAssembly({model,gltf,manifest,renderer,camera,physica
   }
   function requestCornerAction(id){
     const action=getCornerActions()[id];
-    if(disposed||!action||isCornerActionBusy()||!motion.focused||motion.paused||!rig.isPanelVisible(id))return false;
+    // No busy lock: each action retargets cards already turning or reshaping,
+    // so a press is honoured at any time instead of after a cooldown.
+    if(disposed||!action||!motion.focused||motion.paused||!rig.isPanelVisible(id))return false;
     cornerAction={starting:true,flips:true,panelIds:manifest.squarePanels.map(panel=>panel.panelId)};
     try{
-      if(cornerActions[action]()===false){cornerAction=null;return false;}
+      if(motion.batch(()=>cornerActions[action]())===false){cornerAction=null;return false;}
       cornerAction.starting=false;assembly.requestRender?.();return true;
     }catch(error){cornerAction=null;throw error;}
   }

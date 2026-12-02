@@ -62,7 +62,7 @@ export function enhanceHeader(root = document, settings, { signal } = {}) {
   if (header && gear) {
     gearParent = gear.parentNode; gearNext = gear.nextSibling;
     gearHost = root.createElement('div'); gearHost.className = 'header-gear';
-    gearHost.append(gear); root.body.append(gearHost, betaLabel);
+    gearHost.append(gear); root.body.append(gearHost); // The IN BETA label is no longer shown.
   } else if (!header) {
     // The Start page has no shared header or Settings icon.
     gearHost = root.createElement('div');
@@ -77,7 +77,7 @@ export function enhanceHeader(root = document, settings, { signal } = {}) {
     image.alt = '';
     startGear.append(image);
     gearHost.append(startGear);
-    root.body.append(gearHost, betaLabel);
+    root.body.append(gearHost); // The IN BETA label is no longer shown.
   }
   const dock = root.createElement('aside');
   dock.className = 'header-utility-dock';

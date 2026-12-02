@@ -180,6 +180,8 @@ let entrance = null;
 const entranceHome = new THREE.Vector3();
 const entranceHomeScale = new THREE.Vector3(1, 1, 1);
 let entranceFacesHeld = false;
+// Long enough to read as a deliberate reveal, short enough not to keep visitors waiting.
+const ENTRANCE_MS = 2000;
 let faceSnap=false;
 let lockedRotation=false, faceRotation=false, showFaceArrows=false, arrowSpeed=1;
 const lockedBase = new THREE.Quaternion();
@@ -302,7 +304,7 @@ if (location.hostname === '127.0.0.1' && new URLSearchParams(location.search).ha
       return {object: lastFocusHit?.name || null, pointer: lastFocusHit ? {x: lastFocusHit.x, y: lastFocusHit.y} : null,
         anchor, target, active: Boolean(activeSurfaceFocus),
         errorPixels: anchor && target ? Math.hypot(anchor.x - target.x, anchor.y - target.y) : null};
-    }, suspend, resume, dispose };
+    }, cullFaces: () => cullTurnedAwayFaces(), suspend, resume, dispose };
 function focusFace(mount, poiOptions = null) {
   if (!cube || disposed || suspended) return false;
   finishEntrance();
@@ -920,13 +922,21 @@ async function loadCube() {
       rotationEnvelope = Math.max(rotationEnvelope, panel.center.clone().add(assembly.rig.lift).length() + panel.radius);
     }
     updateZoomLimit();
-    await facesReady;
+    // Wait only for the face the cube opens on; the others keep loading behind
+    // it (held suspended until the entrance ends) instead of delaying it.
+    const requestedFace = new URLSearchParams(location.search).get('face');
+    const firstFace = requestedFace || 'refs', loadedScene = gltf.scene;
+    void facesReady.then(() => {
+      if (!disposed && cube === loadedScene) faces.applySettings(getSharedSettings().get());
+    }, error => { if (!disposed && cube === loadedScene) showCubeFailure(error); });
+    await (facesReady.byFace?.get(firstFace) ?? Promise.resolve());
+    if (disposed || cube !== gltf.scene) return;
+    await precompileCube();
     if (disposed || cube !== gltf.scene) return;
     cube.visible = true;
     faces.applySettings(getSharedSettings().get());
     updateCubeMenu(getSharedSettings().get());
     cubeMenu.hidden = false;
-    const requestedFace = new URLSearchParams(location.search).get('face');
     const refsMount = faces.physicalMount('refs', faces.get('refs').mount);
     if (refsMount && !requestedFace) {
       const target = quaternionForFace(refsMount);
@@ -936,7 +946,7 @@ async function loadCube() {
       if (!prefersReducedMotion() && !reducedMotion && !suspended && !document.hidden) {
         const cameraDistance = camera.position.distanceTo(controls.target);
         const viewHalfHeight = cameraDistance * Math.tan(THREE.MathUtils.degToRad(camera.fov * .5)) / camera.zoom;
-        entrance = {start: performance.now(), duration: 2800, target,
+        entrance = {start: performance.now(), duration: ENTRANCE_MS, target,
           axis: new THREE.Vector3(1, 1, 1).normalize(),
           offset: viewHalfHeight + rotationEnvelope + .2};
       } else cube.quaternion.copy(target);
@@ -953,13 +963,55 @@ async function loadCube() {
     status.classList.add('is-hidden');
   } catch (error) {
     if (disposed || error?.name === 'AbortError') { if (gltf?.scene && gltf.scene !== cube) disposeModel(gltf.scene); return; }
-    console.warn('[about] cube faces unavailable; showing text view.', error);
-    faces.detach();
-    stickyAdapter?.dispose(); stickyAdapter=null;
-    appearance?.dispose();appearance=null;
-    if (cube) { scene.remove(cube); disposeModel(cube); cube = null; }
-    showFallback();
+    showCubeFailure(error);
   }
+}
+let cubeFailureShown = false;
+function showCubeFailure(error) {
+  // Both the first face's wait and the all-faces watcher can report one failure.
+  if (cubeFailureShown) return;
+  cubeFailureShown = true;
+  console.warn('[about] cube faces unavailable; showing text view.', error);
+  entrance = null; entranceFacesHeld = false;
+  faces.detach();
+  stickyAdapter?.dispose(); stickyAdapter=null;
+  appearance?.dispose();appearance=null;
+  if (cube) { scene.remove(cube); disposeModel(cube); cube = null; }
+  showFallback();
+}
+/**
+ * Compiles every shader and uploads every texture the cube already has before
+ * it appears, so faces turning into view during the entrance spin don't stall
+ * frames. Faces that finish loading later warm up on their own.
+ */
+async function precompileCube() {
+  const spaces = CULLED_FACE_IDS.map(id => cube.getObjectByName(`About ${id} authored space`)).filter(Boolean);
+  const spaceVisibility = spaces.map(space => space.visible);
+  for (const space of spaces) space.visible = true;
+  const cubeVisible = cube.visible;
+  cube.visible = true;
+  const textures = new Set();
+  cube.traverseVisible(object => {
+    for (const material of [object.material].flat()) {
+      if (!material) continue;
+      for (const value of Object.values(material)) if (value?.isTexture) textures.add(value);
+      for (const uniform of Object.values(material.uniforms || {})) if (uniform?.value?.isTexture) textures.add(uniform.value);
+    }
+  });
+  let compiled;
+  try { compiled = renderer.compileAsync ? renderer.compileAsync(scene, camera) : (renderer.compile(scene, camera), null); }
+  finally {
+    cube.visible = cubeVisible;
+    spaces.forEach((space, index) => { space.visible = spaceVisibility[index]; });
+  }
+  // Upload in short slices so the page stays responsive meanwhile.
+  let sliceStart = performance.now();
+  for (const texture of textures) {
+    if (disposed) return;
+    try { renderer.initTexture(texture); } catch { /* an unready source uploads on first use */ }
+    if (performance.now() - sliceStart > 12) { await new Promise(resolve => setTimeout(resolve, 0)); sliceStart = performance.now(); }
+  }
+  try { await compiled; } catch { /* shaders still compile on first draw */ }
 }
 void loadCube();
 window.addEventListener('resize', resize, { signal: input.signal });
@@ -967,20 +1019,33 @@ window.addEventListener('site:header-layout-change', resize, { signal: input.sig
 const headerObserver = new ResizeObserver(resize);
 headerObserver.observe(document.querySelector('.about-header'));
 renderer.domElement.addEventListener('contextmenu', (event) => event.preventDefault(), { signal: input.signal });
-// A face pointing away from the camera is hidden behind the cube body and its
-// own backing, so its whole authored space is skipped (about half the draw calls).
+// A face pointing away from the camera is usually hidden behind the cube body,
+// so its whole authored space is skipped (about half the draw calls). Parts that
+// stand proud of a face (deployed boards, open doors, cards) can still show past
+// the cube's outline, so a face is only skipped once every visible part of it
+// is behind the body as seen from the camera.
 const CULLED_FACE_IDS = ['about', 'skills', 'notes', 'odd', 'clock', 'refs'];
 let faceCulling = null;
 const cullNormal = new THREE.Vector3(), cullPoint = new THREE.Vector3(), cullEye = new THREE.Vector3(), cullView = new THREE.Vector3();
+const cullToCube = new THREE.Matrix4(), cullMatrix = new THREE.Matrix4(), cullCenter = new THREE.Vector3(), cullProbe = new THREE.Vector3();
+const cullBody = new THREE.Box3();
 function cullTurnedAwayFaces() {
   if (!cube) return;
   if (!faceCulling) {
     // Each authored space sits on one side of the cube; its centre gives that
-    // side. The test plane is its outermost point (plus room for deployed
-    // parts), so anything protruding past the face is never hidden while it
-    // could still show beyond the cube's silhouette.
+    // side and its outermost point at rest gives a quick "certainly in view" plane.
     cube.updateMatrixWorld(true);
     const toCube = cube.matrixWorld.clone().invert(), list = [];
+    const shell = cube.getObjectByName('cubemain_Export') || cube.getObjectByName('cube.main');
+    if (!shell) return;
+    cullBody.makeEmpty();
+    shell.traverse(object => {
+      if (!object.geometry) return;
+      if (!object.geometry.boundingBox) object.geometry.computeBoundingBox();
+      cullBody.union(new THREE.Box3().copy(object.geometry.boundingBox).applyMatrix4(cullMatrix.multiplyMatrices(toCube, object.matrixWorld)));
+    });
+    // Shrink slightly so a part grazing the body's edge never counts as hidden.
+    cullBody.expandByScalar(-.01);
     for (const id of CULLED_FACE_IDS) {
       const space = cube.getObjectByName(`About ${id} authored space`);
       if (!space) return;
@@ -999,12 +1064,66 @@ function cullTurnedAwayFaces() {
     faceCulling = list;
   }
   camera.getWorldPosition(cullEye);
+  cullToCube.copy(cube.matrixWorld).invert();
+  const eye = cullProbe.copy(cullEye).applyMatrix4(cullToCube).clone();
   for (const face of faceCulling) {
     cullNormal.copy(face.normal).transformDirection(cube.matrixWorld);
     cullPoint.copy(face.normal).multiplyScalar(face.offset).applyMatrix4(cube.matrixWorld);
     cullView.subVectors(cullEye, cullPoint).normalize();
-    face.space.visible = cullNormal.dot(cullView) > 0;
+    if (cullNormal.dot(cullView) > 0) { face.space.visible = true; face.hiddenFrom = null; continue; }
+    // A hidden face's parts stay put while the view is still, so the full
+    // test reruns only when the view moves, plus a periodic recheck.
+    if (face.hiddenFrom && face.hiddenFrom.distanceToSquared(eye) < 1e-8 && ++face.hiddenFrames % 20) continue;
+    const hidden = faceBehindBody(face.space, eye);
+    face.space.visible = !hidden;
+    face.hiddenFrom = hidden ? (face.hiddenFrom || new THREE.Vector3()).copy(eye) : null;
+    face.hiddenFrames = 0;
   }
+}
+/** True when every visible part of a face is hidden behind the cube body from `eye` (cube-local). */
+function faceBehindBody(space, eye) {
+  let hidden = true;
+  const visit = object => {
+    if (!hidden || !object.visible) return;
+    if ((object.isMesh || object.isLine || object.isPoints) && object.geometry) {
+      const geometry = object.geometry;
+      cullMatrix.multiplyMatrices(cullToCube, object.matrixWorld);
+      if (object.isSkinnedMesh || geometry.morphAttributes?.position) {
+        // Posed and morphing parts can reach past their rest bounds: test a padded sphere.
+        if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+        const sphere = geometry.boundingSphere, radius = sphere.radius * cullMatrix.getMaxScaleOnAxis() * 1.25 + .01;
+        cullCenter.copy(sphere.center).applyMatrix4(cullMatrix);
+        for (let corner = 0; corner < 8 && hidden; corner++)
+          if (!pointBehindBody(eye, cullCenter, corner & 1 ? radius : -radius, corner & 2 ? radius : -radius, corner & 4 ? radius : -radius)) hidden = false;
+      } else {
+        if (!geometry.boundingBox) geometry.computeBoundingBox();
+        const box = geometry.boundingBox;
+        for (let corner = 0; corner < 8 && hidden; corner++) {
+          cullCenter.set(corner & 1 ? box.max.x : box.min.x, corner & 2 ? box.max.y : box.min.y, corner & 4 ? box.max.z : box.min.z).applyMatrix4(cullMatrix);
+          if (!pointBehindBody(eye, cullCenter, 0, 0, 0)) hidden = false;
+        }
+      }
+      if (!hidden) return;
+    }
+    for (const child of object.children) visit(child);
+  };
+  for (const child of space.children) visit(child);
+  return hidden;
+}
+/** Whether the segment from the eye to a point passes through the cube body (slab test). */
+function pointBehindBody(eye, center, dx, dy, dz) {
+  const range = {near: 0, far: 1};
+  return slab(eye.x, center.x + dx - eye.x, cullBody.min.x, cullBody.max.x, range)
+    && slab(eye.y, center.y + dy - eye.y, cullBody.min.y, cullBody.max.y, range)
+    && slab(eye.z, center.z + dz - eye.z, cullBody.min.z, cullBody.max.z, range);
+}
+function slab(origin, delta, min, max, range) {
+  if (Math.abs(delta) < 1e-12) return origin >= min && origin <= max;
+  let t0 = (min - origin) / delta, t1 = (max - origin) / delta;
+  if (t0 > t1) { const swap = t0; t0 = t1; t1 = swap; }
+  if (t0 > range.near) range.near = t0;
+  if (t1 < range.far) range.far = t1;
+  return range.near <= range.far;
 }
 resize();
 // frameModel fits the cube for the canvas shape at load (never wider than square);
