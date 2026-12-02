@@ -28,6 +28,9 @@ export function createNotesWorkspace({ onFocusFace = () => {}, onRotate = () => 
   const dock = document.createElement('nav'); dock.className = 'notes-dock'; dock.dataset.rimLayout = 'true'; dock.dataset.panelsOpen = 'false'; dock.setAttribute('aria-label', 'Notes utilities');
   dock.innerHTML = '<button type="button" data-notes-view="face" aria-label="Notes face" aria-keyshortcuts="Z" title="Focus the Notes face (Z)" disabled hidden>Notes face<kbd aria-hidden="true">Z</kbd></button><button type="button" data-notes-view="turn" aria-label="Turn cube" aria-keyshortcuts="C" title="Turn the cube (C)" aria-pressed="false" disabled hidden>Turn cube<kbd aria-hidden="true">C</kbd></button>';
   const ui = document.createElement('div'); ui.className = 'notes-ui notes-2d-mode'; ui.hidden = true;
+  const temporaryShortcuts = document.createElement('aside'); temporaryShortcuts.className = 'notes-temporary-shortcuts'; temporaryShortcuts.hidden = true; temporaryShortcuts.setAttribute('aria-label', 'Temporary drawing shortcuts');
+  temporaryShortcuts.innerHTML = '<strong>Rotate</strong><span><kbd>Shift</kbd> 5° steps</span><span><kbd>Ctrl</kbd> 1° steps</span>';
+  function showTemporaryShortcuts(kind) { temporaryShortcuts.hidden = kind !== 'rotate' || !enabled || suspended || !focused; }
   const artTablet = document.createElement('div'); artTablet.className = 'notes-side-panel notes-art-tablet'; artTablet.setAttribute('aria-label', 'Drawing tools tablet'); artTablet.setAttribute('role', 'region');
   const gearTablet = document.createElement('div'); gearTablet.className = 'notes-side-panel notes-gear-tablet'; gearTablet.setAttribute('aria-label', 'Gear art and Layers tablet'); gearTablet.setAttribute('role', 'region');
   const shortcutsSlot = document.createElement('div'); shortcutsSlot.className = 'notes-shortcuts-slot';
@@ -36,6 +39,7 @@ export function createNotesWorkspace({ onFocusFace = () => {}, onRotate = () => 
   compactTabs.innerHTML = '<button type="button" data-notes-tab="layers">Workspace</button><button type="button" data-notes-tab="drawing">Drawing</button>';
   let compactTab = 'drawing';
   editor = createDrawingEditor({ discoveriesEnabled,
+    onTemporaryShortcuts: showTemporaryShortcuts,
     onDiscovery: (receipt, bounds, fit) => rewards?.award(receipt, bounds, fit),
     onChange: () => { if (texture) texture.needsUpdate = true; if (editor) { syncLayers(); syncOverflow(); } } });
   editor.panel.inert = true;
@@ -47,7 +51,7 @@ export function createNotesWorkspace({ onFocusFace = () => {}, onRotate = () => 
   gearHeader.insertAdjacentHTML('beforeend', '<div class="notes-gear-header-actions" aria-label="Gear art tools"></div>');
   gearHeader.querySelector('.notes-gear-header-actions').append(gearHeader.querySelector('.notes-gear-add'));
   modeBar.addEventListener('click', event => { const mode = event.target.closest('[data-notes-mode]')?.dataset.notesMode; if (mode) editor.setGearView(mode === 'gears'); }, {signal:input.signal});
-  artTablet.append(editor.panel); gearTablet.append(modeBar, editor.layersPanel, editor.toolStrip, editor.gearsPanel); ui.append(artTablet, gearTablet, compactTabs); document.body.append(ui, dock);
+  artTablet.append(editor.panel); editor.layersPanel.append(editor.libraryPanel); gearTablet.append(modeBar, editor.layersPanel, editor.gearsPanel); ui.append(artTablet, gearTablet, compactTabs, temporaryShortcuts); document.body.append(ui, dock);
   compactTabs.addEventListener('click', event => { const tab = event.target.closest('[data-notes-tab]')?.dataset.notesTab; if (tab) { compactTab = tab; syncLayers(); } }, {signal:input.signal});
   if (discoveriesEnabled) rewards = createDrawingRewards({ project: projectDiscovery, getReducedMotion: () => reduced || matchMedia('(prefers-reduced-motion: reduce)').matches });
   function projectDiscovery(bounds, fit) {
@@ -230,7 +234,7 @@ export function createNotesWorkspace({ onFocusFace = () => {}, onRotate = () => 
       const inert = hidden || ui.inert || adminSides.left || name === 'layers' && gearMode;
       if (panel.inert !== inert) panel.inert = inert;
     }
-    editor.toolStrip.inert = ui.hidden || ui.inert || adminSides.left;
+    editor.toolStrip.inert = ui.hidden || ui.inert || adminSides.right;
     modeBar.inert = ui.hidden || ui.inert || adminSides.left;
     if (wasGearMode !== gearMode && focusWithin) {
       modeBar.querySelector(`[data-notes-mode="${gearMode ? 'gears' : 'layers'}"]`).focus({preventScroll:true});
@@ -266,11 +270,12 @@ export function createNotesWorkspace({ onFocusFace = () => {}, onRotate = () => 
   }
   function showTools(value, interactive = value) {
     const show = value && enabled && !suspended;
+    if (!show) showTemporaryShortcuts(null);
     if (!interactive && ui.contains(document.activeElement)) {
       const faceButton = dock.querySelector('[data-notes-view="face"]');
       (enabled && focused && !faceButton.hidden ? faceButton : host?.canvas)?.focus({ preventScroll: true });
     }
-    ui.hidden = !show; ui.inert = !interactive || occluded; editor.panel.hidden = !show; editor.panel.inert = !interactive || adminSides.right;
+    ui.hidden = !show; ui.inert = !interactive || occluded; editor.documentActions.hidden = !show; editor.documentActions.inert = !interactive || occluded || adminSides.right; editor.panel.hidden = !show; editor.panel.inert = !interactive || adminSides.right;
     gearTablet.inert = !interactive || occluded || adminSides.left; artTablet.inert = !interactive || occluded || adminSides.right; syncLayers();
     if (show && interactive && !adminSides.left && !adminSides.right) {
       const field = editor.panel.dataset.shortcutFocus;
@@ -336,7 +341,7 @@ export function createNotesWorkspace({ onFocusFace = () => {}, onRotate = () => 
     });
   }
   function releaseDrawing(cancel = false) {
-    editor.finishGesture(cancel); activePointer = null; turnPointer = null;
+    editor.finishGesture(cancel); showTemporaryShortcuts(null); activePointer = null; turnPointer = null;
     for (const [element, id] of captures) if (element.hasPointerCapture?.(id)) element.releasePointerCapture(id);
     captures.clear(); onInputOwnership(false);
   }
@@ -387,8 +392,9 @@ export function createNotesWorkspace({ onFocusFace = () => {}, onRotate = () => 
   }
   window.addEventListener('blur', () => {releaseDrawing();}, { signal: input.signal });
   window.addEventListener('keydown', event => {
+    if (activePointer !== null && (event.key === 'Shift' || event.key === 'Control' || event.key === 'Meta')) editor.updateGestureModifiers(event);
     if (!enabled || suspended || !host || !focused || document.querySelector('dialog[open], [aria-modal="true"]:not([hidden])')) return;
-    if (event.target?.closest?.('.review-panel,.settings-context-menu')) return;
+    if (event.target?.closest?.('.review-panel, .settings-context-menu, .about-cube-menu')) return;
     if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && !event.target?.closest?.('input,select,textarea,[contenteditable="true"]')) {
       const key = event.key.toLowerCase();
       if (key === 'z' || key === 'c') {
@@ -399,6 +405,7 @@ export function createNotesWorkspace({ onFocusFace = () => {}, onRotate = () => 
     }
     if (editor.keydown(event)) setTurnMode(false);
   }, { capture: true, signal: input.signal });
+  window.addEventListener('keyup', event => { if (activePointer !== null && (event.key === 'Shift' || event.key === 'Control' || event.key === 'Meta')) editor.updateGestureModifiers(event); }, { capture:true, signal:input.signal });
   function updateRoll(dt) {
     group.updateWorldMatrix(true, false); host.camera.updateMatrixWorld(true); inverse.copy(group.matrixWorld).invert();
     screenRight.setFromMatrixColumn(host.camera.matrixWorld, 0).transformDirection(inverse); cameraNormal.setFromMatrixColumn(host.camera.matrixWorld, 2).transformDirection(inverse);
@@ -422,7 +429,7 @@ export function createNotesWorkspace({ onFocusFace = () => {}, onRotate = () => 
     const gainedFocus = !focused && dominant;
     if (focused !== dominant) {
       focused = dominant; if (!focused && !turnPointer) { releaseDrawing(); editor.finishPath(); setTurnMode(false); }
-      host.canvas.setAttribute('aria-label', focused ? 'Notes drawing glass. V Select, N Pencil, P Pen, L Line, R Rectangle, E Ellipse, O Polygon, D Diamond, H Heart, S Star, U Arc, I Torus, J Pacman.' : host.baseLabel);
+      host.canvas.setAttribute('aria-label', focused ? 'Notes drawing glass. V Select, N Pencil, P Pen, L Line, R Rectangle, E Ellipse, O Polygon, D Diamond, H Heart, S Star, U Arc, I Torus, J Pie.' : host.baseLabel);
     }
     if (!focused && !turnPointer && turnMode) setTurnMode(false);
     syncUtility();

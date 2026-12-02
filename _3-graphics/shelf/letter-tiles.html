@@ -4,19 +4,70 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Letter tiles | Matt Hall</title>
   <meta name="description" content="Move wooden letter tiles around a green desktop to make words.">
-  <link rel="icon" href="data:,"><link rel="stylesheet" href="letter-tiles.css">
+  <link rel="icon" href="data:,"><link rel="stylesheet" href="../../_7-shared-scripts/panel-assembly/panel-controls.css"><link rel="stylesheet" href="letter-tiles.css">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/"}}</script>
   <script type="module" src="letter-tiles.mjs"></script>
+  <script type="module" src="letter-tiles-panels.mjs"></script>
 </head>
 <body>
   <header class="desk-toolbar">
     <div class="desk-title"><a href="../graphics.html" aria-label="Back to Graphics">← Graphics</a><h1>Letter tiles</h1></div>
-    <div class="desk-actions"><label class="snap"><input type="checkbox" id="snap" checked>Snap tiles</label><button id="top-view" aria-pressed="true">Top view</button><button id="table-view" aria-pressed="false">Table view</button><button id="tidy">Tidy tiles</button><button id="reset">Reset desk</button></div>
+    <div class="desk-utility"><a href="../graphics.html" aria-label="Return to Graphics">Return to Graphics</a><button id="settings-toggle" class="settings-trigger" type="button" aria-label="Open settings" aria-controls="controls" aria-expanded="false" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.62.06-.94s-.02-.63-.07-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.3 7.3 0 0 0-1.63-.95l-.36-2.54a.49.49 0 0 0-.49-.42h-3.84a.49.49 0 0 0-.49.42l-.36 2.54c-.59.23-1.14.55-1.63.95l-2.39-.96a.5.5 0 0 0-.61.22L2.64 8.84a.5.5 0 0 0 .12.64l2.03 1.58a6.2 6.2 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .61.22l2.39-.96c.49.4 1.04.72 1.63.95l.36 2.54c.04.24.25.42.49.42h3.84c.24 0 .45-.18.49-.42l.36-2.54c.59-.23 1.14-.55 1.63-.95l2.39.96a.5.5 0 0 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.02-1.58ZM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></svg></button></div>
+    <div class="desk-actions"><label class="grid-toggle"><input type="checkbox" id="show-grid" checked>Grid</label><label class="snap"><input type="checkbox" id="snap" checked>Snap tiles</label><button id="top-view" aria-pressed="true">Top view</button><button id="table-view" aria-pressed="false">Table view</button><button id="clear">Clear board</button><button id="tidy">Tidy</button><button id="reset">Reset crossword</button></div>
   </header>
-  <main id="desktop" tabindex="0" role="region" aria-label="Word area. Drag a first letter anywhere, then place new letters beside existing letters. Drag any tile to move its connected word cluster. Right-click removes a tile. Arrow keys move the selected cluster. Delete removes the selected tile. Q and E rotate it. Escape cancels a drag."></main>
+  <main id="desktop" tabindex="0" role="region" aria-label="Word area. Click a tray letter to add it to the right of the word. Drag a tray letter onto the grid to place it. Drag a word to move its connected cluster. Double-click a tile to lift it away from the cluster. Right-click a tile to return it to the tray.">
+    <section id="recent-words-panel" class="recent-words" aria-label="Recent valid words">
+      <button class="side-panel-tab" type="button" aria-controls="recent-words-content" aria-expanded="false">Recent words</button>
+      <div id="recent-words-content" class="side-panel-content"><strong>Recent words</strong><div id="dictionary-words" aria-live="polite"></div><small>Word checks by <a href="https://freedictionaryapi.com/" target="_blank" rel="noopener">FreeDictionaryAPI.com</a> · Wiktionary <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></small></div>
+    </section>
+    <aside id="word-lookup" class="word-lookup" aria-label="Word definition" hidden><header><h2 id="lookup-title"></h2><button id="lookup-close" type="button" aria-label="Close word definition">×</button></header><div id="lookup-content" aria-live="polite"></div></aside>
+    <aside id="controls" class="letter-settings" role="dialog" aria-labelledby="tile-settings-title" hidden>
+      <div class="letter-settings-head"><h2 id="tile-settings-title">Letter tiles settings</h2><button id="settings-close" type="button" aria-label="Close settings">×</button></div>
+      <div class="panel-controls-body"><details class="tile-settings-section" open><summary>Tile appearance and movement</summary><div class="tile-settings-content">
+        <label class="check-row" for="hop-enabled"><input id="hop-enabled" type="checkbox">Hop tiles over each other while tidying</label>
+        <label class="check-row" for="strict-word-joins"><input id="strict-word-joins" type="checkbox">Require valid words when joining an existing word</label>
+        <label class="setting-row" for="tile-style"><span>Tile style</span><select id="tile-style"><option value="classic">Classic wood</option><option value="wood">Natural wood</option><option value="metal">Metal</option><option value="plastic">Plastic</option><option value="felt">Felt</option><option value="paper">Paper</option></select></label>
+        <div class="letter-color-pair">
+          <label class="setting-row" for="letter-color"><span>Letter color</span><input id="letter-color" type="color" value="#ffffff"></label>
+          <label class="setting-row" for="glowing-letter-color"><span>Glowing letter</span><input id="glowing-letter-color" type="color" value="#ffffff"></label>
+        </div>
+        <div class="tile-color-grid">
+          <label class="setting-row" for="tile-color"><span>Tile color</span><input id="tile-color" type="color" value="#74472a"></label>
+          <label class="setting-row" for="word-glow"><span>Word glow</span><input id="word-glow" type="color" value="#75d394"></label>
+          <label class="setting-row" for="wrong-tile"><span>Wrong tile</span><input id="wrong-tile" type="color" value="#ff4545"></label>
+          <label class="setting-row" for="selection-glow"><span>Selection glow</span><input id="selection-glow" type="color" value="#f6dc90"></label>
+        </div>
+        <label class="range-row" for="word-glow-opacity"><span>Word glow transparency <output id="word-glow-opacity-value"></output></span><input id="word-glow-opacity" type="range" min="0" max="100" value="22"></label>
+        <label class="range-row" for="selection-glow-opacity"><span>Selection glow transparency <output id="selection-glow-opacity-value"></output></span><input id="selection-glow-opacity" type="range" min="0" max="100" value="10"></label>
+        <label class="range-row" for="selection-stroke"><span>Selection stroke <output id="selection-stroke-value"></output></span><input id="selection-stroke" type="range" min="1" max="10" value="3"></label>
+        <label class="range-row" for="tile-rounding"><span>Rounded corners <output id="tile-rounding-value"></output></span><input id="tile-rounding" type="range" min="0" max="40" value="7"></label>
+      </div><div class="tile-settings-footer"><button id="save-tile-defaults" type="button">Set current settings as default</button><button id="restore-tile-defaults" type="button">Restore defaults</button><span id="tile-defaults-status" role="status" aria-live="polite"></span></div></details></div>
+    </aside>    <aside id="mouse-guide-panel" class="mouse-guide" aria-label="Mouse commands">
+      <button class="side-panel-tab" type="button" aria-controls="mouse-guide-content" aria-expanded="false">Mouse commands</button>
+      <div id="mouse-guide-content" class="side-panel-content">
+      <div class="mouse-command"><span class="command-visuals"><img src="assets/mouse/letter-drag.svg" alt=""><span class="action-mark mark-move" aria-hidden="true">↔</span></span><span class="command-caption"><strong>Drag</strong>Move a word or group</span></div>
+      <div class="mouse-command"><span class="command-visuals"><img src="assets/mouse/letter-detach.svg" alt=""><span class="action-mark mark-double" aria-hidden="true">2×</span></span><span class="command-caption"><strong>Double-click</strong>Lift a letter out</span></div>
+      <div class="mouse-command"><span class="command-visuals"><img src="assets/mouse/letter-return.svg" alt=""><span class="action-mark mark-return" aria-hidden="true">↩</span></span><span class="command-caption"><strong>Right-click</strong>Return a letter</span></div>
+      <div class="mouse-command"><span class="command-visuals"><img src="assets/mouse/middle-hold.svg" alt=""><span class="action-mark mark-extract" aria-hidden="true">✣</span></span><span class="command-caption"><strong>Wheel-click</strong>Extract words at a cross</span></div>
+      <div class="mouse-command"><span class="command-visuals"><img src="assets/mouse/letter-wheel.svg" alt=""><span class="action-mark mark-wheel" aria-hidden="true">⟳</span></span><span class="command-caption"><strong>Wheel</strong>Rotate a word or group</span></div>
+      </div>
+    </aside>
+  </main>
+  <div id="interaction-lock" hidden aria-hidden="true"></div>
   <div id="loading" role="status">Setting out the letters…</div>
   <footer class="letter-tray" aria-label="Letter draw area">
-    <div id="alphabet" class="alphabet" role="group" aria-label="Reusable alphabet. Drag a letter to the word area or press Enter to draw a copy."></div>
+    <div class="tray-center">
+      <div class="tray-hints">
+        <div class="tray-hint tray-add"><span class="command-visuals"><span class="mouse-shell"><img src="assets/mouse/letter-add.svg" alt=""></span><span class="action-mark mark-add" aria-hidden="true">+</span></span><span><strong>Click</strong>Add a letter</span></div>
+        <div class="tray-hint tray-drag"><span class="command-visuals"><span class="mouse-shell"><img src="assets/mouse/letter-drag.svg" alt=""></span><span class="action-mark mark-tray-drag" aria-hidden="true">↑</span></span><span><strong>Drag</strong>Place tile on board</span></div>
+      </div>
+      <div id="alphabet" class="alphabet" role="group" aria-label="Letter tray. Click or press Enter to add a copy to the word; drag a letter to place it elsewhere on the grid."></div>
+      <div id="tray-mode-toggle" class="tray-mode-toggle" role="group" aria-label="Tray placement mode">
+        <button type="button" data-tray-mode="tiles" aria-pressed="true">Letter mode</button>
+        <button type="button" data-tray-mode="word" aria-pressed="false">Word mode</button>
+      </div>
+    </div>
+    <div class="history-controls" aria-label="Undo and redo controls"><button id="undo" type="button" disabled aria-label="Undo last move, Ctrl+Z">Undo <kbd>Ctrl+Z</kbd></button><button id="redo" type="button" disabled aria-label="Redo move, Ctrl+Y">Redo <kbd>Ctrl+Y</kbd></button></div>
   </footer>
   <script id="letter-tiles-diagnostics" type="application/json">{}</script>
 </body>

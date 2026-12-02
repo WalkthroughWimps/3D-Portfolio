@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { parse } from 'espree';
 import { midiElapsedForAudioPosition, videoTimeForAudioPosition } from '../_5-music/music-track-timing.mjs';
+import { midiEventKey } from '../_5-music/midi-seek-state.mjs';
 
 const source = readFileSync(new URL('../_5-music/music-piano-controls.v2.js', import.meta.url), 'utf8');
 const ast = parse(source, {ecmaVersion:'latest',sourceType:'module',range:true});
@@ -24,7 +25,7 @@ test('per-song calibration persists through the shared settings store and leaves
   const preferences = {getItem:key=>persisted.get(key)??null,setItem:(key,value)=>persisted.set(key,value),removeItem:key=>persisted.delete(key)};
   let store = createSettingsStore({preferences});
   store.patch({audio:{syncMs:-275}});
-  const context = vm.createContext({getSharedSettings:()=>store,currentTrackKey:'woods',
+  const context = vm.createContext({getSharedSettings:()=>store,currentTrackKey:'snow-thanks',
     SYNC_OFFSET_STEP:5,SYNC_OFFSET_MIN:-3000,SYNC_OFFSET_MAX:3000});
   vm.runInContext(functions('clampSyncOffset','normalizeSyncOffset','getTrackMidiSyncOffsetMs','setTrackMidiSyncOffsetMs'),context);
   vm.runInContext('setTrackMidiSyncOffsetMs(123);',context);
@@ -35,8 +36,12 @@ test('per-song calibration persists through the shared settings store and leaves
   store.dispose();
   store=createSettingsStore({preferences});
   assert.equal(vm.runInContext('getTrackMidiSyncOffsetMs()',context),-80);
-  context.currentTrackKey='woods';
+  context.currentTrackKey='snow-thanks';
   assert.equal(vm.runInContext('getTrackMidiSyncOffsetMs()',context),125);
+  assert.equal(store.patch({music:{midiSyncOffsets:'{"woods":245}'}}).ok,true);
+  assert.equal(vm.runInContext('getTrackMidiSyncOffsetMs()',context),245);
+  vm.runInContext('setTrackMidiSyncOffsetMs(300);',context);
+  assert.deepEqual(JSON.parse(store.get().music.midiSyncOffsets),{'snow-thanks':300});
   assert.equal(store.get().audio.syncMs,-275);
   assert.equal(store.patch({music:{midiSyncOffsets:'{"woods":99999}'}}).ok,false);
   assert.equal(store.patch({music:{midiSyncOffsets:'{"__proto__":15}'}}).ok,false);
@@ -55,12 +60,15 @@ test('positive and negative MIDI corrections have the same source-time effect at
   assert.equal(videoTimeForAudioPosition(20,0,-275),19.725);
 });
 
-test('all four tracks use prepared MIDI and retain their intended musical timing', () => {
+test('all four tracks retain their intended musical timing', () => {
   const presets={baby:{first:234.4265625,onset:236,offset:0},forests:{first:0,onset:20,offset:0},
-    raisins:{first:0,onset:60,offset:960},woods:{first:4.6875,onset:54,offset:54-4.6875}};
+    raisins:{first:0,onset:60,offset:960},'snow-thanks':{first:4.6875,onset:54,offset:54-4.6875}};
   for(const [song,preset] of Object.entries(presets)){
     const files=Array.isArray(TRACKS[song].midi)?TRACKS[song].midi:[TRACKS[song].midi];
-    assert.ok(files.every(file=>file.includes(`/midi/prepared/${song}/`)));
+    if (song === 'snow-thanks' && TRACKS[song].midiTrackParts) {
+      assert.equal(files[0], '../midi/who-invited-the-flautist.mid');
+      assert.equal(files.length, 1);
+    } else assert.ok(files.every(file=>file.includes(`/midi/prepared/${song}/`)));
     assert.equal(TRACKS[song].preserveMidiTempo,true);
     for(const rate of [.75,1,2]){
       const context={TRACKS,currentTrackKey:song,midiFirstNoteMs:preset.first,audioOnsetMs:preset.onset,
@@ -70,6 +78,46 @@ test('all four tracks use prepared MIDI and retain their intended musical timing
         assert.ok(Math.abs(result-(preset.first+(rawNote-preset.first)/rate))<1e-8,`${song} at ${rate}`);
       }
     }
+  }
+});
+
+test('export-marker cleanup leaves every musical event at its original time', t => {
+  const cases = {
+    baby: { removed: 0, first: 234.427 },
+    raisins: { removed: 2, first: 5.208 },
+    forests: { removed: 4, first: 0 }
+  };
+  const filter = functions('readVLQ', 'parseMIDIToEventList', 'filterSentinelNotes');
+  const constants = source.match(/^const SENTINEL_(?:VEL|DUR_MS)_MAX = \d+;/gm).join('\n');
+  for (const [song, { removed, first }] of Object.entries(cases)) {
+    const paths = [TRACKS[song].midi].flat().map(path => path.slice(3));
+    if (paths.some(path => !existsSync(path))) {
+      t.diagnostic(`Local prepared assets unavailable for ${song}`);
+      continue;
+    }
+    const inputs = paths.map(path => ({
+      bytes: new Uint8Array(readFileSync(path)),
+      part: song === 'forests' ? path.match(/forests-(\w+)\.mid$/)[1] : null
+    }));
+    const context = {
+      inputs, song, midiEventKey, tempoUsPerQuarter: 500000, sentinelFilteredCount: 0,
+      midiFirstNoteMs: 0, markMidiNoteSpansDirty() {}, console: { log() {} }
+    };
+    const result = vm.runInNewContext(`${constants}\n${filter}
+      let midiEvents = inputs.flatMap(({ bytes, part }) => parseMIDIToEventList(bytes, part).events)
+        .sort((a, b) => a.timeMs - b.timeMs);
+      const original = midiEvents;
+      filterSentinelNotes(song);
+      ({ original, midiEvents, sentinelFilteredCount, midiFirstNoteMs });
+    `, context);
+    const expected = result.original.filter(event => {
+      if (song === 'raisins') return !(event.note === 87 && (event.timeMs === 0 || event.timeMs > 98000));
+      if (song === 'forests') return !([0, 63].includes(event.note) && (event.timeMs === 0 || event.timeMs > 213000));
+      return true;
+    });
+    assert.equal(result.sentinelFilteredCount, removed, song);
+    assert.deepEqual(result.midiEvents, expected, song);
+    assert.ok(Math.abs(result.midiFirstNoteMs - first) < .001, song);
   }
 });
 
@@ -107,7 +155,7 @@ test('fresh starts and resume/seek clocks apply identical calibration at every s
       suppressedNoteOffEvents:new Set(),clearAllKeyGlow(){},resetPlaybackVisuals(){},setBackboardViewMode(){},
       disposeAudioSource(){},resetKeys(){},midiFirstNoteMs:5,SONG_LEAD_IN_SEC:0,currentPlaybackRate:rate,
       getTrackMidiOnsetMs:()=>54,getTrackMidiSyncOffsetMs:()=>sync,audioTrimMs:0,audioOnsetMs:54,
-      buildPendingNotes(){},startAudio(){},startTrackVideoPlayback(){},currentTrackKey:'woods',console:{log(){}}};
+      buildPendingNotes(){},startAudio(){},startTrackVideoPlayback(){},currentTrackKey:'snow-thanks',console:{log(){}}};
     vm.runInNewContext(functions('startMIDIPlayback')+'\nstartMIDIPlayback();',context);
     const elapsedAtStart=(context.audioStartCtxTime-context.midiStartCtxTime)*1000;
     assert.ok(Math.abs(elapsedAtStart-midiElapsedForAudioPosition(0,5,54,rate,sync))<1e-8);

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { layoutMusicVideoZones } from '../_5-music/music-screen-layout.mjs';
 
 const controlsSource = readFileSync(new URL('../_7-shared-scripts/media/controls-input.js', import.meta.url), 'utf8');
 const musicSource = readFileSync(new URL('../_5-music/music-piano-controls.v2.js', import.meta.url), 'utf8');
@@ -44,29 +45,28 @@ test('Music seek accepts a larger target while default shared controls retain th
   assert.equal(hit(music, 100, 67).control, 'volume');
 });
 
-test('Music inline audio controls use the same site volume and sync paths as the side controls', () => {
+test('Music inline audio controls use site volume and track-local MIDI sync', () => {
   const calls = [];
   const trackVideo = { active: true };
   let options;
   const state = {
     trackVideo,
-    MUSIC_SCREEN_THEME: {},
+    MUSIC_PLAYER_THEME: {},
     createVideoControlsUI: value => { options = value; return {}; },
     requestMusicSiteAudio: (volume, muted, active) => calls.push(['volume', volume, muted, active()]),
-    normalizeSyncOffset: value => Math.max(-3000, Math.min(3000, value)),
-    setSyncOffsetMs: value => calls.push(['sync', value])
+    setTrackMidiSyncOffsetMs: value => calls.push(['track sync', value])
   };
   runInNewContext(`${sourceFunction(musicSource, 'ensureTrackVideoUi')}\nensureTrackVideoUi();`, state);
   assert.equal(options.showVolumeSlider, true);
   trackVideo.ui.onAction({ type: 'setVolume', volume: .42 });
   trackVideo.ui.onAction({ type: 'setSyncMs', value: 375 });
   trackVideo.ui.onAction({ type: 'setSyncMs', value: NaN });
-  assert.deepEqual(calls, [['volume', .42, false, true], ['sync', 375]]);
+  assert.deepEqual(calls, [['volume', .42, false, true], ['track sync', 375]]);
   assert.equal((musicSource.match(/sync: true/g) || []).length, 2);
   assert.equal(musicSource.includes('showVolumeSlider: false'), false);
 });
 
-test('sync changes rebase playing and paused MIDI without replacing the audio source', () => {
+test('site video sync changes leave MIDI timing and the audio source intact', () => {
   const fn = sourceFunction(musicSource, 'onMusicSyncOffsetChanged');
   for (const paused of [false, true]) {
     const calls = [];
@@ -88,15 +88,12 @@ test('sync changes rebase playing and paused MIDI without replacing the audio so
     };
     runInNewContext(`${fn}\nonMusicSyncOffsetChanged();`, state);
     assert.equal(state.audioSource, audioSource);
-    assert.equal(state.midiStartCtxTime, 7.4);
-    assert.equal(state.transportStartAudioTime, 7.4);
-    assert.equal(state.pausedMidiElapsedMs, 4600);
-    assert.equal(state.midiIndex, 17);
-    assert.equal(state.suppressedNoteOffEvents.size, 0);
-    assert.deepEqual(calls[0], ['notes', 4600]);
-    assert.equal(calls[1][0], 'falling');
-    assert.ok(Math.abs(calls[1][1] - 4) < 1e-9);
-    assert.deepEqual(calls[2], paused ? ['videoPaused', false] : ['videoPlaying']);
+    assert.equal(state.midiStartCtxTime, 0);
+    assert.equal(state.transportStartAudioTime, 0);
+    assert.equal(state.pausedMidiElapsedMs, 0);
+    assert.equal(state.midiIndex, 0);
+    assert.equal(state.suppressedNoteOffEvents.size, 1);
+    assert.deepEqual(calls, [paused ? ['videoPaused', false] : ['videoPlaying'], ['redraw']]);
   }
 });
 
@@ -140,7 +137,7 @@ test('video aperture maps through UVs and fits in both landscape and portrait ca
     topPadMesh: mesh, topPadCanvas: { width: 1000, height: 1000 },
     topPadUvRemap: { repeatU: 1, repeatV: 1, offsetU: 0, offsetV: 0, swap: false, mirrorU: false, mirrorV: false },
     topPadVideo: { videoRect: { x: 250, y: 250, w: 500, h: 500 } },
-    TOPPAD_GRID_COLS: 12, TOPPAD_GRID_ROWS: 12,
+    TOPPAD_GRID_COLS: 12, TOPPAD_GRID_ROWS: 12, layoutMusicVideoZones, musicVideoLayoutProgress: () => 0,
     cam: { position: new Vec3(0, 0, 8), up: new Vec3(0, 1, 0), fov: 60, aspect: 2 },
     setTabletStandVideoFocusAngle: () => {}, THREE
   };

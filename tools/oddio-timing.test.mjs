@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import './test-browser-modules.mjs';
 import {FABRIC_TIMING,classifyFabricTime,fabricTimingRows} from '../_1-about/faces/odd/fabric-timing.mjs';
-const schemaSource=readFileSync(new URL('../_7-shared-scripts/core/settings-schema.js',import.meta.url),'utf8');
-const {SETTINGS_FIELDS}=await import('data:text/javascript,'+encodeURIComponent(schemaSource));
+const { SETTINGS_FIELDS } = await import('../_7-shared-scripts/core/settings-schema.js');
 
 test('tick spacing is saved as whole milliseconds within the constructor range',()=>{
   const field=SETTINGS_FIELDS['about.odd.tickSpacingMs'];

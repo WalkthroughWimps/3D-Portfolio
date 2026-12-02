@@ -53,3 +53,11 @@ test('closing a picker invalidates an in-flight audition without blocking later 
   assert.equal(await queue.run('picker', async () => 'new', () => { applied = true; }), 'new');
   assert.equal(applied, true);
 });
+
+test('MORE menu derives exclusions from the four dedicated buttons for the active category', () => {
+  const source = readFileSync(new URL('../_5-music/music-piano-controls.v2.js', import.meta.url), 'utf8');
+  assert.match(source, /const mainPanelLayout = panelId === 'right' \? RIGHT_INSTRUMENT_LAYOUT : LEFT_INSTRUMENT_LAYOUT;/);
+  assert.match(source, /mainPanelLayout\.filter\(item => getInstrumentTabId\(item\) === tabId\)\.slice\(0, 4\)/);
+  assert.match(source, /!dedicatedIds\.has\(cfg\.id\)/);
+  assert.match(source, /!dedicatedPatches\.has\(entry\.patch\)/);
+});

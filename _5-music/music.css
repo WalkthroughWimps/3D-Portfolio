@@ -121,6 +121,35 @@ body {
     z-index: 10;
     background: transparent;
 }
+[data-projected-overlap-motion] {
+    translate: none;
+    transition: opacity 200ms ease-out, translate 230ms cubic-bezier(.2, .75, .25, 1);
+}
+[data-projected-overlap-motion][data-projected-overlap-hidden] {
+    opacity: 0;
+    translate: 0 -24px;
+    transition-duration: 130ms, 180ms;
+}
+[data-projected-overlap-hidden]:is(.header-mouse-controls, .header-gear, .header-beta-label) {
+    translate: 24px 0;
+}
+
+/* Let the header decoration fade with its own contents, independently of Summary. */
+body[data-header-layout="modern"] #patterned-background.header::before {
+    transition: opacity 170ms ease-out, translate var(--focus-cap-duration, 460ms) ease-out;
+}
+body[data-header-layout="modern"] .header:has(> .title[data-projected-overlap-hidden])::before {
+    opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+    [data-projected-overlap-motion],
+    body[data-header-layout="modern"] .header::before { transition: none !important; }
+    [data-projected-overlap-motion][data-projected-overlap-hidden] { translate: none; }
+}
+html.a11y-motion-reduced [data-projected-overlap-motion],
+html.a11y-motion-reduced body[data-header-layout="modern"] .header::before { transition: none !important; }
+html.a11y-motion-reduced [data-projected-overlap-motion][data-projected-overlap-hidden] { translate: none; }
+
 .music-sunil-back {
     position: fixed;
     left: max(1rem, env(safe-area-inset-left));
@@ -327,23 +356,34 @@ body {
 .instrument-picker button {
     background: rgba(255,255,255,0.06);
     color: var(--fg, #fff);
-    border: 1px solid rgba(255,255,255,0.06);
+    border: 1px solid rgba(210, 180, 95, 0.42);
+    box-sizing: border-box;
+    transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, filter 160ms ease;
     padding: 0.4rem 0.6rem;
     font-size: 0.85rem;
     cursor: pointer;
     border-radius: 4px;
 }
 .instrument-picker button:hover{
-    transform: translateY(-2px);
-    filter: brightness(1.25);
+    border-color: #f5d76e;
+    filter: brightness(1.22);
 }
 .instrument-picker button:active{
     transform: translateY(0) scale(.98);
 }
 .instrument-picker button.active {
-    background: #ff8c00; /* orange */
-    color: #000;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.45);
+    background: rgba(255,255,255,0.06);
+    color: #d8b84e;
+    border-color: #d8b84e;
+    box-shadow: none;
+}
+.instrument-picker button.active:hover { border-color: #ffe58a; filter: brightness(1.28); }
+.instrument-picker .instrument-type-button { transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease; }
+.instrument-picker .instrument-type-button:hover { filter: brightness(1.22); }
+.instrument-picker .instrument-type-button.active { background: var(--instrument-type-text, #15331f); color: var(--instrument-type-fill, #b6d796); border-color: #d8b84e; }
+.instrument-picker .instrument-type-button.active:hover { filter: brightness(1.18); }
+@media (prefers-reduced-motion: reduce) {
+    .instrument-picker button { transition: none; }
 }
 .instrument-picker button.loading { opacity: 0.6; }
 .music-ui-overlay .piano-controls {

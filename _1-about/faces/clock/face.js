@@ -1,4 +1,5 @@
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {withDraco} from '../../../_7-shared-scripts/scene/gltf-loader.js';
 import * as THREE from 'three';
 import {getSharedSettings} from '../../../_7-shared-scripts/core/settings.js';
 import {createModelFace} from '../model-face.js';
@@ -22,9 +23,12 @@ export function createClockFace({stage, focusFace = () => {}} = {}) {
   let host = null, root = null, rotors = [], returnRotors = [], carrier = null, request = null;
   let magnetic = null;
   let appearance = null, contrast = .5, visualSeconds = null, lastVisualAt = null;
+  let appearanceInView = false;
   let spiralPivots = null, spiralManifest = null;
   let upright = true, roll = 0, baseQuaternion = null;
   const inverse = new THREE.Matrix4(), cameraRight = new THREE.Vector3(), faceNormal = new THREE.Vector3(0, -1, 0);
+  const appearanceNormal = new THREE.Vector3(), appearanceToCamera = new THREE.Vector3(), appearancePosition = new THREE.Vector3(), appearanceCameraPosition = new THREE.Vector3();
+  const appearanceQuaternion = new THREE.Quaternion();
   let hands = null, controls = null, clockSettings = getSharedSettings().get().about.clock;
   visualSeconds = Date.now() / 1000 * clockSettings.gearSpeed;
   let launcher = null, pauseButton = null, toolbar = null, stylesheet = null;
@@ -48,6 +52,18 @@ export function createClockFace({stage, focusFace = () => {}} = {}) {
     materials.forEach(material => material.dispose());
     geometries.forEach(geometry => geometry.dispose());
   }
+  function updateAppearanceView() {
+    if (!appearance || !root || !host?.camera) return;
+    root.updateWorldMatrix(true, false);
+    host.camera.updateWorldMatrix(true, false);
+    root.getWorldQuaternion(appearanceQuaternion);
+    appearanceNormal.set(0, -1, 0).applyQuaternion(appearanceQuaternion).normalize();
+    root.getWorldPosition(appearancePosition); host.camera.getWorldPosition(appearanceCameraPosition);
+    appearanceToCamera.copy(appearanceCameraPosition).sub(appearancePosition).normalize();
+    const facing = appearanceNormal.dot(appearanceToCamera);
+    const next = appearanceInView ? facing > Math.cos(THREE.MathUtils.degToRad(72)) : facing > Math.cos(THREE.MathUtils.degToRad(68));
+    if (next !== appearanceInView) {appearanceInView = next; appearance.setViewActive(next);}
+  }
   function sync(dt = 0) {
     if (!root) return;
     if (host && baseQuaternion) {
@@ -62,6 +78,7 @@ export function createClockFace({stage, focusFace = () => {}} = {}) {
         root.quaternion.copy(baseQuaternion).premultiply(new THREE.Quaternion().setFromAxisAngle(faceNormal, roll));
       } else { roll = 0; root.quaternion.copy(baseQuaternion); }
     }
+    updateAppearanceView();
     if (v9) {
       const browserDate = new Date();
       const now = performance.now();
@@ -72,8 +89,7 @@ export function createClockFace({stage, focusFace = () => {}} = {}) {
       for (const name of V9_NAMES) spiralPivots.get(name).rotation.y = motion.angles[name];
       state.angles = V9_NAMES.map(name => motion.angles[name]);
       state.carrierAngle = motion.ring; state.motorAngle = motion.input;
-      hands?.update(browserDate, 0);
-      hands?.updateSupportLinks();
+      hands?.update(browserDate);
       controls?.show(browserDate);
       state.updatedAt = browserDate.getTime();
       return;
@@ -88,8 +104,7 @@ export function createClockFace({stage, focusFace = () => {}} = {}) {
       returnRotors.forEach((rotor, i) => { rotor.rotation.y = motion.returning[i]; });
     }
     rotors.forEach((rotor, i) => { rotor.rotation.y = state.angles[i]; });
-    hands?.update(date, 0);
-    hands?.updateSupportLinks();
+    hands?.update(date);
     controls?.show(date);
     state.updatedAt = date.getTime();
   }
@@ -104,6 +119,7 @@ export function createClockFace({stage, focusFace = () => {}} = {}) {
     appearance?.apply(settings.gearFinishes, contrast);
     controls?.showMotion(state.paused ? 'Paused' : reduced ? 'Reduced motion: gears paused' : `Running at ${settings.gearSpeed}×`);
     hands?.configure(settings);
+    hands?.setContrast(contrast);
     sync();
   }
   function initializeUI() {
@@ -137,6 +153,7 @@ export function createClockFace({stage, focusFace = () => {}} = {}) {
     generation += 1; request?.abort(); request = null;
     hands?.dispose(); hands = null;
     appearance?.dispose(); appearance = null;
+    appearanceInView = false;
     if (toolbar) { toolbar.hidden = true; launcher.disabled = true; pauseButton.disabled = true; }
     release(root); root = null; baseQuaternion = null; roll = 0; rotors = []; returnRotors = []; carrier = null; magnetic = null; host = null;
     spiralPivots = null; spiralManifest = null;
@@ -147,7 +164,13 @@ export function createClockFace({stage, focusFace = () => {}} = {}) {
   function liveMagnetic(value) {
     if (!value || !root || !host) return value ?? null;
     root.updateWorldMatrix(true, false);
-    return {...value, center: host.cube.worldToLocal(root.localToWorld(value.center.clone()))};
+    host.cube.updateWorldMatrix(true, false);
+    const rootToCube = host.cube.getWorldQuaternion(new THREE.Quaternion()).invert()
+      .multiply(root.getWorldQuaternion(new THREE.Quaternion()));
+    return {...value,
+      center: host.cube.worldToLocal(root.localToWorld(value.center.clone())),
+      normal: value.normal?.clone().applyQuaternion(rootToCube).normalize(),
+      quaternion: value.quaternion ? rootToCube.clone().multiply(value.quaternion).normalize() : null};
   }
   function attach(context) {
     if (disposed) return;
@@ -155,7 +178,7 @@ export function createClockFace({stage, focusFace = () => {}} = {}) {
     initializeUI(); toolbar.hidden = false; launcher.textContent = 'Clock loading…';
     state.error = null;
     const version = generation, controller = new AbortController(); request = controller;
-    void (async () => {
+    return (async () => {
       let loaded = null;
       try {
         const [response, manifestResponse] = await Promise.all([
@@ -167,7 +190,7 @@ export function createClockFace({stage, focusFace = () => {}} = {}) {
         const bytes = await response.arrayBuffer();
         const manifest = v9 ? await manifestResponse.json() : null;
         if (generation !== version || disposed) return;
-        loaded = (await new GLTFLoader().parseAsync(bytes, new URL('./', asset).href)).scene;
+        loaded = (await withDraco(new GLTFLoader()).parseAsync(bytes, new URL('./', asset).href)).scene;
         if (generation !== version || disposed) { release(loaded); return; }
         const pivots = v9 ? validateSpiralManifest(manifest, loaded) : null;
         const axes = v9 ? V9_NAMES.filter(name => name !== 'clock-ring').map(name => pivots.get(name)) :
@@ -184,11 +207,13 @@ export function createClockFace({stage, focusFace = () => {}} = {}) {
           state.speedFactors = V9_NAMES.map(name => manifest.nodes[name].inputFactor);
           state.ringTargetPeriodSeconds = manifest.ringTargetPeriodSeconds;
         }
-        magnetic = v9 ? addSpiralMagneticInput(root, pivots.get('clock-drive'), manifest) : legacy ? null : addMagneticInput(root, returning[0], moving);
-        hands = legacy ? null : createClockHands(root, moving, manifest?.handAdapter, manifest, context.cube, context.camera);
-        hands?.configure(clockSettings);
         root.name = legacy ? 'Clock V7 supported mechanism' : v9 ? 'Clock V9 fixed spiral train' : 'Clock V8 orbit mechanism';
-        root.visible = enabled; context.cube.add(root); hands?.setVisible(enabled); sync(); state.ready = true;
+        root.visible = enabled; context.cube.add(root);
+        magnetic = v9 ? addSpiralMagneticInput(root, pivots.get('clock-drive'), manifest) : legacy ? null : addMagneticInput(root, returning[0], moving);
+        hands = legacy ? null : createClockHands(root, moving, manifest?.handAdapter, manifest, context.camera, binding.backing);
+        hands?.configure(clockSettings);
+        hands?.setContrast(contrast);
+        hands?.setVisible(enabled); sync(); state.ready = true;
         launcher.disabled = suspended; pauseButton.disabled = suspended; launcher.textContent = 'Clock face';
         if (new URLSearchParams(location.search).get('face') === 'clock' && !suspended && enabled) focusFace(CLOCK_MOUNT);
       } catch (error) {
@@ -222,6 +247,7 @@ export function createClockFace({stage, focusFace = () => {}} = {}) {
       const nextContrast = Number(snapshot?.start?.contrast ?? .5);
       if (nextContrast !== contrast) { contrast = nextContrast; appearance?.apply(clockSettings.gearFinishes, contrast); }
       const strength = .08 + 2.32 * contrast * contrast * (3 - 2 * contrast);
+      hands?.setContrast(contrast);
       toolbar?.style.setProperty('--clock-contrast-strength', String(strength));
       controls?.setContrast(strength);
       controls?.showMotion(state.paused ? 'Paused' : reduced ? 'Reduced motion: gears paused' : `Running at ${clockSettings.gearSpeed}×`);

@@ -44,14 +44,14 @@ function makeController(clock, options = {}) {
 
 test('hover debounce and 1200 ms idle timeout use the configured defaults', () => {
   const clock = fakeClock(), { controller } = makeController(clock);
-  controller.setHover('Snow Thanks');
+  controller.setHover('Who Invited the Flautist!?');
   clock.advance(99);
   assert.equal(controller.get().text, 'Choose a Track');
   clock.advance(461); // hover delay + fade out + gap + fade in
-  assert.equal(controller.get().text, 'Snow Thanks');
+  assert.equal(controller.get().text, 'Who Invited the Flautist!?');
   controller.setHover(null);
   clock.advance(1199);
-  assert.equal(controller.get().text, 'Snow Thanks');
+  assert.equal(controller.get().text, 'Who Invited the Flautist!?');
   clock.advance(500); // timeout plus full return transition
   assert.equal(controller.get().text, 'Choose a Track');
   controller.dispose();
@@ -59,24 +59,24 @@ test('hover debounce and 1200 ms idle timeout use the configured defaults', () =
 
 test('rapid adjacent hover changes cancel stale targets without flashing them', () => {
   const clock = fakeClock(), { controller, changes } = makeController(clock);
-  controller.setHover('Snow Thanks');
+  controller.setHover('Who Invited the Flautist!?');
   clock.advance(50);
   controller.setHover('Those Raisins Are Mine!');
   clock.advance(560);
   assert.equal(controller.get().text, 'Those Raisins Are Mine!');
-  assert.equal(changes.some(state => state.text === 'Snow Thanks'), false);
+  assert.equal(changes.some(state => state.text === 'Who Invited the Flautist!?'), false);
   controller.dispose();
 });
 
 test('a newer hover during the fade-out transition replaces its pending title target', () => {
   const clock = fakeClock(), { controller, changes } = makeController(clock);
-  controller.setHover('Snow Thanks');
+  controller.setHover('Who Invited the Flautist!?');
   clock.advance(100); // debounce finishes; the current title begins fading out
   clock.advance(50);
   controller.setHover('No Forests Left to Give');
   clock.advance(500);
   assert.equal(controller.get().text, 'No Forests Left to Give');
-  assert.equal(changes.some(state => state.text === 'Snow Thanks'), false);
+  assert.equal(changes.some(state => state.text === 'Who Invited the Flautist!?'), false);
   controller.dispose();
 });
 
@@ -100,9 +100,9 @@ test('title changes crossfade with a bounded overlap and no blank interval', () 
 
 test('reduced motion changes the title immediately and selection overrides hover', () => {
   const clock = fakeClock(), { controller } = makeController(clock, { reducedMotion: () => true });
-  controller.setHover('Snow Thanks');
+  controller.setHover('Who Invited the Flautist!?');
   clock.advance(500);
-  assert.equal(controller.get().text, 'Snow Thanks');
+  assert.equal(controller.get().text, 'Who Invited the Flautist!?');
   assert.equal(controller.get().alpha, 1);
   controller.setContext({ selectedKey: 'Baby, Just Shut Up: A Lullaby', isWelcome: false });
   controller.setHover('No Forests Left to Give');
@@ -137,6 +137,19 @@ test('instrument headings are removed while tabs/buttons expand and accessible p
   assert.match(source, /lower and higher instrument panels, category tabs, instrument buttons/);
   assert.match(source, /Math\.round\(h \* 0\.67\)/);
   assert.match(source, /topPadVideo\.mode === 'idle' && \(audioPlaying \|\| playingMIDI \|\| playbackPaused\)/);
+});
+
+test('instrument type tabs give ELECTRIC extra width and keep selected text light green on dark green', async () => {
+  const source = await readFile(new URL('../_5-music/music-piano-controls.v2.js', import.meta.url), 'utf8');
+  assert.match(source, /tab\.id === 'electric' \? 1\.6 : 0\.85/);
+  assert.match(source, /isHover \? 'rgba\(43, 79, 49, 0\.98\)' : 'rgba\(21, 51, 31, 0\.98\)'/);
+  assert.match(source, /ctx\.fillStyle = isActive \? '#b6d796' : '#15331f'/);
+  assert.match(source, /tabX \+= tabW/);
+});
+
+test('MORE card stroke is explicitly set from its own random selection state', async () => {
+  const source = await readFile(new URL('../_5-music/music-piano-controls.v2.js', import.meta.url), 'utf8');
+  assert.match(source, /const isSelected = ps\.randomActiveTab === activeTab && randomInfo;[\s\S]*?ctx\.lineWidth = isSelected \? 2\.5 : 1;[\s\S]*?isSelected \? '#ffe27a' : 'rgba\(210,180,95,0\.48\)'/);
 });
 
 test('black-note indicators widen independently and glyph centers remain tied to their shapes', async () => {

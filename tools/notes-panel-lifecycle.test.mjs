@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 
-const source = await readFile(new URL('../debug/panel-shell.js', import.meta.url), 'utf8');
+const source = (await readFile(new URL('../debug/panel-shell.js', import.meta.url), 'utf8')).replaceAll('\r\n', '\n');
 const start = source.indexOf('  let sideInterlock = null;');
 const end = source.indexOf('  for (const panel of [left, right]) {\n    panel.querySelector', start);
 assert.ok(start >= 0 && end > start, 'shared panel lifecycle is present');
@@ -12,12 +12,14 @@ function panel() {
   const names = new Set(['is-closed']);
   const toggle = {setAttribute(name, value) { this[name] = value; }};
   const body = {inert:true};
-  return {classList:{contains:name=>names.has(name),toggle(name,active){active?names.add(name):names.delete(name);}},
+  return {contains:()=>false,classList:{contains:name=>names.has(name),toggle(name,active){active?names.add(name):names.delete(name);}},
     querySelector:selector=>selector === '.review-panel-toggle' ? toggle : body, toggle, body};
 }
 function harness(width = 1200) {
   const left=panel(), right=panel(), timers=new Map(); let nextTimer=0;
+  const body={};
   const sandbox={left,right,aboutPage:false,innerWidth:width,performanceStats:{refresh(){}},matchMedia:()=>({matches:false}),
+    location:{pathname:'/_1-about/about.html'}, document:{body,activeElement:body,documentElement:{classList:{contains:()=>false}}},debugOpener:{setAttribute(){}},
     setTimeout(fn){const id=++nextTimer;timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id),console};
   const api=vm.runInNewContext(`${source.slice(start,end)}\n({close,registerSideInterlock,pending})`,sandbox);
   return {...api,left,right,timers,flush(){for(const [id,fn] of [...timers]){timers.delete(id);fn();}}};

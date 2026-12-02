@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="404" viewBox="0 0 300 404" role="img" aria-labelledby="title">
+  <title id="title">Mouse arrow steps: left button 1%, right button 5%</title>
+  <!-- Silhouette and wheel adapted from mouse_LMB.svg. -->
+  <g transform="translate(4 4)" stroke="#10291e" stroke-width="8" stroke-linejoin="round">
+    <path d="M0 151V113.47C0 50.8 50.8 0 113.47 0h32.85v151Z" fill="#a2cfe3"/>
+    <path d="M146.32 0h32.85c62.67 0 113.47 50.8 113.47 113.47V151H146.32Z" fill="#ecc29a"/>
+    <path d="M0 151h292.64v99c0 80.81-65.51 146.32-146.32 146.32S0 330.81 0 250Z" fill="none"/>
+    <rect x="133" y="25" width="27" height="104" rx="12" fill="#10291e" stroke="#10291e"/>
+  </g>
+  <g fill="#10291e" font-family="Arial, sans-serif" font-size="70" font-weight="400" text-anchor="middle">
+    <text x="71" y="129">1%</text>
+    <text x="229" y="129">5%</text>
+  </g>
+</svg>

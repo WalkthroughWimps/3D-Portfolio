@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updated": "2026-10-26",
+  "updated": "2026-11-21",
   "scope": "Visitor-facing rooms and named entries. In-page items link to their parent section with instructions; no direct destination is implied for an unsupported action.",
   "rooms": [
     {
@@ -50,6 +50,13 @@
           "label": "About — Interactive About cube",
           "path": "_1-about/about.html",
           "action": "Open the section.",
+          "inPage": false
+        },
+        {
+          "id": "site-credits",
+          "label": "Site credits",
+          "path": "_1-about/about.html#credits",
+          "action": "Read how OpenAI’s Codex (GPT) helped build this portfolio.",
           "inPage": false
         },
         {
@@ -351,8 +358,8 @@
           "inPage": true
         },
         {
-          "id": "track-woods",
-          "label": "Woods",
+          "id": "track-snow-thanks",
+          "label": "Who Invited the Flautist!?",
           "path": "_5-music/music.html",
           "action": "Choose the named composition on the piano.",
           "inPage": true

@@ -1,4 +1,8 @@
 /** Dimensions shared by the plate mechanism and its stationary housing. */
+export function getRefsAppliedSelectorAngle(config) {
+  return Math.max(1, Number(config.selectorAngle) - 2);
+}
+
 export function getRefsSelectorGeometry(config, cabinet) {
   const portrait = cabinet.faceFrames.portrait;
   const rx = Math.max(.01, portrait.width * .44);
@@ -16,7 +20,7 @@ export function getRefsSelectorGeometry(config, cabinet) {
   const freeGap = spacing - envelope;
   const cradleHalf = Math.min(thickness * .18, freeGap * .2);
   const cradleOffset = thickness / 2 + cradleHalf + freeGap * .12;
-  const angle = config.selectorAngle * Math.PI / 180;
+  const angle = getRefsAppliedSelectorAngle(config) * Math.PI / 180;
   // Both C shells, their rolled edges, and the grabber live beyond the plate rim.
   const cageInnerScale = 1.065;
   const cageOuterScale = 1.12;
@@ -30,7 +34,7 @@ export function getRefsSelectorGeometry(config, cabinet) {
   return {cx: portrait.x, cz: portrait.z, rx, rz, frontY,
     spacing, thickness, envelope, cradleHalf, cradleOffset, armReach,
     cageInnerScale, cageOuterScale, cageLip, cageOuterX: outerX,
-    withdrawTravel: openSeparation, openClearance: openSeparation - 2 * outerX,
+    angle, withdrawTravel: openSeparation, openClearance: openSeparation - 2 * outerX,
     labelOffset, rimOffset, storageY: Array.from({length: config.plateCount},
       (_, i) => frontY + spacing * (i + 1))};
 }

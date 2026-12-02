@@ -148,22 +148,103 @@ export function createRefsGlassDisplay(THREE, iris, options, contrast) {
   const context = canvas.getContext('2d');
   const textTexture = new THREE.CanvasTexture(canvas);
   textTexture.colorSpace = THREE.SRGBColorSpace; textTexture.anisotropy = 8;
+  const outgoingCanvas = document.createElement('canvas');
+  outgoingCanvas.width = outgoingCanvas.height = canvas.width;
+  const outgoingContext = outgoingCanvas.getContext('2d');
+  const outgoingTexture = new THREE.CanvasTexture(outgoingCanvas);
+  outgoingTexture.colorSpace = THREE.SRGBColorSpace; outgoingTexture.anisotropy = 8;
   const textGeometry = new THREE.CircleGeometry(textRadius, 128);
   const textMaterial = new THREE.MeshBasicMaterial({map: textTexture, transparent: true,
     depthWrite: false, side: THREE.DoubleSide, toneMapped: false});
   const text = new THREE.Mesh(textGeometry, textMaterial);
   text.name = 'refs.display.plate-gem-text'; text.position.z = frontZ + .35;
   text.renderOrder = 2; root.add(text);
-  let displayedText = null, disposed = false;
-  function setText(value) {
-    if (disposed) return;
-    const next = typeof value === 'string' ? value : '';
-    if (next === displayedText) return;
-    displayedText = next;
+  const twistUniforms = {uMap: {value: textTexture}, uProgress: {value: 0},
+    uMode: {value: 0}, uOpacity: {value: 1}, uScaleDelay: {value: .18},
+    uTwist: {value: 27}};
+  const twistVertexShader = `varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+  const twistFragmentShader = `uniform sampler2D uMap;
+      uniform float uProgress;
+      uniform float uMode;
+      uniform float uOpacity;
+      uniform float uScaleDelay;
+      uniform float uTwist;
+      varying vec2 vUv;
+      void main() {
+        float progress = smoothstep(0.0, 1.0, uProgress);
+        float travel = mix(progress, 1.0 - progress, uMode);
+        float scaleTravel = smoothstep(uScaleDelay, 1.0, travel);
+        float scale = mix(1.0, 0.012, scaleTravel);
+        vec2 centered = vUv - vec2(0.5);
+        float radius = length(centered);
+        float twist = travel * uTwist * pow(max(0.0, 1.0 - radius * 1.85), 1.35);
+        float cs = cos(twist), sn = sin(twist);
+        vec2 sourceUv = mat2(cs, -sn, sn, cs) * centered / scale + vec2(0.5);
+        float inside = step(0.0, sourceUv.x) * step(sourceUv.x, 1.0) *
+          step(0.0, sourceUv.y) * step(sourceUv.y, 1.0);
+        vec4 color = texture2D(uMap, sourceUv);
+        float fade = uMode < 0.5 ? 1.0 - smoothstep(0.68, 1.0, scaleTravel) :
+          smoothstep(0.08, 0.72, 1.0 - scaleTravel);
+        gl_FragColor = vec4(color.rgb, color.a * inside * fade * uOpacity);
+        #include <colorspace_fragment>
+      }`;
+  const makeTwistMaterial = uniforms => new THREE.ShaderMaterial({uniforms,
+    vertexShader: twistVertexShader, fragmentShader: twistFragmentShader,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false});
+  const twistMaterial = makeTwistMaterial(twistUniforms);
+  const twistText = new THREE.Mesh(textGeometry, twistMaterial);
+  twistText.name = 'refs.display.plate-gem-text-spiral';
+  twistText.position.z = frontZ + .353; twistText.renderOrder = 3.2;
+  twistText.visible = false; root.add(twistText);
+  const outgoingUniforms = {uMap: {value: outgoingTexture}, uProgress: {value: 0},
+    uMode: {value: 0}, uOpacity: {value: 1}, uScaleDelay: {value: .18}, uTwist: {value: 27}};
+  const outgoingMaterial = makeTwistMaterial(outgoingUniforms);
+  const outgoingText = new THREE.Mesh(textGeometry, outgoingMaterial);
+  outgoingText.name = 'refs.display.plate-gem-text-outgoing';
+  outgoingText.position.z = frontZ + .352; outgoingText.renderOrder = 3.1;
+  outgoingText.visible = false; root.add(outgoingText);
+
+  const fogCanvas = document.createElement('canvas'); fogCanvas.width = fogCanvas.height = 512;
+  const fogContext = fogCanvas.getContext('2d');
+  const fogClouds = [[82, 158, 95, 50, -.3], [178, 92, 115, 54, .6],
+    [278, 134, 128, 57, -.45], [398, 172, 83, 58, .3], [148, 287, 120, 55, -.7],
+    [311, 332, 132, 60, .45], [410, 390, 85, 50, -.5], [226, 222, 145, 62, .1]];
+  fogClouds.forEach(([x, y, width, height, angle]) => {
+    fogContext.save(); fogContext.translate(x, y); fogContext.rotate(angle);
+    fogContext.scale(1, height / width);
+    const cloud = fogContext.createRadialGradient(0, 0, 0, 0, 0, width / 2);
+    cloud.addColorStop(0, 'rgba(190,222,255,.20)');
+    cloud.addColorStop(.42, 'rgba(169,207,245,.12)');
+    cloud.addColorStop(1, 'rgba(145,190,235,0)');
+    fogContext.fillStyle = cloud; fogContext.beginPath();
+    fogContext.arc(0, 0, width / 2, 0, Math.PI * 2); fogContext.fill(); fogContext.restore();
+  });
+  fogContext.save(); fogContext.filter = 'blur(9px)';
+  fogContext.strokeStyle = 'rgba(195,222,255,.12)'; fogContext.lineWidth = 13;
+  for (const [startX, startY, bendX, bendY, endX, endY] of [
+    [48, 253, 120, 174, 219, 225], [279, 248, 389, 274, 448, 218],
+    [178, 436, 252, 358, 359, 425], [87, 93, 168, 130, 222, 78]]) {
+    fogContext.beginPath(); fogContext.moveTo(startX, startY);
+    fogContext.bezierCurveTo(startX, bendY, bendX, bendY, endX, endY);
+    fogContext.stroke();
+  }
+  fogContext.restore();
+  const fogTexture = new THREE.CanvasTexture(fogCanvas);
+  fogTexture.colorSpace = THREE.SRGBColorSpace;
+  const fogMaterial = new THREE.MeshBasicMaterial({map: fogTexture, transparent: true,
+    opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false});
+  const fog = new THREE.Mesh(textGeometry, fogMaterial);
+  fog.name = 'refs.display.disturbed-glass-fog'; fog.position.z = frontZ + .36;
+  fog.renderOrder = 3.5; fog.visible = false; root.add(fog);
+  let displayedText = null, disposed = false, incomingTransition = null, outgoingTransition = null;
+  let baseTextOpacity = textMaterial.opacity, fogBaseOpacity = .11;
+  const smooth = value => value * value * (3 - 2 * value);
+  function drawText(value) {
     context.clearRect(0, 0, canvas.width, canvas.height);
-    if (next.trim()) {
-      const layout = layoutRefsGemText(context, next, canvas.width);
-      if (!layout) { text.visible = false; return; }
+    if (value.trim()) {
+      const layout = layoutRefsGemText(context, value, canvas.width);
+      if (!layout) { text.visible = false; textTexture.needsUpdate = true; return false; }
       const {size, lines} = layout;
       context.textAlign = 'center'; context.textBaseline = 'alphabetic';
       context.shadowColor = 'rgba(0,10,25,.7)'; context.shadowBlur = Math.max(2, size * .018);
@@ -174,7 +255,82 @@ export function createRefsGlassDisplay(THREE, iris, options, contrast) {
       });
     }
     textTexture.needsUpdate = true;
-    text.visible = Boolean(next.trim());
+    text.visible = Boolean(value.trim());
+    return text.visible;
+  }
+  function resetTextTransform() {
+    text.position.set(0, 0, frontZ + .35);
+    text.scale.set(1, 1, 1); text.rotation.z = 0;
+    textMaterial.opacity = baseTextOpacity;
+    twistText.visible = false; fog.visible = false; fogMaterial.opacity = 0;
+    outgoingText.visible = false;
+    twistText.scale.set(1, 1, 1); twistText.rotation.z = 0;
+    outgoingText.scale.set(1, 1, 1); outgoingText.rotation.z = 0;
+    twistText.position.set(0, 0, frontZ + .351);
+    fog.scale.set(1, 1, 1); fog.rotation.z = 0;
+    fog.position.set(0, 0, frontZ + .36);
+    twistUniforms.uProgress.value = 0; twistUniforms.uOpacity.value = baseTextOpacity;
+    outgoingUniforms.uProgress.value = 0; outgoingUniforms.uOpacity.value = baseTextOpacity;
+  }
+  function applyTransition(progress, transition, uniforms) {
+    const t = smooth(progress);
+    uniforms.uProgress.value = t;
+    uniforms.uMode.value = transition.mode === 'in' ? 1 : 0;
+    uniforms.uOpacity.value = baseTextOpacity;
+    uniforms.uScaleDelay.value = options.spiralScaleDelay / 100;
+    uniforms.uTwist.value = options.spiralTurns * Math.PI * 2;
+    const turn = options.spiralTurns * Math.PI * 2 * (transition.mode === 'in' ? 1 - t : t);
+    return {turn, strength: Math.sin(Math.PI * t)};
+  }
+  function setText(value) {
+    if (disposed) return;
+    const next = typeof value === 'string' ? value : '';
+    if (next === displayedText && !incomingTransition && !outgoingTransition && text.visible) return;
+    incomingTransition = outgoingTransition = null; displayedText = next; text.visible = false; resetTextTransform();
+    drawText(next);
+  }
+  function animateOut() {
+    if (disposed || !displayedText?.trim()) return;
+    outgoingContext.clearRect(0, 0, outgoingCanvas.width, outgoingCanvas.height);
+    outgoingContext.drawImage(canvas, 0, 0); outgoingTexture.needsUpdate = true;
+    outgoingTransition = {mode: 'out', elapsed: 0, duration: .36 / options.spiralSpeed};
+    outgoingText.visible = true; outgoingUniforms.uProgress.value = 0;
+    applyTransition(0, outgoingTransition, outgoingUniforms); fog.visible = true;
+  }
+  function animateIn(value) {
+    if (disposed) return;
+    displayedText = typeof value === 'string' ? value : '';
+    if (!displayedText.trim()) { incomingTransition = null; resetTextTransform(); drawText(''); return; }
+    if (!drawText(displayedText)) {
+      incomingTransition = null; resetTextTransform(); text.visible = false; return;
+    }
+    incomingTransition = {mode: 'in', elapsed: 0, duration: .48 / options.spiralSpeed};
+    text.visible = false; twistText.visible = true; fog.visible = true;
+    twistUniforms.uProgress.value = 0; applyTransition(0, incomingTransition, twistUniforms);
+  }
+  function update(dt) {
+    if (disposed) return;
+    const delta = Math.max(0, Number(dt) || 0), effects = [];
+    for (const [key, uniforms, mesh] of [
+      ['outgoingTransition', outgoingUniforms, outgoingText],
+      ['incomingTransition', twistUniforms, twistText]]) {
+      const active = key === 'outgoingTransition' ? outgoingTransition : incomingTransition;
+      if (!active) continue;
+      active.elapsed = Math.min(active.duration, active.elapsed + delta);
+      effects.push(applyTransition(active.elapsed / active.duration, active, uniforms));
+      if (active.elapsed >= active.duration) {
+        mesh.visible = false;
+        if (key === 'outgoingTransition') outgoingTransition = null;
+        else { incomingTransition = null; text.visible = Boolean(displayedText.trim()); }
+      }
+    }
+    if (effects.length) {
+      const effect = effects.at(-1), strength = Math.max(...effects.map(row => row.strength));
+      fog.rotation.z = effect.turn * .55;
+      fog.scale.setScalar(.82 + .3 * strength);
+      fog.position.set(Math.sin(effect.turn) * 5, Math.cos(effect.turn) * 4, frontZ + .36);
+      fogMaterial.opacity = fogBaseOpacity * strength; fog.visible = strength > .001;
+    } else { fog.visible = false; fogMaterial.opacity = 0; }
   }
 
   // Lens curve changes only the shallow front crown; the rolled shoulder
@@ -231,7 +387,9 @@ export function createRefsGlassDisplay(THREE, iris, options, contrast) {
     const fraction = Math.max(0, Math.min(1, gain / 2.4));
     bodyMaterial.emissiveIntensity = .08 + .23 * fraction;
     bodyMaterial.specularIntensity = .18 + .12 * fraction;
-    textMaterial.opacity = .88 + .12 * fraction;
+    baseTextOpacity = .88 + .12 * fraction;
+    fogBaseOpacity = .07 + .11 * fraction;
+    textMaterial.opacity = baseTextOpacity;
     lensMaterial.opacity = (.09 - .065 * options.glassClarity) * (.55 + .45 * fraction);
     sheenMaterial.opacity = (.02 + .1 * fraction) * options.glassPolish;
   }
@@ -254,13 +412,14 @@ export function createRefsGlassDisplay(THREE, iris, options, contrast) {
     setContrast(currentContrast);
   }
   configure(options);
-  return {root, configure, setContrast, setText,
+  return {root, configure, setContrast, setText, animateOut, animateIn, update,
     getState() { return {text: displayedText ?? '', nativeBackZ: 19,
       nativeFrontZ: 46 + .38 + .05 + 1.04 * options.glassCurvature + .018}; },
     dispose() {
       if (disposed) return; disposed = true; root.removeFromParent();
       for (const geometry of [bodyGeometry, textGeometry, lens.geometry, sheen.geometry]) geometry.dispose();
-      for (const material of [bodyMaterial, textMaterial, lensMaterial, sheenMaterial]) material.dispose();
-      textTexture.dispose(); sheenTexture.dispose();
+      for (const material of [bodyMaterial, textMaterial, twistMaterial, outgoingMaterial, fogMaterial,
+        lensMaterial, sheenMaterial]) material.dispose();
+      textTexture.dispose(); outgoingTexture.dispose(); fogTexture.dispose(); sheenTexture.dispose();
     }};
 }

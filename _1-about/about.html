@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>About Me | Matt Hall</title>
     <link rel="icon" type="image/svg+xml" href="../assets/page-icons/about.svg">
-    <meta name="description" content="Meet Matt Hall, a creative technologist working across design, animation, code, and interactive media.">
+    <meta name="description" content="Meet Matt Hall, a creative technologist whose work includes the Just Speak English coursebooks and the NeoTube Studios video reel.">
   <link rel="stylesheet" href="../_7-shared-scripts/colors.css">
   <link rel="stylesheet" href="../_7-shared-scripts/template.css">
   <link rel="stylesheet" href="about.css">
@@ -284,7 +284,23 @@
 <!-- site-header:generated:end -->
 </div>
   </header>
-  <main class="about-stage" id="page-main" tabindex="-1" aria-label="About Me">
+  <main id="page-main" tabindex="-1" aria-label="About Me">
+    <div class="about-cube-menu" id="about-cube-menu" hidden>
+      <button type="button" data-cube-menu-open aria-expanded="false" aria-controls="about-cube-menu-panel">Cube menu</button>
+      <section id="about-cube-menu-panel" hidden aria-labelledby="about-cube-menu-title">
+        <div data-cube-menu-choices>
+          <h2 id="about-cube-menu-title">Choose a face</h2>
+          <div data-cube-menu-buttons></div>
+          <button type="button" data-cube-menu-close>Close cube menu</button>
+        </div>
+        <div data-cube-menu-face hidden>
+          <h2 id="about-cube-menu-face-title" data-cube-menu-heading tabindex="-1"></h2>
+          <button type="button" data-cube-menu-settings>Face settings</button>
+          <button type="button" data-cube-menu-back>Back to cube menu</button>
+        </div>
+      </section>
+    </div>
+    <div class="about-stage">
     <canvas id="about-cube" aria-label="Interactive cube. Drag with the right mouse button to rotate."></canvas>
     <nav id="about-face-arrows" class="about-face-arrows" aria-label="Adjacent cube faces" hidden>
       <button type="button" data-face-edge="up" aria-label="Show face above">↑</button>
@@ -294,8 +310,8 @@
     </nav>
     <section id="about-fallback" class="about-fallback" hidden aria-label="About content">
       <div class="about-fallback-track">
-        <article class="about-fallback-panel"><p class="fallback-kicker">ABOUT</p><h2>Creative technologist</h2><p>I blend design, animation, and code to make captivating, interactive experiences.</p><p>My work spans educational games, animated explainers, and engaging video content—always making technology feel approachable.</p></article>
-        <article class="about-fallback-panel"><p class="fallback-kicker">REFERENCES</p><h2>Collaborative by design</h2><p>Thoughtful problem-solving, clear communication, and dependable delivery are at the center of every project.</p></article>
+        <article class="about-fallback-panel"><p class="fallback-kicker">ABOUT</p><h2>Creative technologist</h2><p>Teaching English got me interested in making things students could learn from and play with. In Graphics, you can flip through six illustrated Just Speak coursebooks. In Videos, the NeoTube Studios reel brings live action into illustrated sets.</p><p>I used OpenAI’s Codex to help implement, debug, and test parts of this portfolio site.</p></article>
+        <article class="about-fallback-panel"><p class="fallback-kicker">REFERENCES</p><h2>References</h2><p>The References face presents a set of illustrated plates you can browse on the cube.</p></article>
         <article class="about-fallback-panel"><p class="fallback-kicker">SKILLS</p><h2>Design + technology</h2><p>Creative direction · animation · front-end development · interactive media · audio · video</p></article>
       </div>
       <nav class="about-fallback-nav" aria-label="About text slides">
@@ -310,12 +326,24 @@
     </section>
     <p id="cube-status" class="cube-status" role="status">Loading cube…</p>
     <div id="about-filament-inset" hidden aria-hidden="true"><span id="about-filament-inset-title"></span></div>
+    </div>
   </main>
 
   <script defer src="fallback-carousel.js"></script>
   <script type="module" src="about.js?v=odd-zip-1"></script>
   <script type="module">import { loadDebugIfEnabled } from '../debug/debug-loader.js'; loadDebugIfEnabled();</script>
   <script type="module" src="../debug/debug-nav-toggle.js"></script>
-    <details class="scene-alternative"><summary>About Me: text and links</summary><div class="scene-alternative-content"><p>I blend design, animation, and code to make captivating, interactive experiences.</p><p>My work spans educational games, animated explainers, and engaging video content—always making technology feel approachable.</p><h2>Collaborative by design</h2><p>Thoughtful problem-solving, clear communication, and dependable delivery are at the center of every project.</p><h2>Design + technology</h2><p>Creative direction · animation · front-end development · interactive media · audio · video</p></div></details>
+  <details class="scene-alternative">
+    <summary>About Me: text, links and credits</summary>
+    <div class="scene-alternative-content">
+      <p>Teaching English got me interested in making things students could learn from and play with. In Graphics, you can flip through six illustrated Just Speak coursebooks. In Videos, the NeoTube Studios reel brings live action into illustrated sets.</p>
+      <h2 id="credits" tabindex="-1">Site credits</h2>
+      <p>I used OpenAI’s Codex to help implement, debug, and test parts of this portfolio site.</p>
+      <h2>References</h2>
+      <p>The References face presents a set of illustrated plates you can browse on the cube.</p>
+      <h2>Design + technology</h2>
+      <p>Creative direction · animation · front-end development · interactive media · audio · video</p>
+    </div>
+  </details>
 </body>
 </html>

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {navigationActions} from './groovy-navigation.mjs';
+const smooth01=value=>{const t=THREE.MathUtils.clamp(value,0,1);return t*t*(3-2*t);};
 
 // Keep the source silhouette and tilt, but give every disc a closed, beveled back.
 // Some source grades are planes; others have a very thin, differently built rim.
@@ -24,38 +25,52 @@ function matteGrain(){
 export function createGradePendants(data,values){
  const grain=matteGrain(),resources=[grain],entries=new Map(),root=new THREE.Group();root.name='Original grade pendants';
  for(const grade of data.grades){
-  const group=new THREE.Group();group.name=`Pendant_G${grade.grade}`;group.visible=false;group.rotation.x=-Math.PI/2;root.add(group);
+  const pivot=new THREE.Group();pivot.name=`Pendant_G${grade.grade} spine pivot`;root.add(pivot);
+  const group=new THREE.Group();group.name=`Pendant_G${grade.grade}`;group.visible=false;group.rotation.x=-Math.PI/2;pivot.add(group);
   const relief=new THREE.Group();group.add(relief);
   for(const part of grade.parts){
    let geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(values.subarray(part.offset,part.offset+part.count),3));geometry.setAttribute('normal',new THREE.Float32BufferAttribute(values.subarray(part.offset+part.count,part.offset+2*part.count),3));for(const g of part.groups)geometry.addGroup(g.start,g.count,g.materialIndex);
    const circle=part.name.startsWith('circle_');if(circle){const source=geometry;geometry=solidCircle(source);source.dispose();}geometry.computeBoundingBox();geometry.computeBoundingSphere();resources.push(geometry);
    const materials=(circle?part.materials.slice(0,1):part.materials).map(m=>{const material=new THREE.MeshStandardMaterial({color:new THREE.Color().setRGB(...m.color),roughness:circle?.94:.86,metalness:0,depthTest:true,depthWrite:true,...(circle?{bumpMap:grain,bumpScale:.0007}:{})});resources.push(material);return material;});
-   const mesh=new THREE.Mesh(geometry,materials);mesh.name=part.name;mesh.castShadow=true;mesh.receiveShadow=true;relief.add(mesh);
+   const mesh=new THREE.Mesh(geometry,materials);mesh.name=part.name;mesh.castShadow=false;mesh.receiveShadow=false;relief.add(mesh);
   }
-  entries.set(grade.grade,{group,relief,progress:0,wanted:false,action:null});
+  entries.set(grade.grade,{group,pivot,relief,progress:0,wanted:false,action:null,anchor:null});
  }
- let active=null;
+ const active=new Map();
  return {root,entries,
   update({context,book,readingBounds,dt=0,reduced=false}){
-   const action=navigationActions(context).find(a=>a.grade),wanted=action?.grade;let moving=false;
+   const actions=navigationActions({...context,busy:false}).filter(a=>a.grade),byGrade=new Map(actions.map(action=>[action.grade,action]));let moving=false;
    for(const [grade,e] of entries){
-    const show=grade===wanted&&!!book;e.wanted=show;
-    // Anchor only when a new pendant is shown; camera movement never changes it.
-    if(show&&active!==`${context.selected}:${grade}:${action.side}`){
+    const action=byGrade.get(grade),show=!!action&&!!book;e.wanted=show;
+    // The badge swings around the book's center binding, starting behind the
+    // closed cover. It follows the authored book-focus progress instead of
+    // sliding laterally through the cover.
+    const key=show?`${context.selected}:${grade}:${action.side}`:'';
+    if(show&&active.get(grade)!==key){
      const b=book.localBounds,x=action.side==='left'?(readingBounds.min[0]+b.min[0])/2:(b.max[0]+readingBounds.max[0])/2;
-     book.group.add(e.group);e.group.position.set(x,b.max[1]+.025,(b.min[2]+b.max[2])/2);e.group.userData.navigation={id:action.id,grade};active=`${context.selected}:${grade}:${action.side}`;
+     const spineX=(b.min[0]+b.max[0])/2,offsetX=x-spineX,side=Math.sign(offsetX)||1;
+     book.group.add(e.pivot);e.anchor={spineX,y:b.max[1]+.025,z:(b.min[2]+b.max[2])/2,hiddenAngle:-side*Math.PI/2};
+     e.pivot.position.set(e.anchor.spineX,e.anchor.y,e.anchor.z);e.pivot.rotation.z=e.anchor.hiddenAngle;
+     e.group.position.set(offsetX,0,0);e.group.rotation.set(-Math.PI/2,action.side==='left'?.16:-.16,0);e.group.userData.navigation={id:action.id,grade,side:action.side};active.set(grade,key);
     }
-    e.action=show&&!context.busy?action:null;e.group.userData.enabled=!!e.action;
-    const target=show?1:0;e.progress=reduced?target:THREE.MathUtils.clamp(e.progress+(show?1:-1)*dt/(show?11/30:20/30),0,1);
+    if(!show)active.delete(grade);
+    const focus=show?THREE.MathUtils.clamp(context.focusAmount??(context.state==='book'?1:0),0,1):0;
+    // Adapt each source .blend entrance/exit beat to the shorter book-focus
+    // transition. Grade 3 reaches its visible pose first.
+    const enterFrames=[.50,.47,.42,.48,.52,.56],exitFrames=[.58,.55,.50,.56,.61,.64];
+    const target=show?(context.state==='selecting-book'?smooth01(focus/enterFrames[grade-1]):context.state==='leaving-book'?smooth01(focus/exitFrames[grade-1]):context.state==='book'?1:focus):0;
+    e.progress=reduced?target:show?target:THREE.MathUtils.damp(e.progress,0,9,dt);
     if(Math.abs(e.progress-target)>.0001)moving=true;
-    const t=e.progress*e.progress*(3-2*e.progress);e.group.visible=e.progress>0;e.group.scale.setScalar(.82*t);e.relief.rotation.y=(1-t)*Math.PI/2;
-    if(!show&&context.busy){e.group.visible=false;e.progress=0;}
+    const power=[.88,.82,.66,.78,.9,1.02][grade-1],turn=e.progress**power;
+    const scale=show&&context.state==='selecting-book'?smooth01(focus/.2):show&&context.state==='leaving-book'?smooth01(focus/.12):show?1:smooth01(e.progress/.12);
+    e.group.visible=scale>.001;e.group.scale.setScalar(.82*scale);if(e.anchor)e.pivot.rotation.z=e.anchor.hiddenAngle*(1-turn);
+    e.action=show&&context.state==='book'&&!context.busy&&focus>.995?action:null;e.group.userData.enabled=!!e.action;
    }
-   if(!action)active=null;return moving;
+   return moving;
   },
   diagnostics(camera,occluders){
    const ray=new THREE.Raycaster();return [...entries].filter(([,e])=>e.group.visible).map(([grade,e])=>{e.group.updateMatrixWorld(true);const point=e.group.getWorldPosition(new THREE.Vector3()),direction=point.clone().sub(camera.position).normalize();ray.set(camera.position,direction);const hits=ray.intersectObjects([...occluders,e.group],true).filter(h=>{let o=h.object;while(o){if(!o.visible)return false;o=o.parent;}return true;}),hit=hits[0];let hitRoot=hit?.object;while(hitRoot&&hitRoot!==e.group)hitRoot=hitRoot.parent;return {grade,position:point.toArray(),enabled:!!e.action,occluded:!!hit&&!hitRoot,triangles:e.relief.children.reduce((n,m)=>n+m.geometry.attributes.position.count/3,0)};});
   },
-  dispose(){for(const e of entries.values())e.group.removeFromParent();root.removeFromParent();resources.forEach(r=>r.dispose());}
+  dispose(){for(const e of entries.values())e.pivot.removeFromParent();root.removeFromParent();resources.forEach(r=>r.dispose());}
  };
 }

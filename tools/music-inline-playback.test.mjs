@@ -34,14 +34,15 @@ test('audio-only tracks redraw usable controls after stopping, including their B
 
 test('selection waits for both assets, autoplays inline, and rejects stale or cancelled requests',async()=>{
   for(const scenario of ['play','welcome','change','back','suspend','error']){
-    const pending=[],started=[];
-    const context={TRACKS:{baby:{audio:'baby.wav',midi:'baby.mid'},woods:{audio:'woods.wav',midi:'woods.mid'}},
+    const pending=[],started=[],focus=[];
+    const context={TRACKS:{baby:{audio:'baby.wav',midi:'baby.mid'},'snow-thanks':{audio:'snow-thanks.wav',midi:'snow-thanks.mid'}},
       trackLoadGeneration:0,trackSeekGeneration:0,pendingTrackAutoplay:null,cancelPendingTrackSeek:null,
       topPadVideo:{mode:'idle'},musicPageDisposed:false,musicPageSuspended:false,
       suppressedNoteOffEvents:new Set(),console:{log:noop,warn:noop},
       ensureAudioContextRunning:noop,disposeAudioSource:noop,markMidiNoteSpansDirty:noop,
       stopAllNotesAndPedal:noop,updatePlayButton:noop,stopTrackVideoPlayback:noop,
       startTrackVideoPlayback:noop,updateTrackButtons:noop,renderTopPadGrid:noop,
+      setMusicPlaybackKeyboardFocus(value){focus.push(value);},
       startMIDIPlayback(){started.push(context.currentTrackKey);},
       loadTrackAudio(){return new Promise(resolve=>pending.push(()=>{context.audioReady=true;resolve();}));},
       loadMIDI(){return new Promise(resolve=>pending.push(()=>{context.midiLoaded=true;resolve();}));}
@@ -49,35 +50,69 @@ test('selection waits for both assets, autoplays inline, and rejects stale or ca
     runInNewContext(extract('selectTrack')+`\nrequest=selectTrack('baby',{welcome:${scenario==='welcome'}});`,context);
     pending.shift()(); await Promise.resolve();
     assert.deepEqual(started,[]);
+    assert.deepEqual(focus,scenario==='welcome'?[]:[true]);
     if(scenario==='change') context.trackLoadGeneration++;
     if(scenario==='back') context.pendingTrackAutoplay=null;
     if(scenario==='suspend') context.musicPageSuspended=true;
     if(scenario==='error') context.audioError=true;
     pending.shift()(); await context.request;
     assert.deepEqual(started,scenario==='play'?['baby']:[]);
+    assert.deepEqual(focus,scenario==='welcome'?[]:[true]);
     assert.equal(context.topPadVideo.mode,'idle');
   }
 });
 
 test('standalone video autoplays without moving camera and stale canplay cannot restart it',()=>{
   for(const cancelled of [false,true]){
-    const plays=[],listeners={};
+    const plays=[],focus=[],listeners={};
     const media=name=>({currentTime:3,readyState:1,pause:noop,load:noop,
       play(){plays.push(name);return Promise.resolve();},addEventListener(type,fn){listeners[type]=fn;}});
     const context={topPadVideo:{mode:'idle',hqVideo:media('video'),audio:media('audio')},
       document:{activeElement:null},renderer:{domElement:{}},stopTopPadPreview:noop,
       musicPageDisposed:false,musicPageSuspended:false,performance:{now:()=>100},
       updateMusicVideoPresentation:noop,renderTopPadGrid:noop,applyStoredAudioSettings:noop,
+      setMusicPlaybackKeyboardFocus(value){focus.push(value);},
       applyStoredPitchModeToMusicVideoSurfaces:noop,getSyncOffsetMs:()=>-270,
       computeTopPadZoomTarget(){throw Error('implicit camera focus');},startTopPadZoom(){throw Error('implicit camera motion');}
     };
     runInNewContext(extract('startTopPadVideoPlayback')+'\nstartTopPadVideoPlayback();',context);
     assert.equal(context.topPadVideo.focused,false);
     assert.equal(context.topPadVideo.mode,'playing');
+    assert.deepEqual(focus,[true]);
     if(cancelled) context.topPadVideo.playbackGeneration++;
     listeners.canplay();
     assert.deepEqual(plays,cancelled?[]:['video','audio']);
     if(!cancelled) assert.equal(context.topPadVideo.audio.currentTime,.27);
+  }
+});
+
+test('J plays a piano note or seeks according to the selected surface', () => {
+  const handlers = ['setMusicPlaybackKeyboardFocus', 'handleKeyDown', 'handleKeyUp', 'handleTopPadVideoKeys'].map(extract).join('\n');
+  for (const mode of ['idle', 'playing']) {
+    const calls = [];
+    const canvas = { focus: noop };
+    const video = { duration: 120, currentTime: 30 };
+    const context = {
+      canvas, document: { querySelector: () => null }, musicWelcome: false, audioPlaying: true,
+      topPadVideo: { mode, hqVideo: video }, trackVideo: { hqVideo: video },
+      isInteractiveKeyboardTarget: () => false, backboardViewMode: 'playback-mode',
+      CODE_TO_MIDI: new Map([['KeyJ', 58]]), downCodes: new Set(), codeToMidiDown: new Map(), activeNoteSet: new Set(),
+      noteOn: note => calls.push(`on ${note}`), noteOff: note => calls.push(`off ${note}`),
+      getTrackDurationSec: () => 120, getPlaybackPositionSec: () => 30, getSyncOffsetMs: () => 0,
+      seekTrackToRatio: ratio => calls.push(`seek ${ratio * 120}`),
+      seekMediaWithFreeze: (_video, seconds) => calls.push(`seek ${seconds}`)
+    };
+    const run = runInNewContext(`${handlers}
+      ({ focus: setMusicPlaybackKeyboardFocus, down() {
+        const ev = { key: 'j', code: 'KeyJ', target: canvas, preventDefault() { this.defaultPrevented = true; } };
+        handleKeyDown(ev);
+        handleTopPadVideoKeys(ev);
+      }, up() { handleKeyUp({ code: 'KeyJ', preventDefault() {} }); } });
+    `, context);
+    run.focus(true); run.down();
+    run.focus(false); run.down();
+    run.focus(true); run.up(); run.down();
+    assert.deepEqual(calls, ['seek 20', 'on 58', 'off 58', 'seek 20'], mode);
   }
 });
 

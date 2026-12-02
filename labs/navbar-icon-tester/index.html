@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-navbar-layout="modern" data-header-full="false">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100101">
+  <title>Navbar tester</title>
+  <link rel="stylesheet" href="../../_7-shared-scripts/colors.css">
+  <link rel="stylesheet" href="../../_7-shared-scripts/template.css">
+  <link rel="stylesheet" href="tester.css">
+</head>
+<body data-page="navbar-icon-tester" data-navbar-layout="modern" data-header-layout="modern">
+  <header class="header tester-header" aria-hidden="true">
+    <div class="head-wrapper"><span class="head-pic-container"><img class="head-pic" src="headpic.svg" alt=""></span></div>
+  </header>
+  <div class="shared-nav-wrap">
+    <div class="navigation-bg">
+      <nav class="navigation" aria-label="Select a page icon">
+        <button class="nav-icon about-icon is-selected" type="button" data-page="about" aria-pressed="true" aria-label="Select About">
+          <span class="nav-miniature nav-art" aria-hidden="true"><svg class="nav-model-disc" viewBox="0 0 128 112" focusable="false"><circle cx="64" cy="57" r="37" class="nav-disc-edge"/><circle cx="64" cy="53" r="37" class="nav-disc-face"/><path d="M34 36A34 34 0 0 1 81 23M32 41A34 34 0 0 1 78 21" class="nav-disc-shine"/></svg><img class="nav-model-figure" src="../../assets/navbar-models/about.png" alt="" draggable="false"><span class="icon-pattern" aria-hidden="true"></span></span><span class="nav-model-label">About</span>
+        </button>
+        <button class="nav-icon videos-icon" type="button" data-page="videos" aria-pressed="false" aria-label="Select Videos">
+          <span class="nav-miniature nav-art" aria-hidden="true"><svg class="nav-model-disc" viewBox="0 0 128 112" focusable="false"><circle cx="64" cy="57" r="37" class="nav-disc-edge"/><circle cx="64" cy="53" r="37" class="nav-disc-face"/><path d="M34 36A34 34 0 0 1 81 23M32 41A34 34 0 0 1 78 21" class="nav-disc-shine"/></svg><img class="nav-model-figure" src="../../assets/navbar-models/videos.png" alt="" draggable="false"><span class="icon-pattern" aria-hidden="true"></span></span><span class="nav-model-label">Videos</span>
+        </button>
+        <button class="nav-icon graphics-icon" type="button" data-page="graphics" aria-pressed="false" aria-label="Select Graphics">
+          <span class="nav-miniature nav-art" aria-hidden="true"><svg class="nav-model-disc" viewBox="0 0 128 112" focusable="false"><circle cx="64" cy="57" r="37" class="nav-disc-edge"/><circle cx="64" cy="53" r="37" class="nav-disc-face"/><path d="M34 36A34 34 0 0 1 81 23M32 41A34 34 0 0 1 78 21" class="nav-disc-shine"/></svg><img class="nav-model-figure" src="../../assets/navbar-models/graphics.png" alt="" draggable="false"><span class="icon-pattern" aria-hidden="true"></span></span><span class="nav-model-label">Graphics</span>
+        </button>
+        <button class="nav-icon games-icon" type="button" data-page="games" aria-pressed="false" aria-label="Select Games">
+          <span class="nav-miniature nav-art" aria-hidden="true"><svg class="nav-model-disc" viewBox="0 0 128 112" focusable="false"><circle cx="64" cy="57" r="37" class="nav-disc-edge"/><circle cx="64" cy="53" r="37" class="nav-disc-face"/><path d="M34 36A34 34 0 0 1 81 23M32 41A34 34 0 0 1 78 21" class="nav-disc-shine"/></svg><img class="nav-model-figure" src="../../assets/navbar-models/games.png" alt="" draggable="false"><span class="icon-pattern" aria-hidden="true"></span></span><span class="nav-model-label">Games</span>
+        </button>
+        <button class="nav-icon music-icon" type="button" data-page="music" aria-pressed="false" aria-label="Select Music">
+          <span class="nav-miniature nav-art" aria-hidden="true"><svg class="nav-model-disc" viewBox="0 0 128 112" focusable="false"><circle cx="64" cy="57" r="37" class="nav-disc-edge"/><circle cx="64" cy="53" r="37" class="nav-disc-face"/><path d="M34 36A34 34 0 0 1 81 23M32 41A34 34 0 0 1 78 21" class="nav-disc-shine"/></svg><img class="nav-model-figure" src="../../assets/navbar-models/music.png" alt="" draggable="false"><span class="icon-pattern" aria-hidden="true"></span></span><span class="nav-model-label">Music</span>
+        </button>
+        <button class="nav-icon docs-icon" type="button" data-page="docs" aria-pressed="false" aria-label="Select Docs">
+          <span class="nav-miniature nav-art" aria-hidden="true"><svg class="nav-model-disc" viewBox="0 0 128 112" focusable="false"><circle cx="64" cy="57" r="37" class="nav-disc-edge"/><circle cx="64" cy="53" r="37" class="nav-disc-face"/><path d="M34 36A34 34 0 0 1 81 23M32 41A34 34 0 0 1 78 21" class="nav-disc-shine"/></svg><img class="nav-model-figure" src="../../assets/navbar-models/docs.png" alt="" draggable="false"><span class="icon-pattern" aria-hidden="true"></span></span><span class="nav-model-label">Docs</span>
+        </button>
+      </nav>
+      <div class="nav-hiring" role="group" aria-label="Résumé and contact">
+        <a class="nav-hiring-resume" href="../../assets/documents/matt-hall-resume.pdf" download="Matt Hall - Resume.pdf"><img src="../../assets/icons/resume-page.png" alt=""><span>Résumé <small>PDF</small></span></a>
+        <a class="nav-hiring-contact" href="mailto:MattHall.JMH@gmail.com"><svg viewBox="0 0 32 28" aria-hidden="true"><rect x="2" y="4" width="28" height="21" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 6l13 10L29 6M3 24l9-9m17 9l-9-9" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Email me</span></a>
+        <a class="nav-sitemap" href="../../sitemap.html">Sitemap</a>
+      </div>
+    </div>
+  </div>
+  <main id="page-main" aria-label="Page preview"></main>
+  <script type="module" src="tester.js"></script>
+</body>
+</html>

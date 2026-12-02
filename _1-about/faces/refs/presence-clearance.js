@@ -1,4 +1,4 @@
-// The borrowed Refs backing is a concave triangle skin. Its most forward
+// The borrowed About backing is a concave triangle skin. Its most forward
 // triangle at a given radius bounds every possible screen-upright roll.
 export const REFS_SKIN_MARGIN = .006;
 const REST_FRONT_Y = -.08;
@@ -43,7 +43,7 @@ export function createRefsSkinProfile(THREE, cube, backing, frame) {
       outerY = Math.min(outerY, minY);
     }
   });
-  if (!triangles.length) throw new Error('Refs backing has no triangles');
+  if (!triangles.length) throw new Error('About backing has no triangles');
   triangles.sort((a, b) => a.radius - b.radius);
   for (let i = 1; i < triangles.length; i++) triangles[i].y = Math.min(triangles[i].y, triangles[i - 1].y);
   return {

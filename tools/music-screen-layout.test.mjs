@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sampleInstrumentSlide, layoutInstrumentPanels, clipInstrumentHit, musicPlayerRect, layoutMusicVideoZones, fitRecorderPreview, recorderPreviewSource } from '../_5-music/music-screen-layout.mjs';
+import { sampleInstrumentSlide, layoutInstrumentPanels, clipInstrumentHit, instrumentSpace, musicPlayerRect, layoutMusicVideoZones, fitRecorderPreview, recorderPreviewSource } from '../_5-music/music-screen-layout.mjs';
+
+test('instrument space tracks asymmetric keyboard edges and the dual-panel threshold', () => {
+  const narrow = instrumentSpace(500, 1100, 300, 20, 50);
+  assert.equal(narrow.center, 800);
+  assert.equal(narrow.fitsDual, false);
+  assert.equal(instrumentSpace(500, 1190, 300, 20, 50).fitsDual, true);
+});
 
 test('instrument button reveals and clips the entire second panel with reversible motion', () => {
   const base = { width: 2400, panelWidth: 600, rowTop: 100, rowHeight: 150, gap: 24, divider: 1200 };

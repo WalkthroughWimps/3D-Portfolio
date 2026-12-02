@@ -13,7 +13,7 @@ import sys
 try:
     import mido
 except ImportError:
-    raise SystemExit("Mido is missing. Run tools/prepare-music-midi.ps1 -Recipe woods -Install")
+    raise SystemExit("Mido is missing. Run tools/prepare-music-midi.ps1 -Recipe snow-thanks -Install")
 
 ROOT = Path(__file__).resolve().parents[1]
 

@@ -23,17 +23,25 @@ export function mountPerformanceStats(parent, isOpen) {
   const fields = ['Frame target', 'Adaptive limit', 'Slow intervals', 'Browser FPS', 'Frame time', '95th percentile', 'Long tasks', 'JS heap', 'DOM nodes', 'Canvas pixels', 'Draw calls', 'Triangles', 'GPU resources'];
   const values = new Map();
   for (const label of fields) { const term = document.createElement('dt'), value = document.createElement('dd'); term.textContent = label; value.textContent = '—'; values.set(label, value); section.querySelector('dl').append(term, value); }
-  const details = document.createElement('div'); section.append(details);
   const providers = new Map();
+  let providerSerial = 0;
   let folds;
   function providerReport() {
     let changed=false;
-    for (const [token, node] of providers) if (!budgets.has(token)) { node.remove(); providers.delete(token); changed=true; }
+    for (const [token, provider] of providers) if (!budgets.has(token)) { provider.folds.dispose(); provider.node.remove(); providers.delete(token); changed=true; }
     for (const [token, source] of budgets) {
-      let node = providers.get(token);
-      if (!node) { node = document.createElement('section'); const heading = document.createElement('h3'); heading.textContent = source.name; node.append(heading, document.createElement('dl')); details.append(node); providers.set(token, node); changed=true; }
+      let provider = providers.get(token);
+      if (!provider) {
+        const node = document.createElement('section'); node.className = 'live-performance live-performance--provider';
+        const heading = document.createElement('h3'); heading.textContent = source.name;
+        node.append(heading, document.createElement('dl'));
+        const previous = [...providers.values()].at(-1)?.node ?? section;
+        previous.after(node);
+        provider = {node, folds: mountCollapsibleSections(node,{scope:`debug:performance-provider:${++providerSerial}`,reorder:false})};
+        providers.set(token, provider); changed=true;
+      }
       let rows; try { rows = source.sample(); } catch { rows = {'Metrics': 'Unavailable'}; }
-      const list = node.querySelector('dl'), pairs = Object.entries(rows || {});
+      const list = provider.node.querySelector('dl'), pairs = Object.entries(rows || {});
       if (list.childElementCount !== pairs.length * 2) { list.replaceChildren(); for (let i = 0; i < pairs.length; i++) list.append(document.createElement('dt'), document.createElement('dd')); }
       pairs.forEach(([label, value], i) => { const term = list.children[i * 2], field = list.children[i * 2 + 1]; if (term.textContent !== label) term.textContent = label; const text = String(value); if (field.textContent !== text) field.textContent = text; });
     }
@@ -85,5 +93,5 @@ export function mountPerformanceStats(parent, isOpen) {
     frame = requestAnimationFrame(tick);
   }
   document.addEventListener('visibilitychange', refresh);
-  return {refresh, dispose() { disposed = true; refresh(); document.removeEventListener('visibilitychange', refresh); folds.dispose(); section.remove(); }};
+  return {refresh, dispose() { disposed = true; refresh(); document.removeEventListener('visibilitychange', refresh); folds.dispose(); for(const provider of providers.values()){provider.folds.dispose();provider.node.remove();} providers.clear(); section.remove(); }};
 }

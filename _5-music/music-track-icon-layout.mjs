@@ -31,18 +31,19 @@ export function drawMusicTrackIcon(ctx, circle, { image, hover, color, drawImage
   });
 }
 
-// Keep source indices stable so the selected Woods/Forests hit never becomes Baby.
-export function layoutSelectedMusicTrackIcons(circles, { selectedIndex, progress, leftW, height }) {
+// Keep source indices stable so the selected Flautist/Forests hit never becomes Baby.
+export function layoutSelectedMusicTrackIcons(circles, { selectedIndex, progress, selectedProgress = progress, leftW, height }) {
   const p = clamp(progress, 0, 1);
+  const selectedP = clamp(selectedProgress, 0, 1);
   return circles.map((circle, index) => {
     const selected = index === selectedIndex;
     const radius = Math.min(leftW * .25, height * .22);
     return {
-      x: selected ? circle.x + (leftW / 2 - circle.x) * p : circle.x,
-      y: selected ? circle.y + (height * .43 - circle.y) * p : circle.y,
-      r: selected ? circle.r + (radius - circle.r) * p : circle.r * (1 - p),
+      x: selected ? circle.x + (leftW / 2 - circle.x) * selectedP : circle.x,
+      y: selected ? circle.y + (height * .43 - circle.y) * selectedP : circle.y,
+      r: selected ? circle.r + (radius - circle.r) * selectedP : circle.r * (1 - p),
       alpha: selected ? 1 : 1 - p,
-      interactive: p < .01 || selected
+      interactive: (p < .01 && selectedP < .01) || selected
     };
   });
 }

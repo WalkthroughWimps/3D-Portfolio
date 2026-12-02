@@ -9,14 +9,20 @@ const palettes = {cyan: [0x62dcff, 0xe4aa65], amber: [0xffbd56, 0xffefbf], viole
 export function createInteriorDrive(faces) {
   let host = null, root = null, lattice = null, rotor = null, output = null, shaft = null;
   let armature = null, gimbalX = null, gimbalZ = null, gyroscope = null;
-  let magnetMount = null, magnetRotor = null;
+  let magnetMount = null, magnetRotor = null, driveHub = null, clockGlass = null;
+  const clockBackingMeshes = [], backingRaycaster = new THREE.Raycaster();
   let suspended = false, reduced = false, elapsed = 0, rotationElapsed = 0, motorPhase = 0, contrastGain = 1, signature = '', options = {};
   let profile = [], skillsTerminal = null, skillsRoot = null;
   const helperRoots = [];
   let projector = null, faceSettings = {}, bridgeRoot = null;
   const spiralRotors = [], bridgeTracks = [], bridgeMaterials = [], skillsFeedMaterials = [];
   const resources = new Set(), pulses = [];
-  const clockTip = new THREE.Vector3(), spindleAxis = new THREE.Vector3(0, 1, 0), spin = new THREE.Quaternion();
+  const clockTip = new THREE.Vector3(), spindleAxis = new THREE.Vector3(0, 1, 0);
+  const controlArmBase = new THREE.Vector3(0, -.30, 0), smoothedMagnetTip = new THREE.Vector3();
+  let smoothedMagnetReady = false;
+  const magnetNormal = new THREE.Vector3(), magnetWorld = new THREE.Vector3(), tangentA = new THREE.Vector3(), tangentB = new THREE.Vector3();
+  const clockUp = new THREE.Vector3(), upStart = new THREE.Vector3(), upEnd = new THREE.Vector3();
+  const lowA = new THREE.Vector3(), lowB = new THREE.Vector3(), hubCenter = new THREE.Vector3(), hubAxis = new THREE.Vector3();
   const inverseWorld = new THREE.Quaternion(), stabilization = new THREE.Quaternion(), gimbalAngles = new THREE.Euler(0, 0, 0, 'XZY');
   const own = resource => { resources.add(resource); return resource; };
   const metal = (color, metalness = .7) => own(new THREE.MeshStandardMaterial({color, metalness, roughness: .32, emissive: color, emissiveIntensity: .035}));
@@ -77,13 +83,124 @@ export function createInteriorDrive(faces) {
   function group(parent, name) {
     const node = new THREE.Group(); node.name = name; parent.add(node); return node;
   }
-  function pivots(parent, axis, inner, outer, material, name) {
+  function addClockGlass() {
+    const space = host.layout?.space('clock');
+    if (!space) return;
+    clockGlass = group(space, 'Clock interior glass pane');
+    // The pane sits just inside the clock backing, behind the four point markers.
+    const glassMaterial = own(new THREE.MeshPhysicalMaterial({color: '#e9fbff', transparent: true,
+      opacity: .045, roughness: .045, metalness: 0, clearcoat: 1, clearcoatRoughness: .08,
+      depthWrite: false, side: THREE.DoubleSide}));
+    const pane = mesh(new THREE.CircleGeometry(.94, 128), glassMaterial, clockGlass, 'Clock clear glass');
+    pane.rotation.x = Math.PI / 2;
+    pane.position.y = -.952;
+    const rimMaterial = own(new THREE.MeshBasicMaterial({color: '#dbecef', transparent: true,
+      opacity: .2, depthWrite: false, side: THREE.DoubleSide}));
+    const rim = mesh(new THREE.TorusGeometry(.94, .002, 8, 128), rimMaterial, clockGlass, 'Clock glass edge');
+    rim.rotation.x = Math.PI / 2; rim.position.y = -.952;
+  }
+  function gimbalTrunnions(parent, axis, inner, outer, material, name) {
     for (const sign of [-1, 1]) {
       const a = [0, 0, 0], b = [0, 0, 0]; a[axis] = sign * inner; b[axis] = sign * outer;
       rod(parent, a, b, .014, material, `${name} trunnion`);
       const bearing = ring(parent, .022, .006, material, `${name} bearing`);
       bearing.position.fromArray(b);
       bearing.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3().setComponent(axis, 1));
+    }
+  }
+  function clampMagnetTravel(input, candidate = null) {
+    const normal = input.normal?.clone().normalize() || spindleAxis.clone();
+    const start = controlArmBase.clone().addScaledVector(normal, .04);
+    const extension = .035;
+    const baseTip = input.center.clone();
+    clockTip.copy(candidate || baseTip);
+    if (!candidate) {
+      const armDirection = clockTip.clone().sub(start);
+      if (armDirection.lengthSq() > 1e-8) clockTip.addScaledVector(armDirection.normalize(), extension);
+    }
+
+    host.cube.updateWorldMatrix(true, false);
+    const faceRoot = faces.get('clock')?.runtime?.root;
+    if (faceRoot) {
+      upStart.set(0, 0, 0); upEnd.set(0, 0, 1);
+      faceRoot.localToWorld(upStart); faceRoot.localToWorld(upEnd);
+      host.cube.worldToLocal(upStart); host.cube.worldToLocal(upEnd);
+      clockUp.copy(upEnd).sub(upStart).normalize();
+    } else clockUp.set(0, 0, 1);
+    let minimumAlongUp = -Infinity;
+    if (driveHub) {
+      driveHub.updateWorldMatrix(true, false);
+      lowA.set(0, -.035, 0); lowB.set(0, .035, 0);
+      driveHub.localToWorld(lowA); driveHub.localToWorld(lowB);
+      host.cube.worldToLocal(lowA); host.cube.worldToLocal(lowB);
+      hubCenter.copy(lowA).add(lowB).multiplyScalar(.5);
+      hubAxis.copy(lowB).sub(lowA).normalize();
+      const hubAxisUp = hubAxis.dot(clockUp);
+      const hubHalfHeight = .035 * Math.abs(hubAxisUp) + .026 * Math.sqrt(Math.max(0, 1 - hubAxisUp * hubAxisUp));
+      magnetNormal.copy(input.normal).normalize();
+      const magnetAxisUp = magnetNormal.dot(clockUp);
+      const magnetHalfHeight = .008 * Math.abs(magnetAxisUp) + .046 * Math.sqrt(Math.max(0, 1 - magnetAxisUp * magnetAxisUp));
+      minimumAlongUp = hubCenter.dot(clockUp) - hubHalfHeight + magnetHalfHeight + .003;
+      const currentAlongUp = clockTip.dot(clockUp);
+      if (currentAlongUp < minimumAlongUp) clockTip.addScaledVector(clockUp, minimumAlongUp - currentAlongUp);
+    }
+
+    const restoreTargetAboveHub = () => {
+      clockTip.copy(baseTip);
+      const currentAlongUp = clockTip.dot(clockUp);
+      if (currentAlongUp < minimumAlongUp) clockTip.addScaledVector(clockUp, minimumAlongUp - currentAlongUp);
+    };
+    const backing = faces.get('clock')?.backing;
+    if (!backing) {restoreTargetAboveHub(); return;}
+    if (!clockBackingMeshes.length) backing.traverse(node => {if (node.isMesh) clockBackingMeshes.push(node);});
+    if (!clockBackingMeshes.length) {restoreTargetAboveHub(); return;}
+    backing.updateWorldMatrix(true, true);
+    magnetNormal.copy(input.normal).normalize().transformDirection(host.cube.matrixWorld);
+    magnetWorld.copy(host.cube.localToWorld(clockTip.clone()));
+    tangentA.set(0, 1, 0).cross(magnetNormal);
+    if (tangentA.lengthSq() < 1e-8) tangentA.set(1, 0, 0).cross(magnetNormal);
+    tangentA.normalize(); tangentB.crossVectors(magnetNormal, tangentA).normalize();
+    const footprint = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1],
+      [.707, .707], [.707, -.707], [-.707, .707], [-.707, -.707]];
+    const requiredGap = (input.minimumSkinGap ?? .02) + .008;
+    let correction = 0, foundSurface = false;
+    for (const [u, v] of footprint) {
+      const point = magnetWorld.clone().addScaledVector(tangentA, u * .046).addScaledVector(tangentB, v * .046);
+      let nearest = null, nearestGap = Infinity;
+      for (const sign of [1, -1]) {
+        backingRaycaster.set(point.clone().addScaledVector(magnetNormal, sign * 1), magnetNormal.clone().multiplyScalar(-sign));
+        const hit = backingRaycaster.intersectObjects(clockBackingMeshes, false)[0];
+        if (!hit) continue;
+        const gap = point.clone().sub(hit.point).dot(magnetNormal);
+        if (Math.abs(gap) < nearestGap) {nearest = gap; nearestGap = Math.abs(gap);}
+      }
+      if (nearest === null) continue;
+      foundSurface = true;
+      correction = Math.max(correction, requiredGap - nearest);
+    }
+    if (!foundSurface) {restoreTargetAboveHub(); return;}
+    if (correction > 0) clockTip.addScaledVector(input.normal, correction);
+    if (minimumAlongUp > -Infinity) {
+      const currentAlongUp = clockTip.dot(clockUp);
+      if (currentAlongUp < minimumAlongUp) clockTip.addScaledVector(clockUp, minimumAlongUp - currentAlongUp);
+    }
+
+    const shaftStartWorld = host.cube.localToWorld(start.clone());
+    const shaftEndWorld = host.cube.localToWorld(clockTip.clone());
+    const shaftDirection = shaftEndWorld.clone().sub(shaftStartWorld), shaftLength = shaftDirection.length();
+    if (shaftLength > 1e-6) {
+      shaftDirection.normalize(); backingRaycaster.set(shaftStartWorld, shaftDirection); backingRaycaster.far = shaftLength;
+      const hit = backingRaycaster.intersectObjects(clockBackingMeshes, false)[0];
+      backingRaycaster.far = Infinity;
+      if (hit) {
+        const safeLength = Math.max(0, hit.distance - .046 - (input.minimumSkinGap ?? .02));
+        const localDirection = clockTip.clone().sub(start).normalize();
+        clockTip.copy(start).addScaledVector(localDirection, safeLength);
+      }
+    }
+    if (minimumAlongUp > -Infinity) {
+      const currentAlongUp = clockTip.dot(clockUp);
+      if (currentAlongUp < minimumAlongUp) clockTip.addScaledVector(clockUp, minimumAlongUp - currentAlongUp);
     }
   }
   function orientGyroscope(dt = 0, immediate = false) {
@@ -275,19 +392,22 @@ export function createInteriorDrive(faces) {
   function detach() {
     projector?.dispose(); projector = null;
     root?.removeFromParent();
+    clockGlass?.removeFromParent();
     for (const helper of helperRoots) helper.removeFromParent();
     helperRoots.length = 0;
     for (const resource of resources) resource.dispose();
     resources.clear(); pulses.length = 0;
     host = root = lattice = rotor = output = shaft = skillsTerminal = skillsRoot = null;
     armature = gimbalX = gimbalZ = gyroscope = null;
-    magnetMount = magnetRotor = null;
+    magnetMount = magnetRotor = driveHub = clockGlass = null; clockBackingMeshes.length = 0;
+    smoothedMagnetTip.set(0, 0, 0); smoothedMagnetReady = false;
     profile = []; signature = ''; elapsed = rotationElapsed = 0; motorPhase = 0; skillsFeedMaterials.length = 0;
   }
   return {
     attach(context) {
       detach(); host = context; suspended = false;
       root = new THREE.Group(); root.name = 'Cube central clockwork and power distribution'; host.cube.add(root);
+      addClockGlass();
       skillsRoot = group(host.layout.space('skills'), 'Stationary Skills interior authored space');
       const notesRoot = group(host.layout.space('notes'), 'Stationary Notes projector authored space');
       const oddRoot = group(host.layout.space('odd'), 'Stationary Odd power authored space');
@@ -295,18 +415,17 @@ export function createInteriorDrive(faces) {
       const brass = metal(0xd3a75b), steel = metal(0x69818e), dark = metal(0x172b36, .35), silver = metal(0x99b9bf);
       const cyan = own(new THREE.MeshBasicMaterial({color: 0x6fdaec, toneMapped: false}));
       armature = group(root, 'Cube-fixed power armature');
+      // The nested gimbals keep their support hoops and bearing pivots.
       for (const [axis, angle] of [['x', 0], ['x', Math.PI / 2], ['y', Math.PI / 2]]) {
         const rail = ring(armature, .343, .008, steel, 'Spherical outer bearing rail'); rail.rotation[axis] = angle;
       }
-      // Concentric rings connect through alternating, freely turning trunnions.
-      // Radial spacing keeps the rings clear at every gimbal angle.
-      pivots(armature, 0, .301, .335, brass, 'Outer X');
+      gimbalTrunnions(armature, 0, .301, .335, brass, 'Outer X');
       gimbalX = group(root, 'Gyroscope X gimbal');
       ring(gimbalX, .301, .010, silver, 'Outer gyroscope ring').rotation.x = Math.PI / 2;
-      pivots(gimbalX, 2, .260, .301, brass, 'Middle Z');
+      gimbalTrunnions(gimbalX, 2, .260, .301, brass, 'Middle Z');
       gimbalZ = group(gimbalX, 'Gyroscope Z gimbal');
       ring(gimbalZ, .260, .011, brass, 'Inner gyroscope ring').rotation.y = Math.PI / 2;
-      pivots(gimbalZ, 1, .183, .260, silver, 'Upright Y spindle');
+      gimbalTrunnions(gimbalZ, 1, .183, .260, silver, 'Upright Y spindle');
       gyroscope = group(gimbalZ, 'World-upright gyroscope');
       rod(gyroscope, [0, -.185, 0], [0, .185, 0], .014, silver, 'Vertical gyroscope spindle');
       for (const y of [-.158, .158]) {
@@ -325,14 +444,9 @@ export function createInteriorDrive(faces) {
       // The clock's existing minute input is on the tilted Y spindle. This output
       // uses that same absolute motor phase; the fast wheel represents its reduction.
       output = group(armature, 'Clock minute-input drive coupling');
-      const collar = ring(output, .055, .012, brass, 'Clock drive collar'); collar.rotation.x = Math.PI / 2;
-      rod(output, [0, -.035, 0], [0, .035, 0], .026, dark, 'Clock spindle hub');
-      shaft = rod(armature, [0, -.355, 0], [0, -.46, 0], .014, silver, 'Clock inner magnetic drive shaft');
-      for (const y of [-.36, -.43]) {
-        const bearing = ring(armature, .034, .009, brass, 'Clock shaft bearing'); bearing.position.y = y; bearing.rotation.x = Math.PI / 2;
-      }
-      magnetMount = group(armature, 'Clock magnetic generator mount'); magnetMount.position.y = -.42;
-      ring(magnetMount, .061, .005, brass, 'Clock magnetic drive bearing').rotation.x = Math.PI / 2;
+      driveHub = rod(output, [0, -.035, 0], [0, .035, 0], .026, dark, 'Clock spindle hub');
+      shaft = rod(armature, [0, -.26, 0], [0, -.41, 0], .014, silver, 'Clock inner magnetic drive shaft');
+      magnetMount = group(armature, 'Clock magnetic generator mount'); magnetMount.position.copy(controlArmBase);
       magnetRotor = group(magnetMount, 'Clock spinning magnet');
       mesh(new THREE.CylinderGeometry(.046, .046, .008, 40), silver, magnetRotor, 'Clock interior magnet wheel');
       const poleMaterials = [metal(0xc93643, .4), metal(0x357bc4, .4)];
@@ -346,7 +460,7 @@ export function createInteriorDrive(faces) {
       for (const [name, points] of [
         ['Skills energy feed', [[0, 0, .343], [.015, 0, .375], [.01, 0, .405], [0, 0, .43]]],
         ['About speaker signal', [[.343, 0, 0], [.375, .015, 0], [.405, .01, 0], [.43, 0, 0]]],
-        ['Refs speaker signal', [[0, 0, -.343], [.015, 0, -.375], [.01, 0, -.405], [0, 0, -.43]]]
+        ['About speaker signal', [[0, 0, -.343], [.015, 0, -.375], [.01, 0, -.405], [0, 0, -.43]]]
       ]) {
         const path = points.map(point => new THREE.Vector3(...point));
         const parent = name === 'Skills energy feed' ? skillsRoot : armature;
@@ -391,19 +505,29 @@ export function createInteriorDrive(faces) {
       updateLatticeEffects();
       const input = clock?.magneticDriveTarget;
       if (clock?.root && input) {
-        clockTip.copy(input.center);
-        const start = new THREE.Vector3(0, -.355, 0), delta = clockTip.clone().sub(start);
+        const normal = input.normal?.clone().normalize() || spindleAxis.clone();
+        const start = controlArmBase.clone().addScaledVector(normal, .04);
+        const targetTip = input.center.clone(), armDirection = targetTip.clone().sub(start);
+        if (armDirection.lengthSq() > 1e-8) targetTip.addScaledVector(armDirection.normalize(), .035);
+        const alpha = reduced ? 1 : 1 - Math.exp(-Math.max(0, dt) / .12);
+        if (!smoothedMagnetReady) {smoothedMagnetTip.copy(targetTip); smoothedMagnetReady = true;}
+        else smoothedMagnetTip.lerp(targetTip, alpha);
+        output.position.copy(controlArmBase);
+        output.quaternion.copy(input.quaternion || new THREE.Quaternion().setFromUnitVectors(spindleAxis, normal));
+        clampMagnetTravel(input, smoothedMagnetTip);
+        smoothedMagnetTip.copy(clockTip);
+        const delta = clockTip.clone().sub(start);
         shaft.position.copy(start).add(clockTip).multiplyScalar(.5);
-        shaft.scale.y = delta.length() / .105;
+        shaft.scale.y = delta.length() / .15;
         shaft.quaternion.setFromUnitVectors(spindleAxis, delta.normalize());
         magnetMount.position.copy(clockTip);
-        magnetMount.quaternion.setFromUnitVectors(spindleAxis, input.normal.clone().normalize());
+        magnetMount.quaternion.copy(input.quaternion || new THREE.Quaternion().setFromUnitVectors(spindleAxis, normal));
       }
-      output.position.set(0, -.355, 0);
-      output.quaternion.copy(shaft.quaternion).multiply(spin.setFromAxisAngle(spindleAxis, motorPhase));
+      output.position.copy(controlArmBase);
       const magneticPhase = clock?.magneticInput?.phase;
       if (!paused) magnetRotor.rotation.y = magneticPhase ?? motorPhase * 3600;
       magnetMount.visible = shaft.visible = output.visible = faceSettings.clock?.enabled !== false;
+      if (clockGlass) clockGlass.visible = faceSettings.clock?.enabled !== false;
       // Keep the field present through cube turns. The opaque backing occludes it
       // from outside; its paths stay inset from the measured skin on the inside.
       if (lattice) lattice.visible = faceSettings.skills?.enabled !== false && options.enabled !== false;

@@ -101,13 +101,14 @@ export function createPageControls(){
       const show=!!grade&&!busy&&(state==='grid'||state==='book');
       const placements=show?(focused?pageControlPlacements(poses,bounds,grade):overviewPageControlPlacements(poses,bounds)):null;
       for(const [side,{group}] of entries){
-        group.visible=show;
+        const enabled=side==='previous'?target>-.999:target<9.999;
+        group.visible=show&&enabled;
         if(!show)continue;
         const anchor=placements[side];
         group.position.copy(anchor.position);
         group.quaternion.fromArray(poses[grade-1].quaternion).multiply(faceRotation);
         group.scale.setScalar(anchor.radius/.154);
-        group.userData.enabled=side==='previous'?target>-.999:target<9.999;
+        group.userData.enabled=enabled;
         group.userData.pageTurn=side;
         group.userData.page=page;
       }

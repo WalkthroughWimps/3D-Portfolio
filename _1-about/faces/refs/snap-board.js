@@ -36,8 +36,9 @@ const limits = Object.freeze({scale: [.6, 1.4], width: [.7, 1.3], height: [.7, 1
   portraitRadius: [48, 105], apertureRadius: [95, 170], baySpacing: [175, 240],
   bayWidth: [35, 80], lineWeight: [.5, 2], opacity: [0, 1],
   cabinetDepth: [.04, .45], cabinetPosition: [-.5, .5], wallThickness: [.008, .05], irisBulgeRatio: [.03, 1],
-  irisOpening: [0, 100], irisSize: [.35, 1],
+  irisOpening: [0, 100], irisSpeed: [.5, 8], irisSize: [.35, 1],
   glassClarity: [0, 1], glassPolish: [0, 1], glassCurvature: [0, 1],
+  spiralTurns: [.5, 16], spiralScaleDelay: [0, 75], spiralSpeed: [.08, 3],
   cabinetWoodTint: [0, 1], cabinetGrainScale: [.5, 2], cabinetSheen: [0, 1],
   portraitFrameWidthRatio: [.14, .28],
   plateCount: [1, REFS_MAX_PLATES], plateSpacing: [.008, .06], plateIndex: [0, REFS_MAX_PLATES - 1],
@@ -169,9 +170,14 @@ export function normalizeRefsOptions(value = {}) {
     return plate;
   });
   result.originalQuotesVersion = 1;
+  result.referenceQuoteRecoveryVersion = 1;
   result.doors = normalizeRefsDoors(value.doors);
   if (typeof value.butterflyEnabled === 'boolean') result.butterflyEnabled = value.butterflyEnabled;
-  if (Object.hasOwn(result.doors, value.butterflyHost)) result.butterflyHost = value.butterflyHost;
+  // Move the old default host once; later deliberate host selections persist.
+  if (Object.hasOwn(result.doors, value.butterflyHost) &&
+      !(value.butterflyHost === 'leftArch' && value.butterflyHostVersion !== 1))
+    result.butterflyHost = value.butterflyHost;
+  result.butterflyHostVersion = 1;
   if (['curio', 'rounded', 'circular'].includes(value.outline)) result.outline = value.outline;
   if (['precision', 'sketch'].includes(value.style)) result.style = value.style;
   for (const key of ['cabinetFaceMaterial', 'cabinetSideMaterial'])
@@ -352,7 +358,7 @@ export function drawRefsSketch(ctx, input = REFS_DEFAULT_OPTIONS) {
     const id = sign < 0 ? 'leftBay' : 'rightBay';
     const x = 365 + sign * options.baySpacing - options.bayWidth / 2;
     sketch(() => compartmentPath(id), options.ink, 2.6);
-    if (options.innerTrim) element(id, () => sketch(() => { const a = point(x + 6, 292), b = point(x + options.bayWidth - 6, 559);
+    if (options.innerTrim && !options.cabinetEnabled) element(id, () => sketch(() => { const a = point(x + 6, 292), b = point(x + options.bayWidth - 6, 559);
       ctx.rect(a.x, a.y, b.x - a.x, b.y - a.y); }, options.accent, 1.3));
   }
 
@@ -433,11 +439,25 @@ export function createRefsSnapBoard(THREE) {
   cabinetInteriors.setCabinetMaterials(cabinet.getDoorMaterialSources());
   const butterfly = createRefsButterfly(THREE, placement, doors, options);
   const selector = createRefsSelector(THREE, placement, options, cabinet.getMetrics(), contrast);
-  const displayText = state => glassDisplay.setText(options.plates[state.currentIndex]?.text ?? '');
+  let displayPhase = null;
+  const displayText = state => {
+    if (state.phase === 'idle') {
+      glassDisplay.setText(options.plates[state.currentIndex]?.text ?? '');
+    } else if (state.phase === 'retract' && displayPhase !== 'retract') {
+      glassDisplay.animateOut();
+    } else if (state.phase === 'close' && displayPhase !== 'close') {
+      const index = state.visibleIndex;
+      glassDisplay.animateIn(index === null ? '' : options.plates[index]?.text ?? '');
+    }
+    displayPhase = state.phase;
+  };
   const unsubscribeDisplayText = selector.subscribe(displayText);
   displayText(selector.getState());
   const portraitWindow = createRefsPortraitWindow(THREE, placement, options, cabinet.getMetrics(), contrast);
   const faceOperations = createRefsFaceOperations(placement, options, cabinet.getMetrics(), contrast, iris.getState());
+  const ready = Promise.all([selectorBacking.ready, faceOperations.ready]).then(() => {
+    doors.setWallpaperTexture(selectorBacking.getWallpaperTexture());
+  });
   const listeners = new Set();
   function applyAppearance() {
     placement.scale.setScalar(options.scale);
@@ -448,7 +468,8 @@ export function createRefsSnapBoard(THREE) {
   }
   applyAppearance();
   function configure(next, previous, redraw) {
-    if (redraw || ['cabinetEnabled', 'cabinetFrontEnabled', 'cabinetCutaway', 'cabinetDepth', 'wallThickness'].some(
+    if (redraw || ['cabinetEnabled', 'cabinetFrontEnabled', 'cabinetCutaway', 'cabinetDepth',
+      'wallThickness', 'irisSize'].some(
       key => next[key] !== previous[key])) cabinet.rebuild(next);
     cabinet.configureAppearance(next);
     iris.configure(next, cabinet.getMetrics());
@@ -468,7 +489,7 @@ export function createRefsSnapBoard(THREE) {
     faceOperations.configure(next, cabinet.getMetrics(), iris.getState());
   }
   return {
-    root, carrier, placement, sketch, cabinet, cabinetInteriors, butterfly, selectorBacking, plateHousing, iris, glassDisplay, selector, portraitWindow, faceOperations, doors,
+    root, carrier, placement, sketch, cabinet, cabinetInteriors, butterfly, selectorBacking, plateHousing, iris, glassDisplay, selector, portraitWindow, faceOperations, doors, ready,
     getOptions() { return {...options, plates: options.plates.map(plate => ({...plate})),
       elements: Object.fromEntries(Object.entries(options.elements).map(([id, value]) => [id, {...value}])),
       doors: Object.fromEntries(Object.entries(options.doors).map(([id, value]) => [id, {...value}]))}; },
@@ -504,7 +525,7 @@ export function createRefsSnapBoard(THREE) {
     },
     nextPlate() { return this.selectPlate((options.plateIndex + 1) % options.plateCount); },
     previousPlate() { return this.selectPlate((options.plateIndex + options.plateCount - 1) % options.plateCount); },
-    update(dt) { selector.update(dt); iris.update(dt); doors.setWallpaperTexture(selectorBacking.getWallpaperTexture()); doors.update(dt); butterfly.update(dt); },
+    update(dt) { selector.update(dt); glassDisplay.update(dt); iris.update(dt); faceOperations.update(iris.getState()); doors.setWallpaperTexture(selectorBacking.getWallpaperTexture()); doors.update(dt); butterfly.update(dt); },
     setReducedMotion(value) { selector.setReducedMotion(value); iris.setReducedMotion(value); doors.setReducedMotion(value); butterfly.setReducedMotion(value); },
     suspend() { selector.suspend(); iris.suspend(); doors.suspend(); butterfly.suspend(); },
     resume() { selector.resume(); iris.resume(); doors.resume(); butterfly.resume(); },
@@ -514,12 +535,17 @@ export function createRefsSnapBoard(THREE) {
     subscribeDoors(listener) { return doors.subscribe(listener); },
     getDoorOptions(id) { return options.doors[id] ? {...options.doors[id]} : null; },
     getPortal(id) { return doors.getPortal(id); },
+    setPortalCollector(id, collector) { return doors.setPortalCollector(id, collector); },
+    hasPortalCollector(id) { return doors.hasPortalCollector(id); },
+    collectFromPortal(id, ray) { return doors.collectFromPortal(id, ray); },
     updateDoor(id, patch) {
       if (!Object.hasOwn(options.doors, id) || !patch || typeof patch !== 'object') return this.getOptions();
       return this.setOptions({doors: {...options.doors, [id]: {...options.doors[id], ...patch}}});
     },
     setDoorOpen(id, open) { return this.updateDoor(id, {open: Boolean(open)}); },
     toggleDoor(id) { const door = this.getDoorOptions(id); return door && this.setDoorOpen(id, !door.open); },
+    setFocused(value) { doors.setFocused(value); },
+    settlePresentation() { selector.settleToSelected(); doors.settleTargets(); },
     patchElement(id, patch) { return this.setOptions(patchRefsElement(options, id, patch)); },
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     setOptions(patch) {
@@ -528,7 +554,7 @@ export function createRefsSnapBoard(THREE) {
       const nextOptions = normalizeRefsOptions({...options, ...patch});
       const redraw = ['width', 'height', 'outline', 'roundness', 'portraitRadius',
         'apertureRadius', 'baySpacing', 'bayWidth', 'lineWeight', 'ink', 'accent',
-        'innerTrim', 'guides', 'anchors', 'opening', 'style', 'hinges',
+        'innerTrim', 'guides', 'anchors', 'opening', 'style', 'hinges', 'cabinetEnabled',
         'leftHinge', 'rightHinge'].some(key => nextOptions[key] !== options[key]) ||
         JSON.stringify(nextOptions.elements) !== JSON.stringify(options.elements);
       options = nextOptions;

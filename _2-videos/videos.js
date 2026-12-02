@@ -8,6 +8,8 @@ import { prefersReducedMotion, onReducedMotionChange } from '../_7-shared-script
 import { getSyncOffsetMs } from '../_7-shared-scripts/global-sync.js';
 import { createTabletFocus } from './tablet-focus.js';
 import { createPanAwareCenterProjection } from '../_7-shared-scripts/shared-glb-mouse-controls.js';
+import { installViewportFit } from '../_7-shared-scripts/scene/viewport-fit.js';
+import { createProjectedOverlapUi, projectObjectBounds } from '../_7-shared-scripts/core/projected-overlap-ui.js';
 ﻿// videos.js — minimal orchestrator for the Videos page (clean, minimal debug panel)
 /* eslint-disable no-unused-vars */
 import * as THREE from 'three';
@@ -578,6 +580,10 @@ export function mountVideosPage({ scope }) {
     'Online Classes', 'A-List Videos', 'News Broadcast', 'NeoTube Studios', 'Music Videos', 'Random Vids'
   ].map(label => ({ label: `${label} visual only`, linkText: `${label} visual preview` })))));
   let centerProjection = null, centerProjectionCamera = null;
+  const projectedOverlapUi = createProjectedOverlapUi({ root: document });
+  projectedOverlapUi.setTargets('.page-summary-trigger, .header-mouse-controls, .header-gear, .header-beta-label');
+  scope.defer(() => projectedOverlapUi.dispose());
+  let lastProjectedOverlapUpdate = 0;
   setVideoPresentation(false);
   let centerOnViewport = Boolean(getSharedSettings().get().videos?.centerOnViewport);
   const stopCenterSetting = getSharedSettings().subscribe(snapshot => {
@@ -685,6 +691,24 @@ export function mountVideosPage({ scope }) {
   }
   scope.listen(window, 'resize', resizeRenderer);
   resizeRenderer();
+  function applyPendingRenderSize() {
+    if (!pendingRenderSize) return;
+    renderer.getSize(renderedSize);
+    if (renderedSize.x !== pendingRenderSize.w || renderedSize.y !== pendingRenderSize.h) {
+      renderer.setSize(pendingRenderSize.w, pendingRenderSize.h, false);
+    }
+    pendingRenderSize = null;
+  }
+  // The tablet is framed for a landscape window; narrower windows zoom out to keep it whole.
+  const VIDEOS_REFERENCE_ASPECT = 1.4;
+  let viewportFitActive = true;
+  const viewportFit = installViewportFit({ canvas, getCamera: () => camera, referenceAspect: VIDEOS_REFERENCE_ASPECT,
+    includeNavigation: true, render: () => {
+      if (disposed || suspended || !camera) return;
+      resizeRenderer(); applyPendingRenderSize(); viewportFit.update();
+      try { renderer.render(scene, camera); } catch (e) { /* ignore */ }
+    } });
+  scope.defer(() => viewportFit.dispose());
   setupIntroVideo();
   setupIntroSkip();
 
@@ -693,26 +717,39 @@ export function mountVideosPage({ scope }) {
     if (disposed || suspended) return;
     // Resizing clears WebGL. Resize immediately before drawing, never in a
     // separate animation callback after the scene has already been rendered.
-    if (pendingRenderSize) {
-      renderer.getSize(renderedSize);
-      if (renderedSize.x !== pendingRenderSize.w || renderedSize.y !== pendingRenderSize.h) {
-        renderer.setSize(pendingRenderSize.w, pendingRenderSize.h, false);
-      }
-      pendingRenderSize = null;
-    }
+    applyPendingRenderSize();
     try {
       if (controls?.enabled && typeof controls.update === 'function') controls.update();
       if (camera) {
         if (centerProjectionCamera !== camera) {
           centerProjectionCamera = camera;
           centerProjection = createPanAwareCenterProjection(camera, {
-            onClear: () => tabletFocus?.refreshProjection?.(), viewportElement: canvas
+            onClear: () => tabletFocus?.refreshProjection?.(), viewportElement: canvas, includeNavigation: true
           });
         }
-        centerProjection.update({ enabled: centerOnViewport && !!refsOwned?.tabletGroup,
+        centerProjection.update({ enabled: !!refsOwned?.tabletGroup &&
+            !tabletFocus?.isActive?.() && !tabletFocus?.isTransitioning?.(),
           panned: !!controls?.userData?.sharedMouse?.isPanned?.(),
           width: Math.max(1, window.innerWidth), height: Math.max(1, window.innerHeight),
-          getCenter: () => new THREE.Box3().setFromObject(refsOwned.tabletGroup).getCenter(new THREE.Vector3()) });
+          getCenter: () => {
+            const center = new THREE.Box3().setFromObject(refsOwned.tabletGroup).getCenter(new THREE.Vector3());
+            if (centerOnViewport) return center;
+            camera.updateMatrixWorld(true);
+            return center.project(camera).setY(tabletFocus?.getProjectionNdcY?.() ?? 0).unproject(camera);
+          } });
+        const now = performance.now();
+        if (refsOwned?.tabletGroup && now - lastProjectedOverlapUpdate >= 100) {
+          lastProjectedOverlapUpdate = now;
+          projectedOverlapUi.setTargets('.page-summary-trigger, .header-mouse-controls, .header-gear, .header-beta-label');
+          camera.updateMatrixWorld(true);
+          projectedOverlapUi.update(projectObjectBounds(refsOwned.tabletGroup, camera, {
+            width: window.innerWidth, height: window.innerHeight
+          }));
+        }
+        // The focus view frames the screen itself; the fit resumes when it closes.
+        const fitWanted = !tabletFocus?.isActive?.() && !tabletFocus?.isTransitioning?.();
+        if (fitWanted !== viewportFitActive) { viewportFitActive = fitWanted; viewportFit.setActive(fitWanted); }
+        viewportFit.update();
         stickyAdapter?.update();
         renderer.render(scene, camera);
       }

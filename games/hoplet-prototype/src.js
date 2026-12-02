@@ -3,7 +3,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // Gameplay is deliberately independent of Blender. Replace tile visuals later
 // with named GLB objects/armatures; keep the rules, turns and occupancy untouched.
-const SIZE = 6;
+let SIZE = 6;
+// Two-player experiment is shelved; keep the dormant 3x3 code for later.
+const TWO_PLAYER_EXPERIMENT_ENABLED = false;
 const COLORS = [0x23d67d, 0x1252ff, 0xff75d2, 0xffd342];
 const COLOR_NAMES = ["Green", "Blue", "Pink", "Yellow"];
 const WHITE = 0xf6f7f5;
@@ -14,43 +16,123 @@ const status = document.getElementById('status');
 const hint = document.getElementById('hint');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x101924);
-const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
-camera.position.set(10, 15, 16);
-camera.lookAt(0, 0, 0);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 120);
+// Centered, slightly elevated three-quarter view; no inherited pan offset.
+const HOME_DIRECTION = new THREE.Vector3(0, 1.35, 1.45).normalize();
+const HOME_TARGET = new THREE.Vector3(0, 0, 0);
+camera.position.copy(HOME_DIRECTION).multiplyScalar(22);
+camera.lookAt(HOME_TARGET);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 boardElement.appendChild(renderer.domElement);
-// Match the portfolio controls: RMB orbit, middle-button drag pan; LMB plays.
+// Explicit CSS pixel sizing: the WebGL drawing buffer may be scaled by DPR,
+// but the DOM canvas must never overflow the center viewport.
+renderer.domElement.style.display = 'block';
+renderer.domElement.style.width = '100%';
+renderer.domElement.style.height = '100%';
+// Portfolio controls: left click play, right drag orbit, middle drag pan, wheel zoom.
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.mouseButtons = {
-  LEFT: null,
-  MIDDLE: THREE.MOUSE.PAN,
-  RIGHT: THREE.MOUSE.ROTATE
-};
+controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
-controls.enableZoom = true;   // Wheel scroll zooms; middle-button dragging still pans.
+controls.enableZoom = true;
 controls.zoomSpeed = 0.85;
 controls.minDistance = 5;
 controls.maxDistance = 85;
 controls.minPolarAngle = 0.10;
-controls.maxPolarAngle = Math.PI / 2 - 0.06; // Stay above the board.
-controls.target.set(0, 0, 0);
-const homeTarget = controls.target.clone();
-const homeOffset = camera.position.clone().sub(homeTarget);
-const homeRadius = homeOffset.length();
+controls.maxPolarAngle = Math.PI / 2 - 0.06;
+controls.target.copy(HOME_TARGET);
+const homeTarget = HOME_TARGET.clone();
+const homeOffset = HOME_DIRECTION.clone();
+// Deterministic framing against the rendered center canvas, never the sidebar grid.
+// Project the actual 6x6 board bounding volume and center its screen-space box.
+const CAMERA_DIAGNOSTICS = true;
+function boardFramePoints() {
+  // Bounds include the base and raised buttons, but not the ending letters.
+  const half = SIZE === 3 ? 3.55 : 3.67;
+  return [-half, half].flatMap(x => [-0.70, 0.75].flatMap(y =>
+    [-half, half].map(z => new THREE.Vector3(x, y, z))));
+}
+function projectedBoardBounds(points) {
+  camera.updateMatrixWorld(true);
+  const projected = points.map(p => p.clone().project(camera));
+  const xs = projected.map(p => p.x), ys = projected.map(p => p.y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  return { minX, maxX, minY, maxY, midX:(minX+maxX)/2,
+    midY:(minY+maxY)/2, halfX:(maxX-minX)/2, halfY:(maxY-minY)/2 };
+}
+function logCameraFrame(bounds, width, height) {
+  if (!CAMERA_DIAGNOSTICS) return;
+  const rect=renderer.domElement.getBoundingClientRect();
+  console.info('[Hoplet camera]', {
+    canvas: {width, height, left:rect.left, top:rect.top},
+    camera:camera.position.toArray().map(x=>+x.toFixed(3)),
+    orbitTarget:controls.target.toArray().map(x=>+x.toFixed(3)),
+    projectedBoardCenterPx: {
+      x:+((bounds.midX+1)*width/2).toFixed(1),
+      y:+((1-bounds.midY)*height/2).toFixed(1)},
+    expectedCenterPx:{x:width/2,y:height/2},
+    projectedBounds:bounds
+  });
+}
 function fitBoard() {
-  // The board half-diagonal is ~5.2 world units; add clearance for the raised buttons.
-  // Perspective framing uses both horizontal and vertical FOV so narrow windows fit too.
-  const verticalFov = THREE.MathUtils.degToRad(camera.fov);
-  const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * camera.aspect);
-  const safeFov = Math.min(verticalFov, horizontalFov);
-  const requiredDistance = 3.80 / Math.sin(safeFov / 2) * 1.03;
-  const distance = Math.max(9.5, requiredDistance);
-  const direction = camera.position.clone().sub(controls.target).normalize();
-  camera.position.copy(controls.target).addScaledVector(direction, distance);
+  // Resize/measure the renderer itself; CSS canvas size can lag the layout.
+  const width = Math.max(1, boardElement.clientWidth);
+  const height = Math.max(1, boardElement.clientHeight);
+  if (width < 2 || height < 2) return;
+  renderer.setSize(width, height, false);
+  camera.aspect=width/height;
+  camera.updateProjectionMatrix();
+  const points=boardFramePoints();
+  // Disable damping during hard reset so there is no residual orbit rotation.
+  const damping=controls.enableDamping;
+  controls.enableDamping=false;
+  controls.target.copy(HOME_TARGET);
+  let distance=12;
+  let bounds;
+  // Fit the full projected bounds with a little safety margin.
+  for(let pass=0;pass<70;pass++) {
+    camera.position.copy(HOME_TARGET).addScaledVector(HOME_DIRECTION,distance);
+    camera.lookAt(HOME_TARGET);
+    bounds=projectedBoardBounds(points);
+    if(bounds.halfX<=0.85 && bounds.halfY<=0.85) break;
+    distance*=1.055;
+  }
+  // Translating both camera and OrbitControls target along the camera's
+  // own right/up axes moves the projected board without changing rotation.
+  // Iterative re-projection accounts for perspective and foreshortening.
+  for(let pass=0;pass<8;pass++) {
+    bounds=projectedBoardBounds(points);
+    if(Math.abs(bounds.midX)<0.0002 && Math.abs(bounds.midY)<0.0002)break;
+    const distanceToTarget=camera.position.distanceTo(controls.target);
+    const halfHeight=distanceToTarget*Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+    const halfWidth=halfHeight*camera.aspect;
+    const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);
+    const up=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion);
+    const shift=right.multiplyScalar(bounds.midX*halfWidth)
+      .add(up.multiplyScalar(bounds.midY*halfHeight));
+    camera.position.add(shift);
+    controls.target.add(shift);
+    camera.lookAt(controls.target);
+  }
   controls.update();
+  controls.enableDamping=damping;
+  bounds=projectedBoardBounds(points);
+  logCameraFrame(bounds,width,height);
+}
+
+// The CSS grid and canvas can settle on different animation frames.
+// Run the initial fit after layout, not just during the first ResizeObserver.
+let pendingInitialFit = false;
+function scheduleInitialFit() {
+  if (pendingInitialFit) return;
+  pendingInitialFit = true;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    pendingInitialFit = false;
+    if (boardElement.clientWidth && boardElement.clientHeight) fitBoard();
+  }));
 }
 // Double-clicking either camera button resets only its respective transform.
 // Handle the clicks explicitly because browser dblclick events for RMB vary.
@@ -121,7 +203,7 @@ const endingRoundGeometry=new THREE.CylinderGeometry(.91,.94,.38,40);
 const endingSquareGeometry=roundedSquareGeometry(1.65,.38,.25,.045);
 let squareStumps=true;
 function updateStumpShape(){
-  for(const tile of tiles) tile.body.geometry=squareStumps?squareGeometry:roundGeometry;
+  for(let i=0;i<tiles.length;i++) tiles[i].body.geometry=SIZE===3 && i<9 ? (squareStumps?endingSquareGeometry:endingRoundGeometry) : (squareStumps?squareGeometry:roundGeometry);
   for(const tile of endingTiles) tile.button.geometry=squareStumps?endingSquareGeometry:endingRoundGeometry;
 }
 const pipGeometry = new THREE.SphereGeometry(.155, 20, 10);
@@ -175,6 +257,63 @@ for(let i=0;i<36;i++) {
   led.position.y=.192; led.userData.tile=i;body.add(led);
   tiles.push({body,led,index:i,targetY:0,visY:0,color:BG});
 }
+// Each destination receives at most four colored directional arrow sectors.
+// Three.js canvas textures are reused until the actual destination assignments change.
+const moveIndicatorGeometry=new THREE.PlaneGeometry(.72,.72);
+for(const tile of tiles){
+  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+  const arrowPlane=new THREE.Mesh(moveIndicatorGeometry,new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1}));
+  arrowPlane.rotation.x=-Math.PI/2;arrowPlane.position.y=.205;arrowPlane.renderOrder=5;
+  arrowPlane.visible=false;tile.body.add(arrowPlane);
+  tile.arrowPlane=arrowPlane;tile.arrowCanvas=canvas;tile.arrowTexture=texture;tile.arrowSignature='';
+}
+function wrappedDelta(from,to){let d=to-from;if(d>SIZE/2)d-=SIZE;if(d< -SIZE/2)d+=SIZE;return d;}
+// Clockwise order is north, east, south, west (as seen from above).
+// The initial sector indicates the side from which the moving player approaches.
+function preferredArrowSlot(source,dest){
+  const dx=wrappedDelta(dest%SIZE,source%SIZE);
+  const dy=wrappedDelta(Math.floor(dest/SIZE),Math.floor(source/SIZE));
+  if(Math.abs(dy)>=Math.abs(dx))return dy<0?0:2;
+  return dx>0?1:3;
+}
+function paintMoveArrows(tile, entries){
+  const signature=entries.map(e=>e.slot+':'+e.id).join('|');
+  if(tile.arrowSignature===signature)return;
+  tile.arrowSignature=signature;
+  tile.arrowPlane.visible=entries.length>0;
+  const ctx=tile.arrowCanvas.getContext('2d');ctx.clearRect(0,0,256,256);
+  for(const {id,slot} of entries){
+    ctx.save();ctx.translate(128,128);ctx.rotate(slot*Math.PI/2);
+    const hex='#'+COLORS[id].toString(16).padStart(6,'0');
+    ctx.fillStyle=hex;ctx.shadowColor=hex;ctx.shadowBlur=10;
+    // Each arrow points inward from an outer edge, ending before the center pip.
+    // A flared arrowhead makes the inbound direction legible from oblique views.
+    ctx.beginPath();ctx.moveTo(-19,-116);ctx.lineTo(19,-116);
+    ctx.lineTo(19,-66);ctx.lineTo(38,-66);ctx.lineTo(0,-30);
+    ctx.lineTo(-38,-66);ctx.lineTo(-19,-66);ctx.closePath();ctx.fill();
+    ctx.restore();
+  }
+  tile.arrowTexture.needsUpdate=true;
+}
+function refreshMoveIndicators(){
+  const byTarget=Array.from({length:SIZE*SIZE},()=>[]);
+  if(match?.phase==='playing')for(const p of match.players){
+    if(!p.active)continue;
+    for(const target of freeMoves(p))byTarget[target].push({id:p.id,preferred:preferredArrowSlot(p.at,target)});
+  }
+  for(let i=0;i<tiles.length;i++){
+    const used=new Set();const entries=[];
+    // Prefer consistent player ordering; collisions rotate clockwise into vacant sectors.
+    for(const e of (byTarget[i] || []).sort((a,b)=>a.id-b.id)){
+      let slot=e.preferred;
+      for(let step=0;step<4 && used.has(slot);step++)slot=(slot+1)%4;
+      if(used.has(slot))continue;
+      used.add(slot);entries.push({slot,id:e.id});
+    }
+    paintMoveArrows(tiles[i],entries);
+  }
+}
 const endingTiles=[];
 for(let i=0;i<9;i++) {
   const c=i%3, r=Math.floor(i/3);
@@ -191,8 +330,12 @@ function resize(){
   if(!w||!h||(w===lastSceneWidth&&h===lastSceneHeight))return;
   lastSceneWidth=w;lastSceneHeight=h;
   camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);
+  // setSize(..., false) does NOT write canvas CSS dimensions. Keep those
+  // pegged to the scene independently of devicePixelRatio/drawing buffer.
+  renderer.domElement.style.width = '100%';
+  renderer.domElement.style.height = '100%';
   // Frame only at startup: resizing a sidebar must not undo manual zoom/rotation/pan.
-  if(!resize.initialized){fitBoard();resize.initialized=true;}
+  if(!resize.initialized){resize.initialized=true;scheduleInitialFit();}
 }
 window.addEventListener('resize',resize);
 new ResizeObserver(resize).observe(boardElement);
@@ -213,19 +356,32 @@ function trailInterval(stepIndex, trailLength, scale=1){
 
 function wrap(x){return (x+SIZE)%SIZE;}
 function neighbors(i){const x=i%SIZE,y=Math.floor(i/SIZE);return [[x+1,y],[x-1,y],[x,y+1],[x,y-1]].map(([a,b])=>wrap(b)*SIZE+wrap(a));}
+function bishopNeighbors(i){
+  const x=i%SIZE,y=Math.floor(i/SIZE);
+  // Diagonal movement locally, but crossing an edge is allowed only straight.
+  const destinations=[];
+  for(const [dx,dy] of [[1,1],[1,-1],[-1,1],[-1,-1]]) {
+    if(x+dx>=0&&x+dx<SIZE&&y+dy>=0&&y+dy<SIZE) destinations.push((y+dy)*SIZE+x+dx);
+  }
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+    if(x+dx<0||x+dx>=SIZE||y+dy<0||y+dy>=SIZE)destinations.push(wrap(y+dy)*SIZE+wrap(x+dx));
+  }
+  return [...new Set(destinations)];
+}
 function knightNeighbors(i){
   const x=i%SIZE,y=Math.floor(i/SIZE), cells=new Set();
   for(const [dx,dy] of [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]])
-    cells.add(wrap(y+dy)*SIZE+wrap(x+dx));
+    if(x+dx>=0&&x+dx<SIZE&&y+dy>=0&&y+dy<SIZE)cells.add((y+dy)*SIZE+(x+dx));
   return [...cells];
 }
 function freeMoves(player){
-  const destinations=(player.personality==='knight')?knightNeighbors(player.at):neighbors(player.at);
+  const destinations=player.personality==='knight'?knightNeighbors(player.at):(player.personality==='human-bishop'||player.personality==='bishop')?bishopNeighbors(player.at):neighbors(player.at);
   return destinations.filter(i=>match.board[i]===null);
 }
 function setLed(i,color){const led=tiles[i].led; const material=led.material; material.color.setHex(color); material.emissive.setHex(color);material.emissiveIntensity=color===BG?.12:1.75;tiles[i].color=color;}
 const displayOptions = {highlightCurrent: true, raiseCurrent: true, lowerPossible: true};
 const humanKnightToggle=document.getElementById('humanKnightEnabled');
+const humanBishopToggle=document.getElementById('humanBishopEnabled');
 const stumpShapeToggle=document.getElementById('squareStumps');
 squareStumps=stumpShapeToggle.checked;
 updateStumpShape();
@@ -240,7 +396,7 @@ function redraw(preserveDock=false){
   const current = new Map(match.players.filter(p=>p.active).map(p=>[p.at,p]));
   const reachable = new Set(match.phase==='playing' && displayOptions.lowerPossible
     ? match.players.filter(p=>p.active).flatMap(p=>freeMoves(p)) : []);
-  for(let i=0;i<36;i++){
+  for(let i=0;i<SIZE*SIZE;i++){
     const tile=tiles[i], owner=match.board[i], occupied=current.get(i);
     setLed(i,owner===null?BG:COLORS[owner]);
     // Keep the center LED colored on every visited button. Only the active
@@ -255,8 +411,8 @@ function redraw(preserveDock=false){
     if(match.offered?.includes(i) && match.phase==='playing') {
       const active=match.order[match.turn % match.order.length];
       setLed(i,WHITE);
-      mat.emissive.setHex(COLORS[active.id]);
-      mat.emissiveIntensity=0.92;
+      mat.emissive.setHex(0x000000);
+      mat.emissiveIntensity=0;
       tile.targetY=displayOptions.lowerPossible ? -.22 : 0;
     }
     // After a move, illuminate the path from the newest cell back to its origin.
@@ -266,8 +422,9 @@ function redraw(preserveDock=false){
       mat.emissiveIntensity=flashOptions.enabled ? (0.35+1.25*flashOptions.intensity) : 0.85;
     }
   }
+  refreshMoveIndicators();
   // Starting bulbs remain steady; color comes from the editable player palette.
-  if (match.phase === 'choose') for (let id=0; id<4; id++) {
+  if (match.phase === 'choose') for (let id=0; id<match.starts.length; id++) {
     const i=match.starts[id];
     setLed(i,COLORS[id]);
     tiles[i].body.material.emissive.setHex(COLORS[id]);
@@ -303,15 +460,15 @@ function updatePlayerDock(){
     const name=document.createElement('span');name.textContent=COLOR_NAMES[p.id]+(p.human?' · YOU':' · CP');
     head.append(colorControl,name);item.append(head);
     const detail=document.createElement('small');
-    detail.textContent=p.prestart?'Choose this color':!p.active?'Eliminated':p.human?(p.personality==='knight'?'Human · Knight jumps':'Human player'):reveal?personalityLabel(p):'Computer';
+    detail.textContent=p.prestart?'Choose this color':!p.active?'Eliminated':p.human?(p.personality==='knight'?'Human · Knight jumps':p.personality==='human-bishop'?'Human · Bishop diagonals':'Human player'):reveal?personalityLabel(p):'Computer';
     item.append(detail);
     return item;
   }));
 }
 function announce(main,sub){status.textContent=main;hint.textContent=sub;}
 // Layout families are balanced across games (history does not reset on New game).
-// Symmetrical diagonal seeds (x === y) yield axis-aligned squares; off-diagonal
-// seeds yield rotated shapes. Both are 90-degree rotationally symmetric.
+// Symmetrical uses only off-diagonal quadrant seeds, excluding the
+// axis-aligned square layouts already supplied by Small/Medium/Large Square.
 const LAYOUTS = {
   square: {label:'Small square (2×2)', make(){const x=rand(SIZE),y=rand(SIZE);return ids([[x,y],[x+1,y],[x,y+1],[x+1,y+1]]);}},
   mediumSquare: {label:'Medium square (3×3)', make(){const x=rand(SIZE),y=rand(SIZE);return ids([[x,y],[x+2,y],[x,y+2],[x+2,y+2]]);}},
@@ -319,7 +476,7 @@ const LAYOUTS = {
   symmetrical: {label:'Symmetrical (90° rotation)', make(family){
     const candidates=[];
     for(let x=0;x<SIZE/2;x++)for(let y=0;y<SIZE/2;y++){
-      if((x===y)===(family==='square'))candidates.push([x,y]);
+      if(x!==y)candidates.push([x,y]);
     }
     const [x,y]=candidates[rand(candidates.length)];
     return ids([[x,y],[SIZE-1-y,x],[SIZE-1-x,SIZE-1-y],[y,SIZE-1-x]]);
@@ -334,7 +491,6 @@ function chooseStartingLayout(){
     other:enabledLayouts.includes('random')?['random']:[]
   };
   if(enabledLayouts.includes('symmetrical')){
-    pools.square.push('symmetrical');
     pools.other.push('symmetrical');
   }
   const families=Object.keys(pools).filter(f=>pools[f].length);
@@ -369,7 +525,7 @@ const PERSONALITIES = {
   blocker:'Blocker — crowd another player',
   survival:'Survivalist — avoid congestion',
   queen:'Queen — Only goes straight',
-  bishop:'Bishop — turn wherever possible',
+  bishop:'Bishop — diagonal movement only',
   knight:'Knight — can only jump'
 };
 // Display copy is separate from AI/layout logic and identifiers.
@@ -393,7 +549,7 @@ const PERSONALITY_DISPLAY = {
   blocker:['Blocker','Crowds other players'],
   survival:['Survivalist','Avoids congestion'],
   queen:['Queen','Only goes straight'],
-  bishop:['Bishop','Turn wherever possible'],
+  bishop:['Bishop','Diagonals only'],
   knight:['Knight','Can only jump']
 };
 function setupToggles(containerId,items,all=true){
@@ -498,9 +654,6 @@ function chessStyleChoice(p,legal){
     // Continue in exactly the same heading; turn only when that cell is blocked.
     available=headings.filter(x=>x.heading===previous);
     if(!available.length)available=headings.filter(x=>x.heading!==((previous+2)%4));
-  }else{
-    // Bishop deliberately zigzags, even after being forced off its previous step.
-    available=headings.filter(x=>x.heading!==previous && x.heading!==((previous+2)%4));
   }
   const candidates=available.length?available:headings;
   return candidates[rand(candidates.length)].to;
@@ -521,7 +674,8 @@ function aiChoice(p,legal){
   const behavior=p.personality;
   if(behavior==='random')return legal[rand(legal.length)];
   if(behavior==='homing')return homingChoice(p,legal);
-  if(['queen','bishop','knight'].includes(behavior))return chessStyleChoice(p,legal);
+  if(behavior==='bishop')return legal[rand(legal.length)];
+  if(['queen','knight'].includes(behavior))return chessStyleChoice(p,legal);
   const hunt=behavior==='erratic'?(Math.random()<.5?'toward':'away'):behavior;
   const scores={
     toward:c=>-c.humanDist,
@@ -544,25 +698,46 @@ function personalityLabel(p){return PERSONALITIES[p.personality]||'Wanderer';}
 function newGame(){
   generation++;fastMode=false;document.querySelector('#skip').textContent='Skip animations';
   for(const item of endingTiles)item.item.visible=false;
-  for(const tile of tiles)tile.body.visible=true;
-  const {layout,family,starts}=chooseStartingLayout();
-  match={phase:'choose',layout,layoutFamily:family,starts,chosen:null,board:Array(36).fill(null),players:[],order:[],turn:0,offered:[],trailReveal:null,tick:0};
-  document.querySelector('#placementChosen').textContent='This game: '+LAYOUTS[layout].label+' · '+(family==='square'?'Square':'Other');
-  startFlashOn=true;redraw();announce('Choose your color and start','Click one of the four colored stumps. Layout: '+LAYOUTS[layout].label+'.');
+  SIZE = TWO_PLAYER_EXPERIMENT_ENABLED ? 3 : 6;
+  base.scale.set(1,1,1);
+  for(let i=0;i<tiles.length;i++){
+    const tile=tiles[i];tile.body.visible=i<SIZE*SIZE;
+    if(i<SIZE*SIZE){
+      const gap = SIZE===3 ? 2.12 : 1;
+      tile.body.position.x=((i%SIZE)-(SIZE-1)/2)*gap;
+      tile.body.position.z=(Math.floor(i/SIZE)-(SIZE-1)/2)*gap;
+      tile.body.geometry=SIZE===3?(squareStumps?endingSquareGeometry:endingRoundGeometry):(squareStumps?squareGeometry:roundGeometry);
+      tile.led.scale.setScalar(SIZE===3?1.9:1);
+      tile.arrowPlane.scale.setScalar(SIZE===3?2.0:1);
+      tile.arrowPlane.position.y=SIZE===3?.23:.205;
+      tile.targetY=0;tile.visY=0;
+    }
+    tile.arrowSignature='';tile.arrowPlane.visible=false;
+  }
+  fitBoard();
+  scheduleInitialFit();
+  const selected=SIZE === 3 ? {layout:'duel',family:'other',starts:shuffle([...Array(9).keys()]).slice(0,2)} : chooseStartingLayout();
+  const {layout,family,starts}=selected;
+  match={phase:'choose',layout,layoutFamily:family,starts,chosen:null,board:Array(SIZE*SIZE).fill(null),players:[],order:[],turn:0,offered:[],trailReveal:null,tick:0};
+  document.querySelector('#placementChosen').textContent=SIZE===3?'This game: 2P · 3×3 board':'This game: '+LAYOUTS[layout].label+' · '+(family==='square'?'Square':'Other');
+  startFlashOn=true;redraw();announce('Choose your color and start',SIZE===3?'Choose one of the two colored stumps on the 3×3 board.':'Click one of the four colored stumps. Layout: '+LAYOUTS[layout].label+'.');
 }
 function applySelection(startIndex){
   if(!match||match.phase!=='choose')return;
   const token=generation;
   const behaviors=enabled('personalityOptions');
-  // Roll once when the human chooses a starting color. The odds are always 1/14
-  // when enabled, independent of which computer personalities are selected.
-  const humanIsKnight=humanKnightToggle.checked && rand(14)===0;
-  match.players=match.starts.map((at,id)=>({id,at,trail:[at],active:true,human:id===startIndex,personality:id===startIndex?(humanIsKnight?'knight':null):(behaviors.length?behaviors[rand(behaviors.length)]:'random'),spiral:null}));
+  // Human movement toggles select the movement set, not a probability of unlocking it.
+  // Both enabled: uniformly choose Bishop or Knight; neither: ordinary movement.
+  const bishopEnabled=humanBishopToggle.checked;
+  const knightEnabled=humanKnightToggle.checked;
+  const humanIsBishop=bishopEnabled && (!knightEnabled || rand(2)===0);
+  const humanIsKnight=knightEnabled && !humanIsBishop;
+  match.players=match.starts.map((at,id)=>({id,at,trail:[at],active:true,human:id===startIndex,personality:id===startIndex?(humanIsKnight?'knight':humanIsBishop?'human-bishop':null):(behaviors.length?behaviors[rand(behaviors.length)]:'random'),spiral:null}));
   for(const p of match.players)match.board[p.at]=p.id;
   const others=match.players.filter(p=>!p.human);
   for(let j=others.length-1;j>0;j--){const k=Math.floor(Math.random()*(j+1));[others[k],others[j]]=[others[j],others[k]];}
   match.order=[match.players[startIndex],...others];match.turn=0;match.phase='selecting';redraw();
-  announce('You are '+['GREEN','BLUE','PINK','YELLOW'][startIndex]+(humanIsKnight?' · KNIGHT!':''), humanIsKnight?'You can only jump in L-shapes. Other stumps are setting turn order…':'Other stumps are setting turn order…');
+  announce('You are '+['GREEN','BLUE','PINK','YELLOW'][startIndex]+(humanIsKnight?' · KNIGHT!':humanIsBishop?' · BISHOP!':''), humanIsKnight?'You can only jump in L-shapes, without wrapping. Other stumps are setting turn order…':humanIsBishop?'Move diagonally, or straight across a wrapped edge. Other stumps are setting turn order…':'Other stumps are setting turn order…');
   (async()=>{for(const p of match.order){if(!await sleep(settings.motion+100,token))return;tiles[p.at].targetY=displayOptions.raiseCurrent ? .30 : -.22;}if(token!==generation)return;match.phase='playing';await performTurn(token);})();
 }
 async function performTurn(token){
@@ -577,7 +752,7 @@ async function performTurn(token){
   if(!legal.length){await eliminate(p,token);return;}
   match.offered=legal;
   redraw();
-  if(p.human){announce(p.personality==='knight'?'Your turn · KNIGHT':'Your turn',p.personality==='knight'?'Jump two spaces in one direction and one sideways. Edges wrap around.':'Select one of the white illuminated stumps. Edges wrap around.');return;}
+  if(p.human){announce(p.personality==='knight'?'Your turn · KNIGHT':p.personality==='human-bishop'?'Your turn · BISHOP':'Your turn',p.personality==='knight'?'Jump two spaces in one direction and one sideways. No wrapping.':p.personality==='human-bishop'?'Move diagonally, or straight when crossing a wrapped edge.':'Select an illuminated destination. Edges wrap around.');return;}
   announce('Computer '+['GREEN','BLUE','PINK','YELLOW'][p.id], document.querySelector('#showPersonalities').checked?personalityLabel(p)+' is choosing a move…':'Computer is choosing a move…');
   const wait=settings.thinkMin+Math.random()*Math.max(0,settings.thinkMax-settings.thinkMin);
   if(!await sleep(wait,token))return;
@@ -612,7 +787,7 @@ async function eliminate(p,token){
   if(token!==generation)return;
   match.phase='eliminating';
   announce(p.human?'No legal moves — YOU ARE BAD':'Computer trapped', 'Blocked neighboring spaces flash red before the path clears.');
-  const adjacent=p.personality==='knight'?knightNeighbors(p.at):neighbors(p.at);
+  const adjacent=p.personality==='knight'?knightNeighbors(p.at):(p.personality==='human-bishop'||p.personality==='bishop')?bishopNeighbors(p.at):neighbors(p.at);
   for(let pulse=0;pulse<(flashOptions.enabled?2:1);pulse++){
     for(const i of adjacent)setLed(i,RED);
     if(!await sleep(settings.warning/4,token))return;
@@ -680,12 +855,13 @@ for(const [id,option] of [['highlightCurrent','highlightCurrent'],['raiseCurrent
 }
 document.querySelector('#showPersonalities').addEventListener('change',updatePlayerDock);
 document.querySelector('#restart').addEventListener('click',newGame);
+// 2P mode remains shelved pending a new ruleset.
 document.querySelector('#skip').addEventListener('click',()=>{fastMode=!fastMode;document.querySelector('#skip').textContent=fastMode?'Normal animation':'Skip animations';});
 document.querySelector('#showIndices').addEventListener('change',event=>{
   // Coordinates are optional for testing wrap behavior, rendered as a screen-space label strip.
   const prior=document.querySelector('#coords');if(prior)prior.remove();
   if(!event.target.checked)return;
-  const legend=document.createElement('div');legend.id='coords';legend.className='hint';legend.textContent='Coordinates: columns 0–5 left to right; rows 0–5 back to front. Wrap: column 5 ↔ 0, row 5 ↔ 0.';
+  const legend=document.createElement('div');legend.id='coords';legend.className='hint';legend.textContent=`Coordinates: 0–${SIZE-1} in each direction. Ordinary movement wraps; Knight jumps do not.`;
   boardElement.parentElement.append(legend);
 });
 // Flash only during initial selection, illuminating the entire selected stump.

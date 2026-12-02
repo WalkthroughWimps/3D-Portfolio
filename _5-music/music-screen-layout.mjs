@@ -42,6 +42,16 @@ export function clipInstrumentHit(rect, leftEdge) {
   return right > rect.x ? { ...rect, w: right - rect.x } : null;
 }
 
+// Available canvas interval corresponding to the moving keyboard, in pixels.
+export function instrumentSpace(left, right, panelWidth, gap, buttonSize) {
+  const width = Math.max(0, right - left);
+  return {
+    left, right, width,
+    center: (left + right) / 2,
+    fitsDual: width >= panelWidth * 2 + gap * 2 + buttonSize
+  };
+}
+
 export function musicPlayerRect(width, height) {
   const x = width * 3.5 / 12;
   const w = width * 5 / 12;

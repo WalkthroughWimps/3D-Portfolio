@@ -1,0 +1,129 @@
+:root {
+  color-scheme: dark;
+  --overlay-size: 650px;
+  --tile-url: url('../../assets/overlays/overlay-about-dark.png');
+  --nav-offset: 48px;
+  --icon-gray: 1;
+  --pattern-fill: .82;
+  --gradient-width: 58%;
+  font-family: Arial, sans-serif;
+}
+
+body {
+  --dark-color: var(--black-primary);
+  --primary-color: var(--red-primary);
+  --secondary-color: var(--red-secondary);
+  --tertiary-color: var(--red-tertiary);
+  --grey-color: var(--red-grey);
+  --text-color: var(--red-text-color);
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-color);
+  background-color: var(--dark-color);
+  background-image: var(--tile-url);
+  background-size: var(--overlay-size);
+  background-position: 0 0;
+  background-repeat: repeat;
+  background-attachment: scroll;
+}
+
+.tester-header {
+  z-index: 100;
+  height: 118px;
+  background-color: var(--secondary-color);
+}
+.tester-header .head-wrapper {
+  display: flex;
+  background-color: var(--secondary-color);
+}
+.tester-header .head-pic-container {
+  display: block;
+  width: 90%;
+  height: 90%;
+  overflow: hidden;
+  background-color: var(--secondary-color);
+  background-image: url('../../assets/overlays/rough-pattern.png');
+  background-repeat: repeat;
+  background-size: 9px;
+  background-position: -4px -4px;
+  background-blend-mode: multiply;
+}
+.tester-header .head-pic { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+.shared-nav-wrap { position: fixed; top: 118px; left: 0; right: auto; bottom: 0; width: var(--site-nav-rail-width, 150px); z-index: 99; }
+.navigation-bg { background: var(--grey-color) !important; }
+body[data-navbar-layout="modern"] .shared-nav-wrap :is(.navigation-bg, .navigation) { overflow: visible; }
+.navigation > .nav-icon { color: #fff1d4; }
+.navigation > .nav-icon.is-selected { z-index: 3; }
+.nav-art { position: absolute; inset: 0 0 25px; display: block; pointer-events: none; transition: transform 240ms cubic-bezier(.2,.8,.25,1); }
+.nav-icon.is-selected .nav-art { transform: translateX(var(--nav-offset)); }
+.nav-art > :is(svg, img, .icon-pattern) { position: absolute; display: block; transform-origin: 50% 50%; transition: transform 260ms cubic-bezier(.2,.8,.25,1), filter 260ms ease; }
+.nav-model-disc { inset: 0; width: 100%; height: 100%; transform: rotateZ(-8deg) rotateY(-19deg) scale(.95); filter: drop-shadow(0 2px 0 #362039); }
+.nav-disc-edge { fill: color-mix(in srgb, var(--nav-disc-ink) 65%, #362039); }
+.nav-disc-face { fill: color-mix(in srgb, var(--nav-disc-rim) 36%, #fff1d4); stroke: var(--nav-disc-ink); stroke-width: 2; }
+.nav-disc-shine { fill: none; stroke: #fff1d4; stroke-width: 1.4; opacity: .55; stroke-linecap: round; }
+.nav-art > .nav-model-figure { inset: 3% auto auto 9%; width: 82%; height: 94%; object-fit: contain; transform: rotate(-3deg); filter: drop-shadow(0 0 1px #fff1d4) drop-shadow(2px 5px 2px rgb(22 15 25 / .65)); }
+.nav-icon.is-selected .nav-model-figure { filter: grayscale(var(--icon-gray)) contrast(1.05) drop-shadow(0 0 1px #fff1d4) drop-shadow(2px 5px 2px rgb(22 15 25 / .65)); }
+
+.icon-pattern {
+  inset: 3% auto auto 9%;
+  width: 82%;
+  height: 94%;
+  z-index: 2;
+  opacity: 0;
+  -webkit-mask-image: var(--icon-mask);
+  mask-image: var(--icon-mask);
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  transform: rotate(-3deg);
+  transition: opacity .2s ease;
+  pointer-events: none;
+}
+.icon-pattern::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: var(--pattern-image);
+  background-size: var(--pattern-size);
+  background-position: var(--pattern-position);
+  background-repeat: repeat;
+  background-color: var(--pattern-color, transparent);
+  background-blend-mode: var(--pattern-blend, normal);
+  filter: grayscale(1);
+  transform: rotate(3deg);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 var(--gradient-width), #000 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 var(--gradient-width), #000 100%);
+}
+.nav-icon.is-selected .icon-pattern { opacity: var(--pattern-fill); }
+.nav-icon[data-treatment="solid"] .icon-pattern { --pattern-image: linear-gradient(110deg, #f5d5b4, #c286a3); --pattern-size: 100% 100%; --pattern-position: 0 0; --pattern-color: transparent; --pattern-blend: normal; }
+.nav-icon[data-treatment="off"] .icon-pattern { opacity: 0; }
+.navigation > .nav-icon:is(:hover, :focus-visible) { z-index: 4; }
+.navigation > .nav-icon > .nav-model-label[hidden] { display:none; }
+.nav-icon:focus-visible { outline: 3px solid #ffdb68; outline-offset: 3px; }
+
+#page-main { position: fixed; inset: 118px 0 0; pointer-events: none; }
+.navbar-icon-tester-controls { padding: 0 8px 14px; }
+.navbar-icon-tester-controls h3 { margin: 10px 0 14px; color: #f2c49f; font-size: .92rem; }
+.navbar-icon-tester-controls label { display: grid; gap: 5px; margin: 0 0 13px; color: #e1d9d5; font-size: .78rem; }
+.navbar-icon-tester-controls label > span { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.navbar-icon-tester-controls output { color: #e9b988; font-variant-numeric: tabular-nums; }
+.navbar-icon-tester-controls select { width: 100%; min-height: 34px; padding: 0 8px; border: 1px solid #5d5155; border-radius: 6px; color: #f3eee7; background: #171519; }
+.navbar-icon-tester-controls input[type=range] { width: 100%; accent-color: #dea67c; }
+.navbar-icon-tester-controls .check-row { display: flex; align-items: center; gap: 8px; }
+.navbar-icon-tester-controls .check-row input { width: 16px; height: 16px; accent-color: #dea67c; }
+.navbar-icon-tester-controls button { width: 100%; min-height: 36px; border: 1px solid #aa8069; border-radius: 6px; color: #fcebd9; background: #50352e; font-weight: 700; cursor: pointer; }
+.navbar-icon-tester-controls button:hover { background: #674738; }
+
+@media (max-width: 600px) {
+  .shared-nav-wrap { width: var(--site-nav-rail-width, 112px); }
+  .nav-model-label { font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; }
+}

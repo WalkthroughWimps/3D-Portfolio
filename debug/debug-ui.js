@@ -1,5 +1,6 @@
 import { disableDebug, DEBUG_VISIBILITY_EVENT } from './debug-loader.js';
 import { mountCollapsibleSections } from '../_7-shared-scripts/panel-assembly/CollapsibleSections.mjs';
+import {isGlbLoadNoticeEnabled, setGlbLoadNoticeEnabled} from '../js/glb-load-notice.js';
 
 const HOOK_CATEGORIES = ['actions', 'flags', 'metrics'];
 const EXTERNAL_CONTROL_TABS = [
@@ -56,6 +57,11 @@ function createStyles() {
   const style = document.createElement('style');
   style.textContent = `
     #debug-panel.debug-panel {
+      --dbg-section: var(--settings-section, var(--dbg-shell));
+      --dbg-section-border: var(--settings-border, var(--dbg-edge-light));
+      --dbg-section-text: var(--settings-text, var(--dbg-text));
+      --dbg-control-bg: #19372b;
+      --dbg-control-text: #e7d9ff;
       --dbg-shell: rgba(100, 53, 66, 0.95);
       --dbg-shell-2: rgba(77, 39, 50, 0.97);
       --dbg-pane: rgba(118, 64, 79, 0.94);
@@ -134,6 +140,24 @@ function createStyles() {
       --dbg-pill-ready-text: #d4f7ff;
       --dbg-text-shadow-color: rgba(255, 152, 190, 0.32);
       --dbg-text-shadow-deep: rgba(8, 17, 32, 0.78);
+      --dbg-control-bg: #342342;
+      --dbg-control-text: #d8f0df;
+    }
+    #debug-panel.debug-panel button.debug-panel__tab,
+    #debug-panel.debug-panel .debug-panel__actions button {
+      color: var(--dbg-control-text);
+      background: var(--dbg-control-bg);
+      border-color: var(--dbg-section-border);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.12);
+    }
+    #debug-panel.debug-panel button.debug-panel__tab:hover,
+    #debug-panel.debug-panel .debug-panel__actions button:hover {
+      filter: brightness(1.16);
+    }
+    #debug-panel.debug-panel button.debug-panel__tab.is-active {
+      color: var(--dbg-control-text);
+      background: color-mix(in srgb, var(--dbg-control-bg) 78%, var(--dbg-section) 22%);
+      border-color: var(--dbg-accent);
     }
     html.a11y-contrast-high #debug-panel.debug-panel {
       --dbg-subtle: rgba(235, 245, 255, 0.94);
@@ -277,9 +301,9 @@ function createStyles() {
       width: clamp(300px, 24vw, 390px);
       max-width: calc(50vw - 24px);
       min-width: 0;
-      border: 1px solid rgba(255,255,255,0.28);
+      border: 1px solid var(--dbg-section-border);
       border-radius: 10px;
-      background: linear-gradient(180deg, var(--dbg-shell), var(--dbg-shell-2));
+      background: var(--dbg-section);
       box-shadow: var(--dbg-shadow), inset 0 1px 0 rgba(255,255,255,0.25), inset 0 -1px 0 rgba(54,66,84,0.08);
       padding: 8px;
       display: flex;
@@ -299,14 +323,20 @@ function createStyles() {
       font-weight: 700;
       letter-spacing: 0.05em;
       text-transform: uppercase;
-      color: var(--dbg-subtle);
-      padding: 0 2px;
+      color: var(--dbg-section-text);
+      padding: 2px 4px 7px;
+      border-bottom: 1px solid var(--dbg-section-border);
     }
     .debug-panel__tabs {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
       align-items: stretch;
+    }
+    .debug-panel__tabs--left {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      justify-content: center;
     }
     .debug-panel__tabs--left .debug-panel__tab {
       flex-basis: 140px;
@@ -362,12 +392,10 @@ function createStyles() {
       height: 100%;
     }
     .debug-panel__card {
-      background: linear-gradient(180deg, var(--dbg-pane), var(--dbg-pane-2));
-      border: 1px solid var(--dbg-edge-dark);
-      border-top-color: var(--dbg-edge-light);
-      border-left-color: var(--dbg-edge-light);
-      border-radius: 8px;
-      padding: 8px;
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      padding: 2px 2px 8px;
       min-width: 0;
       height: 100%;
       overflow: auto;
@@ -457,6 +485,15 @@ function createStyles() {
       white-space: normal;
       overflow-wrap: anywhere;
     }
+    .debug-panel__load-notice-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 12px;
+      font-size: 12px;
+      color: var(--dbg-text);
+    }
+    .debug-panel__load-notice-control input { accent-color: var(--dbg-accent); }
     .debug-panel__empty {
       font-size: 11px;
       color: var(--dbg-subtle);
@@ -469,10 +506,21 @@ function createStyles() {
       border-radius: 7px;
       border: 1px solid var(--dbg-notice-border);
       background: var(--dbg-notice-bg);
-      color: var(--dbg-notice-text);
+      color: var(--dbg-section-text);
+      background: var(--dbg-section);
+      border-color: var(--dbg-section-border);
       font-weight: 700;
       letter-spacing: 0.01em;
     }
+    .debug-panel__credits {
+      margin: 0;
+      padding-left: 20px;
+      display: grid;
+      gap: 8px;
+      line-height: 1.45;
+      color: var(--dbg-section-text);
+    }
+    .debug-panel__credits li { padding-left: 2px; }
     html.a11y-contrast-high #debug-panel .debug-panel__notice {
       border-color: rgba(255, 241, 246, 0.34);
       background: rgba(255, 245, 249, 0.16);
@@ -488,6 +536,34 @@ function createStyles() {
       font-size: 11px;
       color: var(--dbg-subtle);
       margin-left: auto;
+    }
+    details.debug-section-fold {
+      margin: 2px 0;
+      padding: 0;
+      border: 1px solid var(--settings-border, var(--dbg-section-border, #9c8bb0));
+      border-left: 3px solid var(--settings-secondary, #b8e5b1);
+      border-radius: 8px;
+      background: var(--settings-section, #2c2438);
+      color: var(--settings-text, #faf7ff);
+      overflow: clip;
+    }
+    details.debug-section-fold > summary {
+      padding: 10px 12px;
+      color: var(--settings-text, #faf7ff);
+      font-weight: 650;
+      cursor: pointer;
+    }
+    details.debug-section-fold > #sync-debug {
+      box-sizing: border-box;
+      margin: 0 8px 8px;
+      padding: 9px;
+      border: 1px solid var(--settings-border, #9c8bb0);
+      border-radius: 6px;
+      background: var(--settings-surface, #211a2c);
+      color: var(--settings-text, #faf7ff);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font: 12px/1.4 monospace;
     }
     .debug-panel__control-status .debug-panel__status-row + .debug-panel__status-row {
       border-top: 1px solid rgba(70,82,100,0.12);
@@ -568,6 +644,7 @@ function createStyles() {
       .debug-panel__actions {
         grid-template-columns: 1fr;
       }
+      .debug-panel__tabs--left { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .debug-panel__header,
       .debug-panel__footer {
         padding: 8px 10px;
@@ -1026,6 +1103,7 @@ function buildPanelMarkup() {
             <button class="debug-panel__tab" type="button" role="tab" data-tab-group="left" data-tab-target="summary">Summary & Info</button>
             <button class="debug-panel__tab" type="button" role="tab" data-tab-group="left" data-tab-target="hooks">Flags & Metrics</button>
             <button class="debug-panel__tab" type="button" role="tab" data-tab-group="left" data-tab-target="actions">Actions</button>
+            <button class="debug-panel__tab" type="button" role="tab" data-tab-group="left" data-tab-target="credits">Credits</button>
           </div>
           <div class="debug-panel__panes">
             <section class="debug-panel__pane" data-pane-group="left" data-pane-id="summary">
@@ -1040,7 +1118,6 @@ function buildPanelMarkup() {
                     <div class="debug-panel__metrics"></div>
                     <div class="debug-panel__hooks-summary"></div>
                   </div>
-                  <div class="debug-panel__notice">Reminder: check copyright info is correct.</div>
                 </div>
               </div>
             </section>
@@ -1057,6 +1134,23 @@ function buildPanelMarkup() {
                 <div class="debug-panel__card">
                   <div class="debug-panel__card-title">Callable Debug Actions</div>
                   <div class="debug-panel__actions"></div>
+                </div>
+              </div>
+            </section>
+            <section class="debug-panel__pane" data-pane-group="left" data-pane-id="credits">
+              <div class="debug-panel__stack debug-panel__stack--single">
+                <div class="debug-panel__card">
+                  <div class="debug-panel__card-title">Current Credits</div>
+                  <ul class="debug-panel__credits">
+                    <li><strong>Three.js</strong> — Three.js Authors, MIT license.</li>
+                    <li><strong>Caveat</strong> — The Caveat Project Authors, SIL Open Font License 1.1.</li>
+                    <li><strong>Kalam</strong> — Indian Type Foundry, SIL Open Font License 1.1.</li>
+                    <li><strong>Dog barking mono</strong> — Brandon Morris, CC0; edited for the keyboard instrument.</li>
+                    <li><strong>Dog sounds</strong> — pauliuw, CC0.</li>
+                    <li><strong>js-synthesizer</strong> — jet, BSD 3-Clause; includes FluidSynth / Emscripten under its bundled LGPL 2.1 notice.</li>
+                    <li><strong>Silero VAD</strong> — Silero Team, MIT; <strong>ONNX Runtime</strong> — Microsoft, MIT; <strong>VAD</strong> — ricky0123, ISC.</li>
+                  </ul>
+                  <div class="debug-panel__notice">Copyright and license details still need review for assets marked unknown or unverified in the asset audit.</div>
                 </div>
               </div>
             </section>
@@ -1077,6 +1171,7 @@ function buildPanelMarkup() {
               <div class="debug-panel__stack debug-panel__stack--single">
                 <div class="debug-panel__card">
                   <div class="debug-panel__card-title">Page-Scoped Control Panels</div>
+                  <label class="debug-panel__load-notice-control"><input type="checkbox" data-glb-load-notice> Show LOAD after GLB loads</label>
                   <div class="debug-panel__control-status"></div>
                 </div>
               </div>
@@ -1152,6 +1247,12 @@ function setupPanel(pageName) {
   colorFlipBtnEl = panel.querySelector('.debug-panel__color-flip');
   textShadowBtnEl = panel.querySelector('.debug-panel__text-shadow-toggle');
   const disableBtn = panel.querySelector('.debug-panel__disable');
+  const loadNoticeToggle = panel.querySelector('[data-glb-load-notice]');
+  if (loadNoticeToggle) {
+    loadNoticeToggle.checked = isGlbLoadNoticeEnabled();
+    loadNoticeToggle.addEventListener('change', () =>
+      setGlbLoadNoticeEnabled(loadNoticeToggle.checked));
+  }
 
   if (pageEl) pageEl.textContent = pageName;
   if (infoEl) {

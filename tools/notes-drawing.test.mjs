@@ -22,6 +22,30 @@ const style = { stroke: '#56d9ed', fill: null, strokeWidth: 6, sides: 3, depth: 
 const shape = (id, type = 'rectangle') => ({ ...m.shapeFromDrag(type, { x: 100, y: 100 }, { x: 200, y: 180 }, style), id, name: id, layerId: 'pane-1', groupId: null, order: Number(id.at(-1)) || 0 });
 const close = (a, b) => assert.ok(m.distance(a, b) < 1e-7, `${JSON.stringify(a)} != ${JSON.stringify(b)}`);
 
+test('multi-gear center contours delete together while outer geometry and saved edits survive', () => {
+  const ring = (count, radius, contour) => Array.from({ length: count }, (_, i) => ({ ...m.anchor(Math.cos(i * Math.PI * 2 / count) * radius, Math.sin(i * Math.PI * 2 / count) * radius), contour }));
+  const gears = [0, 1].map(i => ({ ...shape(`gear${i}`, 'rectangle'), type: 'path', closed: true, x: 300 + i * 280, y: 400,
+    width: 180, height: 180, editedGear: true, anchors: [...ring(1100, 90, 0), ...ring(90, 35, 1), ...ring(90, 15, 2)] }));
+  const edited = gears.map(gear => m.removeShapeAnchors(gear, Array.from({ length: 90 }, (_, i) => 1190 + i)));
+  edited.forEach((next, i) => { assert.ok(next); assert.equal(next.anchors.length, 1190); assert.equal(next.anchors.filter(a => a.contour === 0).length, 1100); assert.equal(next.anchors.some(a => a.contour === 2), false); assert.equal(next.editedGear, true); assert.equal(next.id, gears[i].id); });
+  const restored = m.restoreDocument({ version: 2, objects: edited, layers: [{ id: 'pane-1', name: 'Pane 1', visible: true, locked: false }] });
+  assert.equal(restored.objects.length, 2); assert.deepEqual(restored.objects.map(gear => gear.anchors.length), [1190, 1190]);
+  assert.equal(m.removeShapeAnchors(edited[0], Array.from({ length: 1100 }, (_, i) => i)), null);
+});
+
+test('pencil curve anchors materialize as an editable saved path', () => {
+  const pencil = { ...shape('pencil1', 'pencil'), points: Array.from({ length: 24 }, (_, i) => ({ x: i * 8, y: Math.sin(i / 3) * 25 })), smoothing: .55 };
+  const rendered = m.editableShapeAnchors(pencil);
+  assert.ok(rendered.length > 3);
+  const edited = m.removeShapeAnchors(pencil, [2]);
+  assert.equal(edited.type, 'path'); assert.equal(edited.closed, false); assert.equal(edited.editedPencil, true);
+  assert.equal(edited.anchors.length, rendered.length - 1);
+  const restored = m.restoreDocument({ version: 2, objects: [edited], layers: [{ id: 'pane-1', name: 'Pane 1', visible: true, locked: false }] });
+  assert.equal(restored.objects[0].anchors.length, edited.anchors.length);
+  assert.equal(restored.objects[0].editedPencil, true);
+  assert.equal(pencil.type, 'pencil'); assert.equal(pencil.points.length, 24);
+});
+
 test('dragging uses the new geometry, keeps IDs, and snaps lines to the same 15-degree grid', () => {
   const original = shape('line1', 'line');
   const line = m.shapeFromDrag('line', { x: 0, y: 0 }, { x: 120, y: 39 }, original, true);

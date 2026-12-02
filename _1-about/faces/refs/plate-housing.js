@@ -21,7 +21,7 @@ function convexHull(points) {
 
 export function getRefsHousingContour(config, cabinet) {
   const motion = getRefsSelectorGeometry(config, cabinet);
-  const angle = config.selectorAngle * Math.PI / 180;
+  const angle = motion.angle;
   const portrait = cabinet.faceFrames.portrait;
   const radius = Math.max(Math.max(motion.rx, motion.rz) *
       motion.cageOuterScale + motion.cageLip + .004,
@@ -46,32 +46,23 @@ export function getRefsHousingContour(config, cabinet) {
   return {contour: convexHull(points), motion, radius};
 }
 
-function contourShape(THREE, contour, portrait) {
-  const shape = new THREE.Shape();
-  contour.forEach((p, i) => i ? shape.lineTo(p.x, p.z) : shape.moveTo(p.x, p.z));
-  shape.closePath();
-  if (portrait) {
-    const opening = new THREE.Path();
-    opening.absellipse(portrait.x, portrait.z, portrait.width * .5,
-      portrait.height * .5, 0, Math.PI * 2, true, 0);
-    shape.holes.push(opening);
-  }
-  return shape;
-}
-
-function wallGeometry(THREE, contour, frontY, rearY) {
-  const positions = [], indices = [];
-  for (let i = 0; i < contour.length; i++) {
-    const a = contour[i], b = contour[(i + 1) % contour.length];
-    const base = positions.length / 3;
-    positions.push(a.x, frontY, a.z, b.x, frontY, b.z,
-      b.x, rearY, b.z, a.x, rearY, a.z);
-    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setIndex(indices); geometry.computeVertexNormals();
-  return geometry;
+function spacedPoints(contour, count) {
+  const lengths = contour.map((a, i) => Math.hypot(
+    contour[(i + 1) % contour.length].x - a.x,
+    contour[(i + 1) % contour.length].z - a.z));
+  const perimeter = lengths.reduce((sum, length) => sum + length, 0);
+  return Array.from({length: count}, (_, index) => {
+    let distance = perimeter * (index + .5) / count;
+    for (let i = 0; i < contour.length; i++) {
+      if (distance <= lengths[i]) {
+        const a = contour[i], b = contour[(i + 1) % contour.length];
+        const t = distance / lengths[i];
+        return {x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t};
+      }
+      distance -= lengths[i];
+    }
+    return contour[0];
+  });
 }
 
 /** Face-owned fixed cover and enclosure; the selector moves independently. */
@@ -100,10 +91,14 @@ export function createRefsPlateHousing(THREE, parent, options, cabinet, contrast
     const {contour} = metrics;
     const frontY = nextCabinet.frontY + Math.min(.005, nextCabinet.depth * .075) + .0001;
     const rearY = nextCabinet.rearY + .002;
-    const cover = add('refs.plate-housing.front-cover',
-      new THREE.ShapeGeometry(contourShape(THREE, contour, nextCabinet.faceFrames.portrait), 32), shell);
-    cover.rotation.x = Math.PI / 2; cover.position.y = frontY;
-    add('refs.plate-housing.sidewall', wallGeometry(THREE, contour, frontY, rearY), shell);
+    // Open dowels trace the swept plate envelope without hiding the portraits
+    // or filling the space between the mechanism and the iris.
+    const depth = rearY - frontY;
+    for (const [index, point] of spacedPoints(contour, 20).entries()) {
+      const dowel = add(`refs.plate-housing.dowel.${index + 1}`,
+        new THREE.CylinderGeometry(.002, .002, depth, 8), shell);
+      dowel.position.set(point.x, (frontY + rearY) / 2, point.z);
+    }
     metrics = {...metrics, frontY, rearY};
   }
   function setContrast(value) {

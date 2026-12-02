@@ -7,7 +7,7 @@ const NAMES = Object.freeze({container: 'Container', portrait: 'Portrait opening
   leftHinge: 'Left hinge', rightHinge: 'Right hinge'});
 
 /** The preview renders the same canvas drawing as the mounted face texture. */
-export function createRefsEditor({board, onCommit, onChange = () => {}}) {
+export function createRefsEditor({board, onCommit, onChange = () => {}, onSelect = () => {}}) {
   const root = document.createElement('div');
   root.className = 'refs-editor';
   root.innerHTML = `<div class="refs-editor-toolbar"><label>Selected part <select data-part aria-label="Selected About face part">${REFS_ELEMENT_IDS.map(id => `<option value="${id}">${NAMES[id]}</option>`).join('')}</select></label><button type="button" data-reset-part>Reset selected part</button></div>
@@ -69,7 +69,9 @@ export function createRefsEditor({board, onCommit, onChange = () => {}}) {
       button.textContent = Number(part.frame[button.dataset.frameReadout]).toFixed(1);
     }
   }
-  function choose(id) { if (REFS_ELEMENT_IDS.includes(id)) { selected = id; render(); } }
+  function choose(id) {
+    if (REFS_ELEMENT_IDS.includes(id)) { selected = id; render(); onSelect(id); }
+  }
   function hit(point) {
     const descriptions = board.getElementDescriptors().filter(item => item.visible && item.id !== 'container');
     // Smaller parts win when several drawn frames overlap.

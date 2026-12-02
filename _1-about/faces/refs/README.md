@@ -811,3 +811,79 @@ source-default task is complete. Separate existing follow-ups remain older
 layout backup confirmation, cabinet/door decoration, original-picture picker
 QA, extreme geometry/boolean checks, broader integration and optional
 key/window access. No commit, push, publication or deployment was performed.
+
+## Plate startup, interruption and quote recovery — November 1, 2026
+
+The authored default now starts on plate 1. During initial settings archive
+registration, the saved About settings are applied with plate 1 already seated;
+subsequent selections and explicit imports follow their normal behavior.
+When selection changes during a retrieval, the mechanism reverses or continues
+through its existing parking phases and seeks the latest request instead of
+presenting the superseded target. The quote and numeric label hide while no
+requested plate is fully presented; the physically held plate may remain
+visible briefly on its way back into storage.
+
+The user-supplied `site-settings(7).json`, and later (8)/(9), contain identical
+text in plates 5–7. On the first startup restoration of an older unmarked
+archive, empty/known-placeholder text in those slots is restored from the
+About face's authored preset; nonempty different text and all plate images,
+colors and crop metadata are preserved. The plate count is at least seven for
+that one-time recovery. A saved recovery marker leaves later intentional blanks
+and explicit later imports alone. The archive includes the shortened version of
+Jinny's reference-letter sentence; the original wording is in
+`assets/documents/Matthew James Hall - Reference Letter from Jinny.docx`.
+The current chat history does not establish who reworded it.
+
+A GPT-6 Sol medium worker implemented these changes; a separate GPT-6 Sol
+medium worker reviewed them. The focused selector fixture passed 16 cases,
+including interruption in each of nine phases, latest-request reversals,
+rapid backtracking, reduced motion, disabled mechanism, count changes and
+repeated disposal. Targeted ESLint and whitespace checks passed. The live page
+was confirmed available in the user's original tab, which has not been
+refreshed or reset. A full-settings backup attempt through the browser did not
+produce a download; the user-supplied (7), (8) and (9) files remain available.
+The older open tab can still write stale cached settings if it later captures or
+unregisters; preserve it until its state is saved or migrated deliberately.
+
+Remaining phases and steps: fresh-tab live acceptance of immediate plate 1,
+quotes 5–7 and rapid switching, without overwriting the old tab's unsaved state;
+finish the previously requested shared section/tab/page/face transfer scopes
+and their cross-scope import checks. Separate follow-ups remain older layout
+backup confirmation, cabinet/door decoration, original-picture picker QA,
+extreme geometry/boolean checks, broader integration, and optional key/window
+access. No commit, push, publication or deployment was performed.
+
+### Recovery acceptance checkpoint — November 1, 2026
+
+In a separate fresh preview, the coordinator observed plate 1 at startup,
+selected plates 5, 6 and 7 with their exact recovered text, and confirmed a
+rapid 5 → 6 → 7 request settled on 7. Reload returned to plate 1; plate 5's
+text remained, and the coordinator restored selection 1. The original open
+preview with potentially unexported edits was not reloaded, closed, changed or
+captured. Its stale cached state may still overwrite the archive if that tab
+later captures; the attempted browser backup produced no download, while the
+user-provided (7), (8) and (9) exports remain available.
+
+Remaining phases and steps: preserve or deliberately migrate that original
+tab before allowing it to write; complete a live scoped file-picker import
+round trip and keyboard tab-popup acceptance in a safe disposable session.
+The shared transfer source and isolated scope/import/rollback checks are
+complete, but those two browser interactions remain unverified. Separate
+follow-ups remain older layout backup confirmation, cabinet/door decoration,
+original-picture picker QA, extreme geometry/boolean checks, broader
+integration, and optional key/window access. No commit, push, publication or
+deployment was performed.
+
+## Cupboard door construction and exported settings — November 1, 2026
+
+The user's `about-refs-settings.json` archive is now the source for Refs authored defaults, including its plate artwork and selected plate. Tall rotating doors use a wooden front leaf, open-back rounded returns with wallpaper on the interior, and a separate flat floral backing behind each tall bay. The Constructor exposes per-door trim enablement, solid/dotted/dashed/double/fancy styles, and editable 0.5–6 mm stroke width. Selecting a door feature in the 2D editor selects its corresponding construction controls.
+
+Remaining steps: review the rotating-door silhouette and flat backing from the live browser at front and side angles; confirm the imported settings appear in the intended browser profile if its saved archive differs from these authored defaults. The local review endpoint returned HTTP 200, but the available Windows browser bridge could not inspect the page. No tests were run, and nothing was committed, pushed, published or deployed.
+
+### Initial presentation and rotating drums — November 1, 2026
+
+Fresh authored defaults now seat plate 1 and close all seven cupboard doors. Archive restoration seats the saved plate and door positions immediately, while later plate selections retain the retrieval animation. Once About has faced the camera, turning away temporarily closes its doors and returning reopens only those saved as open; this presentation state never changes the archived door preferences. Tall drums now fill more of their bays, have circular end caps that extend slightly past the opening, and carry trim around the edges of their unrolled curved shell. The drum interior is solid aged yellow, while the separate bay backs retain their floral wallpaper.
+
+Remaining steps for this slice: inspect the new drum caps and trim from a side angle; verify focus departure and return with a saved open door in a disposable browser session. The fresh About preview displayed plate 1 with closed doors and no console warnings or errors. Targeted ESLint and diff whitespace checks passed. No commit, push, publication or deployment was performed.
+
+Follow-up: focus driven door closure also runs when upright faces are disabled. The two tall drums have trim enabled in fresh authored defaults; saved per-door trim choices, including false, continue to take precedence. A targeted runtime check passed for fresh plate 1, all seven fresh doors closed, tall-bay trim enabled, and saved open/trim-off overrides. Targeted ESLint and whitespace checks passed. The browser bridge had no available tabs for a live focus exercise; that step remains open.

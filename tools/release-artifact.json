@@ -78,6 +78,8 @@
     "attribution-tests",
     "output",
     "tmp",
+    "backups",
+    "_archive",
     "Old .glb",
     "blend",
     "City Cards 2025 Mergled Folder",
@@ -85,6 +87,8 @@
     "card-rework"
   ],
   "excludedNames": [
+    "combined_files.txt",
+    "notes.before-2d.css.txt",
     "package-lock.json",
     "tsconfig.json"
   ],

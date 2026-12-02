@@ -19,7 +19,7 @@ function refsFaceFrame(THREE, cube, backing) {
       samples.push(point); center.add(point);
     }
   });
-  if (!samples.length) throw new Error('Refs backing has no surface geometry');
+  if (!samples.length) throw new Error('About backing has no surface geometry');
   center.multiplyScalar(1 / samples.length).normalize();
   const normal = center;
   let up = new THREE.Vector3(0, 1, 0);
@@ -37,17 +37,21 @@ function refsFaceFrame(THREE, cube, backing) {
   };
 }
 
-/** Mount a face-owned reference index on the authored Refs backing surface. */
+/** Mount a face-owned reference index on the authored About backing surface. */
 export function createRefsFace({focusFace = () => {}} = {}) {
   const model = createModelFace({id: 'refs', backingName: 'back.refs'});
   let board = null, controls = null, mounted = false, host = null, mount = null, restAnchorDepth = 0;
   let enabled = true, suspended = false, upright = true, reduced = false, roll = 0, rollTarget = 0, lastRaw = null;
+  let wasFocused = false, focusKnown = false;
   let rimLocalY = -REFS_LAYOUT.labelOffset;
   let pointerEvents = null, pointerDown = null, lastDoorTap = 0;
   let operationDrag = null, lastOperationTap = 0;
   const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
   const inverse = new THREE.Matrix4(), screenRight = new THREE.Vector3(), cameraNormal = new THREE.Vector3();
-  function show() { if (board?.root) board.root.visible = enabled && !suspended; }
+  const travelBase = new THREE.Vector3(), travelNormal = new THREE.Vector3();
+  // Suspension freezes feature activity during cube entrance; it must not hide
+  // the About face itself, which is already mounted and should travel with it.
+  function show() { if (board?.root) board.root.visible = enabled; }
   function positionCabinet() {
     if (!board) return;
     const options = board.getOptions();
@@ -60,7 +64,7 @@ export function createRefsFace({focusFace = () => {}} = {}) {
     controls?.dispose(); controls = null;
     if (mounted) board?.root?.removeFromParent();
     board?.dispose(); board = null; mounted = false; host = mount = null;
-    roll = rollTarget = 0; lastRaw = null;
+    roll = rollTarget = 0; lastRaw = null; wasFocused = focusKnown = false;
     model.detach();
   }
   function inside(point, contour) {
@@ -106,21 +110,25 @@ export function createRefsFace({focusFace = () => {}} = {}) {
     }
     operationDrag = null; pointerDown = null;
   }
-  function setIrisFromRay(ray, value) {
+  function setIrisFromRay(ray, value, immediate = false) {
     const opening = Math.round((value ?? board.faceOperations.sliderValue(ray)) * 100);
     if (opening !== board.getOptions().irisOpening) board.setOptions({irisOpening: opening});
+    if (immediate) board.iris.setOpeningImmediately(opening / 100);
   }
   function pickDoor(event) {
     if (!board?.root.visible || !host?.canvas || !host?.camera) return null;
     eventRay(event);
     // Intersections from the full cube prevent tapping through another face.
     const first = raycaster.intersectObject(host.physicalCube, true).find(visibleHit);
-    if (first?.object.userData.refsDoorId) return first.object.userData.refsDoorId;
+    if (!first?.object.userData.refsCollectible && first?.object.userData.refsDoorId)
+      return first.object.userData.refsDoorId;
+    board.root.updateWorldMatrix(true, true);
     const inversePlacement = board.placement.matrixWorld.clone().invert();
     const ray = raycaster.ray.clone().applyMatrix4(inversePlacement);
     const best = REFS_DOOR_IDS.map(id => {
       const portal = board.getPortal(id);
-      if (!portal || board.getDoorOptions(id)?.type === 'none') return null;
+      if (!portal || (board.getDoorOptions(id)?.type === 'none' && !board.hasPortalCollector(id))) return null;
+      if (Math.abs(ray.direction.y) < 1e-6) return null;
       const t = (portal.frontY - ray.origin.y) / ray.direction.y;
       if (!(t > 0)) return null;
       const point = ray.at(t, new THREE.Vector3());
@@ -141,7 +149,7 @@ export function createRefsFace({focusFace = () => {}} = {}) {
         operationDrag = {id: event.pointerId, x: event.clientX, y: event.clientY,
           operation, moved: false};
         if (operation.kind === 'slider') {
-          setIrisFromRay(raycaster.ray, operation.value);
+          if (!operation.grip) setIrisFromRay(raycaster.ray, operation.value, true);
           try { canvas.setPointerCapture(event.pointerId); } catch { /* window fallback */ }
         }
         event.preventDefault(); event.stopImmediatePropagation(); return;
@@ -153,9 +161,11 @@ export function createRefsFace({focusFace = () => {}} = {}) {
       if (operationDrag?.id === event.pointerId) {
         if (Math.hypot(event.clientX - operationDrag.x, event.clientY - operationDrag.y) > 6)
           operationDrag.moved = true;
-        if (operationDrag.operation.kind === 'slider' && enabled && !suspended) {
-          eventRay(event);
-          setIrisFromRay(raycaster.ray);
+        if (operationDrag.operation.kind === 'slider') {
+          if (enabled && !suspended && (!operationDrag.operation.grip || operationDrag.moved)) {
+            eventRay(event);
+            setIrisFromRay(raycaster.ray, undefined, true);
+          }
           event.preventDefault(); event.stopImmediatePropagation();
         }
         return;
@@ -166,12 +176,20 @@ export function createRefsFace({focusFace = () => {}} = {}) {
     window.addEventListener('pointerup', event => {
       if (operationDrag?.id === event.pointerId) {
         const drag = operationDrag;
+        if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 6)
+          drag.moved = true;
         endGesture();
         if (event.button === 0 && enabled && !suspended) {
           if (drag.operation.kind === 'slider') {
-            eventRay(event);
-            setIrisFromRay(raycaster.ray);
-            board.setOptions({}); // Recheck the final physical envelope once.
+            if (drag.operation.grip && !drag.moved) {
+              const current = board.iris.getState().opening;
+              const endpoint = current <= .001 ? 100 : current >= .999 ? 0 : current <= .5 ? 0 : 100;
+              board.setOptions({irisOpening: endpoint});
+            } else {
+              eventRay(event);
+              setIrisFromRay(raycaster.ray, undefined, true);
+              board.setOptions({}); // Recheck the final physical envelope once.
+            }
             controls?.capture?.(); lastOperationTap = performance.now();
           } else if (!drag.moved) {
             const target = pickOperation(event);
@@ -189,7 +207,8 @@ export function createRefsFace({focusFace = () => {}} = {}) {
       pointerDown = null;
       if (event.button !== 0 || down.canceled || !down.door || !enabled || suspended ||
           pickDoor(event) !== down.door) return;
-      board.toggleDoor(down.door); lastDoorTap = performance.now();
+      if (!board.collectFromPortal(down.door, eventRay(event))) board.toggleDoor(down.door);
+      lastDoorTap = performance.now();
       controls?.capture?.();
     }, {signal, capture: true});
     window.addEventListener('pointercancel', () => endGesture(), {signal, capture: true});
@@ -235,6 +254,10 @@ export function createRefsFace({focusFace = () => {}} = {}) {
       mount = frame.mount;
       board.root.position.copy(frame.position);
       board.root.quaternion.copy(frame.quaternion);
+      travelBase.copy(frame.position);
+      travelNormal.set(...mount.normal).normalize();
+      board.setFocused(false);
+      board.settlePresentation();
       restAnchorDepth = frame.position.dot(new THREE.Vector3(...mount.normal));
       context.cube.add(board.root); mounted = true;
       const skin = createRefsSkinProfile(THREE, context.cube, model.backing, frame);
@@ -246,6 +269,7 @@ export function createRefsFace({focusFace = () => {}} = {}) {
       attachInput();
       show();
       if (new URLSearchParams(location.search).get('face') === 'refs') queueMicrotask(() => { if (host && !suspended) focus(); });
+      return board.ready;
     },
     update(dt = 0) {
       if (!host || suspended || !board) return;
@@ -254,9 +278,17 @@ export function createRefsFace({focusFace = () => {}} = {}) {
       board.root.updateWorldMatrix(true, false);
       host.camera.updateWorldMatrix(true, false);
       inverse.copy(board.root.matrixWorld).invert();
+      cameraNormal.setFromMatrixColumn(host.camera.matrixWorld, 2).transformDirection(inverse);
+      const facing = cameraNormal.y < -.82;
+      if (facing) focusKnown = true;
+      const travel = board.root.position.clone().sub(travelBase).dot(travelNormal);
+      const travelComplete = facing ? travel >= .0895 : travel <= .0005;
+      if (focusKnown && travelComplete && facing !== wasFocused) {
+        board.setFocused(facing);
+        wasFocused = facing;
+      }
       if (!upright) { roll = rollTarget = 0; lastRaw = null; board.carrier.rotation.y = 0; return; }
       screenRight.setFromMatrixColumn(host.camera.matrixWorld, 0).transformDirection(inverse);
-      cameraNormal.setFromMatrixColumn(host.camera.matrixWorld, 2).transformDirection(inverse);
       // A rear or edge-on view offers no stable screen-up heading.
       if (cameraNormal.y < -.08 && screenRight.x ** 2 + screenRight.z ** 2 > .0064) {
         const raw = Math.atan2(-screenRight.z, screenRight.x);

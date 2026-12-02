@@ -21,6 +21,16 @@ import { GAME_LIST, VIDEO_LIST, MENU_LAYOUT, getMenuAction, getMenuRects } from 
 import { assetUrl, safeDrawImage, markBroken, isBroken, corsProbe, isLocalDev } from '../_7-shared-scripts/assets-config.js';
 import { ensureAudioConsentPrompt, isAudioAllowed, onAudioConsentChange } from '../_7-shared-scripts/audio-consent.js';
 import { applyStandardGlbMouseControlMode, installStandardGlbMouseControls, createPanAwareCenterProjection } from '../_7-shared-scripts/shared-glb-mouse-controls.js';
+import { createProjectedOverlapUi, projectObjectBounds } from '../_7-shared-scripts/core/projected-overlap-ui.js';
+import {installGlbLoadNotice} from '../js/glb-load-notice.js';
+import { installViewportFit } from '../_7-shared-scripts/scene/viewport-fit.js';
+
+// Narrowest canvas shape at which the default cabinet framing still fits sideways.
+const GAMES_REFERENCE_ASPECT = 1.2;
+let viewportFit = null;
+let viewportFitActive = true;
+
+installGlbLoadNotice(GLTFLoader);
 
 const STAGE_ID = 'model-stage';
 const GLB_URL = assetUrl('../assets/glb/Arcade-Console.glb');
@@ -288,6 +298,8 @@ let fallbackCamera;
 let controls;
 let centerProjection = null;
 let centerProjectionCamera = null;
+let projectedOverlapUi = null;
+let lastProjectedOverlapUpdate = 0;
 let defaultOrbitTarget = new THREE.Vector3(0, 1.1, 0);
 let cabinetRoot = null;
 let stickyAdapter = null;
@@ -504,6 +516,9 @@ void bootstrapPage({
 
 function init(scope) {
   scene = new THREE.Scene();
+  projectedOverlapUi = createProjectedOverlapUi({ root: document });
+  projectedOverlapUi.setTargets('.page-summary-trigger, .header-mouse-controls, .header-gear, .header-beta-label');
+  lastProjectedOverlapUpdate = 0;
   centerOnViewport = Boolean(getSharedSettings().get().games?.centerOnViewport);
   scope.defer(getSharedSettings().subscribe(snapshot => {
     centerOnViewport = Boolean(snapshot.games?.centerOnViewport);
@@ -604,6 +619,13 @@ function init(scope) {
   stickyAdapter = createSceneStickyAdapter({pageId: 'games', scene, canvas: renderer.domElement, getCamera: () => activeCamera,
     getRoot: () => scene, scope, onInputOwnership: createSceneInputOwnership(() => controls)});
   scope.defer(() => stickyAdapter?.dispose());
+  viewportFit = installViewportFit({ canvas: renderer.domElement, getCamera: () => activeCamera,
+    referenceAspect: GAMES_REFERENCE_ASPECT,
+    render: () => {
+      if (sceneDisposed || sceneSuspended || !activeCamera) return;
+      onResize(); viewportFit.update(); renderer.render(scene, activeCamera);
+    } });
+  scope.defer(() => { viewportFit?.dispose(); viewportFit = null; viewportFitActive = true; });
 
   raycaster = new THREE.Raycaster();
   pointerNDC = new THREE.Vector2();
@@ -1833,15 +1855,33 @@ function animate() {
 
   if (centerProjectionCamera !== activeCamera) {
     centerProjectionCamera = activeCamera;
-    centerProjection = createPanAwareCenterProjection(activeCamera, { viewportElement: renderer.domElement });
+    centerProjection = createPanAwareCenterProjection(activeCamera, {
+      viewportElement: renderer.domElement, includeNavigation: true
+    });
   }
-  centerProjection.update({ enabled: centerOnViewport && !!cabinetRoot,
+  centerProjection.update({ enabled: !!cabinetRoot,
     panned: !!renderer.domElement.__gamesSharedMouse?.isPanned?.(),
     width: stage.clientWidth, height: stage.clientHeight,
     getCenter: () => {
       cabinetRoot.updateWorldMatrix(true, false);
-      return cabinetRoot.localToWorld(cabinetLocalCenter.clone());
+      const center = cabinetRoot.localToWorld(cabinetLocalCenter.clone());
+      if (centerOnViewport) return center;
+      activeCamera.updateMatrixWorld(true);
+      return center.project(activeCamera).setY(0).unproject(activeCamera);
     } });
+  const now = performance.now();
+  if (projectedOverlapUi && cabinetRoot && now - lastProjectedOverlapUpdate >= 100) {
+    lastProjectedOverlapUpdate = now;
+    projectedOverlapUi.setTargets('.page-summary-trigger, .header-mouse-controls, .header-gear, .header-beta-label');
+    activeCamera.updateMatrixWorld(true);
+    const stageBounds = renderer.domElement.getBoundingClientRect();
+    projectedOverlapUi.update(projectObjectBounds(cabinetRoot, activeCamera, stageBounds));
+  }
+  // The CSS3D game layer reads the camera's own view offset, so a playing game
+  // keeps the page's framing; everything else gets the shared fit and glide.
+  const fitWanted = contentMode !== 'game';
+  if (viewportFit && fitWanted !== viewportFitActive) { viewportFitActive = fitWanted; viewportFit.setActive(fitWanted); }
+  viewportFit?.update();
   stickyAdapter?.update();
   renderer.render(scene, activeCamera);
   updateCssGameObject();
@@ -1882,6 +1922,8 @@ function disposeCabinetResources(root) {
 function disposeScene() {
   if (sceneDisposed) return;
   sceneDisposed = true;
+  projectedOverlapUi?.dispose();
+  projectedOverlapUi = null;
   stickyAdapter?.dispose(); stickyAdapter = null;
   reelBackButton?.remove();
   reelBackButton = null;

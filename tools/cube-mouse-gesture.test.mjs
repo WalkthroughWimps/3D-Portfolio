@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import './test-browser-modules.mjs';
+
+const { resolveTransformResetEasing } = await import('../_7-shared-scripts/core/transform-easing.js');
 
 class Point {
   constructor(x = 0, y = 0, z = 0) { Object.assign(this, {x, y, z}); }
@@ -17,23 +20,27 @@ class Point {
 
 function harness({hit = null, onFocusComplete = null} = {}) {
   let now = 1000, nextId = 0;
-  const raf = new Map(), timers = new Map(), listeners = new Map();
+  const raf = new Map(), timers = new Map(), listeners = new Map(), microtasks = [];
   const domElement = {
     addEventListener(type, callback) { listeners.set(type, callback); },
     removeEventListener(type) { listeners.delete(type); },
     emit(type, button = 1) {
       listeners.get(type)?.({button, clientX: 20, clientY: 30, preventDefault() {}});
+      for (const callback of microtasks.splice(0)) callback();
     }
   };
   const context = {
     performance: {now: () => now},
+    queueMicrotask: callback => microtasks.push(callback),
+    getSharedSettings: () => ({ get: () => ({}) }),
+    resolveTransformResetEasing,
     requestAnimationFrame: callback => { const id = ++nextId; raf.set(id, callback); return id; },
     cancelAnimationFrame: id => raf.delete(id),
     setTimeout: (callback, delay) => { const id = ++nextId; timers.set(id, {at: now + delay, callback}); return id; },
     clearTimeout: id => timers.delete(id)
   };
   const source = readFileSync(new URL('../_7-shared-scripts/shared-glb-mouse-controls.js', import.meta.url), 'utf8')
-    .replace(/^import .*\r?\n/m, '').replaceAll('export function', 'function');
+    .replace(/^import .*\r?\n/gm, '').replaceAll('export function', 'function');
   vm.runInNewContext(`${source}\nglobalThis.install = installStartPageStyleMouseControls;`, context);
   const controls = {enabled: true, enableRotate: false, enableZoom: true, enablePan: false,
     target: new Point(3, 0, 0), update() {}};

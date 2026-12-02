@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "song": "snow-thanks",
+  "output_dir": "midi/prepared/snow-thanks",
+  "tempo_source": "midi/snow-thanks.mid",
+  "parts": [
+    {"id": "flute", "source": "midi/snow-thanks-flute.mid"},
+    {"id": "oboe", "source": "midi/snow-thanks-oboe.mid"},
+    {"id": "clarinet", "source": "midi/snow-thanks-clarinet.mid"},
+    {"id": "horn", "source": "midi/snow-thanks-horn.mid"},
+    {"id": "bassoon", "source": "midi/snow-thanks-bassoon.mid"}
+  ]
+}

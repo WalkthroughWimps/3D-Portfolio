@@ -93,6 +93,28 @@ export function shapeAnchors(shape) {
   }
   return [];
 }
+export function removeShapeAnchors(shape, selectedIndices) {
+  if (shape.type === 'line' || !selectedIndices.length) return null;
+  const points = editableShapeAnchors(shape), selected = new Set(selectedIndices.filter(index => Number.isInteger(index) && index >= 0 && index < points.length));
+  if (!selected.size) return null;
+  const contours = new Map();
+  points.forEach((point, index) => { const contour = point.contour || 0; if (!contours.has(contour)) contours.set(contour, []); contours.get(contour).push(index); });
+  const outer = contours.keys().next().value;
+  for (const [contour, indices] of contours) {
+    const removed = indices.filter(index => selected.has(index)).length;
+    if (!removed) continue;
+    if (removed === indices.length && contour !== outer && isClosed(shape)) continue;
+    if (indices.length - removed < (isClosed(shape) ? 3 : 2)) indices.forEach(index => selected.delete(index));
+  }
+  if (!selected.size) return null;
+  const next = clone(shape); next.anchors = points.filter((_, index) => !selected.has(index));
+  if (next.type === 'pencil') { next.type = 'path'; next.closed = false; next.editedPencil = true; delete next.points; }
+  if (shape.gearRecipe || shape.editedGear) next.editedGear = true;
+  delete next.gearRecipe;
+  if (next.type === 'polygon') next.sides = next.anchors.length;
+  rebaseShape(next);
+  return next;
+}
 export const isClosed = shape => !['line', 'pencil'].includes(shape.type) && (shape.type !== 'path' || Boolean(shape.closed));
 export function cubic(a, b, c, d, t) {
   const s = 1 - t;
@@ -126,13 +148,46 @@ export function simplified(points, tolerance) {
   }
   return [...keep].sort((a, b) => a - b).map(i => points[i]);
 }
+function straightGearBounces(shape) {
+  const points = shape.points || [], count = points.length - 1;
+  const isCircleGear = shape.gearRecipe?.kind === 'trace' && shape.gearRecipe.guide === 'circle' || /^Gear circle \d+(?:\.\d+)*$/.test(shape.name || '');
+  if (!isCircleGear || count < 500 || distance(points[0], points[count]) > 2) return null;
+  const center = points.slice(0, count).reduce((sum, p) => add(sum, p), { x: 0, y: 0 });
+  center.x /= count; center.y /= count;
+  const radius = points.slice(0, count).map(p => distance(p, center));
+  if (Math.max(...radius) - Math.min(...radius) < 10) return null;
+  const candidates = [];
+  for (let i = 0; i < count; i++) {
+    const before = radius[(i - 3 + count) % count], here = radius[i], after = radius[(i + 3) % count];
+    const kind = here > before && here > after ? 1 : here < before && here < after ? -1 : 0;
+    if (kind) candidates.push({ i, kind });
+  }
+  const bounces = [];
+  for (const candidate of candidates) {
+    const previous = bounces.at(-1);
+    if (previous?.kind === candidate.kind && candidate.i - previous.i <= 6) {
+      if (candidate.kind * radius[candidate.i] > candidate.kind * radius[previous.i]) previous.i = candidate.i;
+    } else bounces.push({ ...candidate });
+  }
+  if (bounces.length > 1 && bounces[0].kind === bounces.at(-1).kind && bounces[0].i + count - bounces.at(-1).i <= 6) {
+    if (bounces[0].kind * radius[bounces.at(-1).i] > bounces[0].kind * radius[bounces[0].i]) bounces[0].i = bounces.at(-1).i;
+    bounces.pop(); bounces.sort((a, b) => a.i - b.i);
+  }
+  if (bounces.length < 4 || bounces.length > 100 || bounces.length % 2) return null;
+  const gaps = bounces.map((p, i) => (bounces[(i + 1) % bounces.length].i - p.i + count) % count), average = count / bounces.length;
+  if (gaps.some(gap => gap < average * .8 || gap > average * 1.2) || bounces.some((p, i) => p.kind === bounces[(i + 1) % bounces.length].kind)) return null;
+  return [...bounces.map(({ i }) => points[i]), points[bounces[0].i]];
+}
 function pencilAnchors(shape) {
   const amount = shape.smoothing ?? .45, points = simplified(shape.points || [], amount * 7);
+  const bounces = amount >= 1 ? straightGearBounces(shape) : null;
+  if (bounces) return bounces.map(p => anchor(p.x, p.y));
   return points.map((p, i) => {
     const delta = multiply(subtract(points[Math.min(points.length - 1, i + 1)], points[Math.max(0, i - 1)]), amount / 6);
     return anchor(p.x, p.y, i ? multiply(delta, -1) : { x: 0, y: 0 }, i < points.length - 1 ? delta : { x: 0, y: 0 });
   });
 }
+export function editableShapeAnchors(shape) { return shape.type === 'pencil' ? pencilAnchors(shape) : shapeAnchors(shape); }
 export function makePath(shape) {
   const path = new Path2D(), points = shape.type === 'pencil' ? pencilAnchors(shape) : shapeAnchors(shape);
   if (!points.length) return path;
@@ -195,6 +250,15 @@ export function scaledShape(original, sx, sy, scaleStrokes) {
 }
 export function resizeShape(original, handle, point, scaleStrokes, preserveRatio, opposite = false) {
   const signs = RESIZE_HANDLES[handle];
+  if (original.pendingSize) {
+    const delta = rotate(subtract(point, original), -original.rotation), shape = clone(original);
+    shape.width = signs[0] ? clamp(Math.abs(delta.x * 2), 0, 3000) : original.width;
+    shape.height = signs[1] ? clamp(Math.abs(delta.y * 2), 0, 3000) : original.height;
+    if (preserveRatio && signs[0] && signs[1]) shape.width = shape.height = Math.max(shape.width, shape.height);
+    if (shape.type === 'line') shape.points = [{ x: -shape.width / 2, y: -shape.height / 2 }, { x: shape.width / 2, y: shape.height / 2 }];
+    if (shape.width >= 4 && shape.height >= 4) delete shape.pendingSize;
+    return shape;
+  }
   const fixed = opposite ? toWorld({ x: -signs[0] * original.width / 2, y: -signs[1] * original.height / 2 }, original) : original;
   const delta = rotate(subtract(point, fixed), -original.rotation), span = opposite ? 1 : 2;
   let width = signs[0] ? clamp(signs[0] * delta.x * span, 4, 3000) : original.width;
@@ -273,6 +337,12 @@ export function outsidePathSegments(points) {
   return segments;
 }
 export function dimensionShapes(originals, field, value, scaleStrokes) {
+  if (originals.length === 1 && originals[0].pendingSize) {
+    const shape = clone(originals[0]); shape[field] = clamp(value, 0, 3000);
+    if (shape.type === 'line') shape.points = [{ x: -shape.width / 2, y: -shape.height / 2 }, { x: shape.width / 2, y: shape.height / 2 }];
+    if (shape.width >= 4 && shape.height >= 4) delete shape.pendingSize;
+    return [shape];
+  }
   if (originals.length === 1 && originals[0].type === 'line') {
     const shape = clone(originals[0]), delta = subtract(shape.points[1], shape.points[0]);
     const axis = field === 'width' ? 'x' : 'y'; delta[axis] = (Math.sign(delta[axis]) || 1) * clamp(value, 4, 3000);
@@ -321,11 +391,11 @@ export function restoreDocument(value) {
     if (!raw || typeof raw.id !== 'string' || raw.id.length > 80 || ids.has(raw.id)) continue;
     const type = value.version === 1 ? ({ pen: 'pencil', triangle: 'polygon' }[raw.type] || raw.type) : raw.type;
     if (!TYPES.includes(type) || !['x', 'y', 'width', 'height', 'rotation', 'strokeWidth'].every(k => Number.isFinite(raw[k])) ||
-      Math.abs(raw.x) > 6000 || Math.abs(raw.y) > 6000 || raw.width < 4 || raw.height < 4 || raw.width > 6000 || raw.height > 6000 ||
+      Math.abs(raw.x) > 6000 || Math.abs(raw.y) > 6000 || (raw.pendingSize === true ? raw.width < 0 || raw.height < 0 : raw.width < 4 || raw.height < 4) || raw.width > 6000 || raw.height > 6000 ||
       raw.strokeWidth < .5 || raw.strokeWidth > 100 || raw.stroke !== null && !colors.has(raw.stroke) || raw.fill !== null && !colors.has(raw.fill)) continue;
     if (['pencil', 'line'].includes(type) && (!Array.isArray(raw.points) || raw.points.length < (type === 'line' ? 2 : 1) || raw.points.length > 4000 || !raw.points.every(pointOK))) continue;
     const generatedGear = type === 'path' && raw.closed && ['large','small'].includes(validateGearRecipe(raw.gearRecipe, { type })?.kind);
-    if (raw.anchors && (!Array.isArray(raw.anchors) || raw.anchors.length > (generatedGear ? 2200 : type === 'path' && raw.closed ? 1024 : 200) || !raw.anchors.every(a => pointOK(a) && pointOK(a.in) && pointOK(a.out)))) continue;
+    if (raw.anchors && (!Array.isArray(raw.anchors) || raw.anchors.length > (generatedGear || type === 'path' && raw.closed && raw.editedGear === true ? 2200 : type === 'path' && !raw.closed && raw.editedPencil === true ? 4000 : type === 'path' && raw.closed ? 1024 : 200) || !raw.anchors.every(a => pointOK(a) && pointOK(a.in) && pointOK(a.out)))) continue;
     if (type === 'path' && !raw.anchors?.length) continue;
     if (raw.points && (!Array.isArray(raw.points) || !raw.points.every(pointOK))) continue;
     const shape = { id: raw.id.slice(0, 80), name: String(raw.name || type[0].toUpperCase() + type.slice(1)).slice(0, 60), type,
@@ -334,7 +404,10 @@ export function restoreDocument(value) {
       order: Number.isFinite(raw.order) ? raw.order : doc.objects.length, sides: clamp(Math.round(Number.isFinite(raw.sides) ? raw.sides : type === 'star' ? 5 : 3), 3, 24),
       depth: clamp(Number.isFinite(raw.depth) ? raw.depth : .5, 0, 1), smoothing: clamp(Number.isFinite(raw.smoothing) ? raw.smoothing : .45, 0, 1), closed: Boolean(raw.closed) };
     if (raw.points) shape.points = raw.points.slice(0, type === 'line' ? 2 : 4000).map(p => ({ x: p.x, y: p.y }));
+    if (raw.pendingSize === true && (raw.width < 4 || raw.height < 4)) shape.pendingSize = true;
     if (raw.anchors) shape.anchors = clone(raw.anchors);
+    if (type === 'path' && raw.closed && raw.editedGear === true) shape.editedGear = true;
+    if (type === 'path' && !raw.closed && raw.editedPencil === true) shape.editedPencil = true;
     const gearRecipe = validateGearRecipe(raw.gearRecipe, shape);
     if (gearRecipe) shape.gearRecipe = gearRecipe;
     ids.add(raw.id); doc.objects.push(shape);

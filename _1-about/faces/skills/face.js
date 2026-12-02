@@ -61,7 +61,7 @@ export function createSkillsFace() {
       assembly = createCardAssembly({model: cube, gltf, manifest, renderer, camera, physicalCube: context.physicalCube,
         autoFocus: true, interactive: true,
         onSelect: id => settingsControls?.selectPanel(id)});
-      for (const node of [assembly.faceCarrier?.group || assembly.rig.deployNode, ...['V16 Concealed Stationary Bearing Stator GLB', 'V16 Eight Fixed Mounting Spokes GLB', 'V16 Recessed Cube Mounting Ring GLB'].map(context.findNode)].filter(Boolean)) visibility.set(node, node.visible);
+      for (const node of [assembly.faceCarrier?.group || assembly.rig.deployNode, ...['V16 Concealed Stationary Bearing Stator GLB', 'V16 Eight Fixed Mounting Spokes GLB'].map(context.findNode)].filter(Boolean)) visibility.set(node, node.visible);
       applySettings(snapshot);
       const section = document.createElement('section'); section.className = 'panel-controls';
       section.innerHTML = '<div class="panel-controls-tabs" role="tablist" aria-label="Skills settings"></div><div class="panel-controls-body"></div>';

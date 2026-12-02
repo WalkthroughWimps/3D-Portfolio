@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // Choose the most visible face, then the nearest of its four upright orientations.
 // The resulting face is parallel to the camera, so perspective cannot skew its edges.
-export function alignedCubeQuaternion(rotation, cameraRotation, {skillsUp = false} = {}) {
+export function alignedCubeQuaternion(rotation, cameraRotation) {
   const axes = [
     new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1, 0, 0),
     new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, -1, 0),
@@ -12,9 +12,9 @@ export function alignedCubeQuaternion(rotation, cameraRotation, {skillsUp = fals
   const normal = axes.reduce((best, axis) =>
     axis.clone().applyQuaternion(rotation).dot(towardCamera) > best.clone().applyQuaternion(rotation).dot(towardCamera)
       ? axis : best);
-  // The skills graphics have an authored +Y up. Keep other faces' familiar
-  // nearest-quarter alignment, while skills lands in its readable orientation.
-  if (skillsUp && normal.z > 0.5) {
+  // Skills moved from the cube's +Z face to its -X face. Its authored up
+  // remains +Y, so preserve that axis when aligning the face to the camera.
+  if (normal.x < -0.5) {
     const up = new THREE.Vector3(0, 1, 0);
     const right = new THREE.Vector3().crossVectors(up, normal);
     const basis = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, normal));

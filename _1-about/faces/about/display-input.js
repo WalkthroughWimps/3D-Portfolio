@@ -15,7 +15,7 @@ export function bindDisplayInput({cube, camera, canvas, allowed, onNext, getDisp
     if (!display?.visible) return false;
     // Use the real transformed front, reverse, and sidewalls. The first visible
     // hit must belong to this face, so clicking a different cube face cannot
-    // advance the About picture.
+    // advance the Fish picture.
     const first = raycaster.intersectObject(cube, true).find(({object}) => {
       let node = object;
       while (node && node !== cube) { if (!node.visible) return false; node = node.parent; }

@@ -2,10 +2,11 @@ const KEY='site.settings.archive.v1';
 const clone=value=>JSON.parse(JSON.stringify(value));
 const validId=id=>typeof id==='string'&&/^[a-z][a-z0-9.-]{0,79}$/.test(id);
 const faceOwners={
-  about:['about.glass','about.fish.constructor','about.fish.audio','about.fish.rings'],
+  about:['about.glass','about.fish.constructor','about.fish.audio','about.fish.rings','about.fish.highlights'],
   refs:['about.refs.sketch'],skills:['about.skills'],notes:[],clock:[],odd:[]
 };
 const facePath=(face,path)=>path.startsWith(`about.${face}.`);
+const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const inFace=(face,id,item)=>item.page==='about'&&(id==='preferences.about'&&item.value&&typeof item.value==='object'&&!Array.isArray(item.value)&&Object.keys(item.value).every(path=>facePath(face,path))||faceOwners[face]?.includes(id));
 
 /** Explicit setting owners only; portable across pages without copying arbitrary storage. */
@@ -35,11 +36,11 @@ export function createSettingsArchive({storage}={}){
   }
   function exportSettings({kind='site',page,id,includeGeneral=false}={}){
     captureMany(owners.keys());
-    if(!['site','page','section','face'].includes(kind)||kind==='face'&&(!Object.hasOwn(faceOwners,id)||page!=='about'))throw new TypeError('Invalid settings scope');
+    if(!['site','page','section','face'].includes(kind)||kind==='face'&&(!Object.hasOwn(faceOwners,id)||page!=='about')||kind==='page'&&!validId(page)||kind==='section'&&!validId(id))throw new TypeError('Invalid settings scope');
     const values=Object.fromEntries(Object.entries(cached).flatMap(([key,item])=>{
       if(kind==='face'){
         if(key==='preferences.about'){
-          const value=Object.fromEntries(Object.entries(item.value||{}).filter(([path])=>facePath(id,path)));
+          const value=Object.fromEntries(Object.entries(record(item.value)?item.value:{}).filter(([path])=>facePath(id,path)));
           return Object.keys(value).length?[[key,{page:'about',value}]]:[];
         }
         return inFace(id,key,item)?[[key,item]]:[];
@@ -49,16 +50,17 @@ export function createSettingsArchive({storage}={}){
     return {kind:'site-settings-archive',schemaVersion:1,scope:{kind,...(page?{page}:{}),...(id?{id}:{}),...(includeGeneral?{includeGeneral:true}:{})},values:clone(values)};
   }
   async function importSettings(payload){const data=typeof payload==='string'?JSON.parse(payload):payload;
-    if(data?.kind!=='site-settings-archive'||data.schemaVersion!==1||!data.values||Array.isArray(data.values))throw new TypeError('Unsupported settings archive');
+    if(data?.kind!=='site-settings-archive'||data.schemaVersion!==1||!record(data.values))throw new TypeError('Unsupported settings archive');
     const entries=Object.entries(data.values);if(entries.length>100)throw new RangeError('Too many settings sections');
     const scope=data.scope;
-    if(!scope||!['site','page','section','face'].includes(scope.kind)||scope.kind==='face'&&(scope.page!=='about'||!Object.hasOwn(faceOwners,scope.id)))throw new TypeError('Invalid settings scope');
+    if(!record(scope)||!['site','page','section','face'].includes(scope.kind)||scope.kind==='face'&&(scope.page!=='about'||!Object.hasOwn(faceOwners,scope.id))||scope.kind==='page'&&(!validId(scope.page)||scope.includeGeneral)||scope.kind==='section'&&!validId(scope.id)||scope.kind==='site'&&(scope.page||scope.id||scope.includeGeneral))throw new TypeError('Invalid settings scope');
     for(const [id,item]of entries){if(!validId(id)||!validId(item?.page)||!Object.hasOwn(item,'value'))throw new TypeError('Invalid settings section');
-      if(scope.kind==='page'&&item.page!==scope.page&&!(scope.includeGeneral&&item.page==='general')||scope.kind==='section'&&id!==scope.id||scope.kind==='face'&&!inFace(scope.id,id,item))throw new TypeError('Settings outside declared scope');
+      if(scope.kind==='page'&&item.page!==scope.page||scope.kind==='section'&&id!==scope.id||scope.kind==='face'&&!inFace(scope.id,id,item))throw new TypeError('Settings outside declared scope');
       const owner=owners.get(id);if(owner&&(owner.page!==item.page||owner.validate(clone(item.value))===false))throw new TypeError(`Invalid settings for ${id}`);}
     const previous=new Map(entries.map(([id])=>[id,owners.has(id)?clone(owners.get(id).read()):null]));
+    const previousCache=clone(cached);
     try{for(const [id,item]of entries)await owners.get(id)?.apply(clone(item.value));}
-    catch(error){for(const [id,value]of previous)if(value!==null)try{await owners.get(id)?.apply(value);}catch{}throw error;}
+    catch(error){for(const [id,value]of previous)if(value!==null)try{await owners.get(id)?.apply(value);}catch{}cached=previousCache;persist();throw error;}
     for(const [id,item]of entries){
       if(owners.has(id))cached[id]={page:item.page,value:clone(owners.get(id).read())};
       else if(scope.kind==='face'&&id==='preferences.about'&&cached[id]?.page==='about')cached[id]={page:'about',value:{...cached[id].value,...clone(item.value)}};

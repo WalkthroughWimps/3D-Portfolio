@@ -54,6 +54,24 @@ test('Baby WAV video mapping follows matching musical landmarks rather than file
   assert.equal(vm.runInNewContext(code+'\ngetTrackVideoTargetTime(60);',context),60.034);
 });
 
+test('Flautist video follows the older edit through both tempo changes and seeks', () => {
+  const context = {
+    TRACKS, currentTrackKey: 'snow-thanks', loadedTrackAudioUrl: '/music/who-invited-the-flautist.wav',
+    audioTrimMs: 0, getSyncOffsetMs: () => 0, videoSourceTimeForAudioPosition
+  };
+  const code = functions('getTrackVideoTiming', 'getTrackVideoTargetTime');
+  const target = vm.runInNewContext(`${code}\ngetTrackVideoTargetTime;`, context);
+  // Independent audio matches to the video companion recording.
+  for (const [audio, video] of [[12.52, 12.14], [81.39, 78.09], [107.05, 102.65], [139.04, 133.22], [146.31, 141.12], [149.89, 145.16]]) {
+    assert.ok(Math.abs(target(audio) - video) < .12, `${audio}s maps to ${video}s`);
+  }
+  assert.ok(target(100.5) - target(100) < .5);
+  assert.ok(target(150.5) - target(150) > .5);
+  assert.ok(Math.abs(target(157.539) - 153.787) < .001);
+  context.loadedTrackAudioUrl = '/music/snow-thanks.mp3';
+  assert.equal(target(60), 60.025);
+});
+
 function videoFixture(){
   const seeks=[],rates=[];
   let time=0,rate=1;

@@ -9,7 +9,7 @@
     <meta name="description" content="Explore Matt Hall’s interactive toy piano, instruments, and separate 2D recording page.">
     <link rel="stylesheet" href="../_7-shared-scripts/colors.css">
     <link rel="stylesheet" href="../_7-shared-scripts/template.css">
-    <link rel="stylesheet" href="music.css">
+    <link rel="stylesheet" href="music.css?v=20261201-overlap-controls">
   <script src="../js/site-utils.js"></script>
   <script src="music.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.11.0/gsap.min.js" defer></script>
@@ -27,6 +27,13 @@
   <!-- Demo-only: no MIDI for now; load our viewer module -->
   <!-- Swap to isolated debug script to diagnose invisibility -->
   <script type="module" src="../_7-shared-scripts/global-sync.js"></script>
+  <script type="module">
+    import { initPanelShell } from '../debug/panel-shell.js';
+    import { createPianoIntroConstructor } from './intro-tester/constructor.mjs';
+    const shell = initPanelShell();
+    const constructor = createPianoIntroConstructor({ shell });
+    window.musicPianoIntroConstructor = constructor;
+  </script>
   <!-- SoundFont player for sampled instruments: try multiple CDNs if one fails -->
   <script>
     (function tryLoadSoundfont(){
@@ -76,7 +83,7 @@
       context?.getExtension('WEBGL_lose_context')?.loseContext();
     } catch { /* WebGL is unavailable */ }
     if (webglAvailable) {
-      import('./music-piano-controls.v2.js?v=20261026-readable-welcome-1').catch(error => {
+      import('./music-piano-controls.v2.js?v=20261201-overlap-controls').catch(error => {
         console.error('Music 3D piano failed to load', error);
         showFallback();
       });
@@ -528,29 +535,6 @@
       // reflect initial state after a brief delay to allow module to initialize
       setTimeout(updateLabel, 300);
     })();
-  </script>
-  <section class="attrib-tests" aria-live="polite" style="margin:16px 24px;display:flex;flex-direction:column;gap:8px;">
-    <p style="margin:0;font-weight:600;">Music page attribution validations (remove later):</p>
-    <div id="full-attr-music-1"></div>
-    <div id="full-attr-music-2"></div>
-    <div id="full-attr-music-3"></div>
-  </section>
-  <script>
-    document.addEventListener('DOMContentLoaded', () => {
-      if (!window.SiteUtils) return;
-      const keys = [
-        'test_full_complete',
-        'test_full_missing_source_url',
-        'test_full_with_changes'
-      ];
-      SiteUtils.loadAttributions().then(() => {
-        keys.forEach((key, index) => {
-          SiteUtils.renderFullAttributionByKey(`#full-attr-music-${index + 1}`, key, {
-            missingText: ''
-          });
-        });
-      }).catch(() => {});
-    });
   </script>
   <div id="debug-controls-template" class="debug-template" aria-hidden="true">
     <div class="instrument-level-panel" id="instrumentLevelPanel" aria-label="Instrument levels">

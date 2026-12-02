@@ -87,3 +87,72 @@ CP thinking: 450–1150 ms; stump motion: 250 ms; elimination step: 110 ms; trai
 - Added a **Human Knight (1 in 14)** checkbox alongside Reveal CP personalities (enabled by default). The human Knight roll occurs once at color selection, independently of the enabled CP personality list. Knight moves replace ordinary movement for that game. The player panel and turn prompts identify the Knight.
 - Corrected the earlier **Lower available-move stumps** behavior: only unoccupied destinations legally reachable by any active player are lowered, not all unoccupied stumps. This includes knight jumps for any active Knight.
 - No Blender GLB integration yet. No browser playthrough performed.
+
+
+## Directional reachability and human Bishop (November 2026)
+- Human special-movement variants are independent enabled options but exclusive game outcomes: Bishop = 1/14, Knight = 1/14, ordinary = 12/14 when both are enabled. The CP Bishop remains the existing turn-preferring zigzagger.
+- Human Bishop moves one cell diagonally, including wraparound. Human Knight moves 2+1 including wraparound. All legal-destination calculations (selection, elimination, stump lowering, arrows) call the same `freeMoves` function.
+- Every free destination displays directional colored arrow sectors for the active players who can reach it. Four cardinal sectors; collisions move clockwise to the next unused sector. The current human's legal moves retain the white center bulb.
+- Directional arrows are Three.js canvas-textured overlays on individual stumps; raycasting still targets only stump meshes and bulbs.
+- Human special moves are rolled after color selection; New Game rerolls.
+
+
+## Human movement toggle correction (November 1, 2026)
+- These are **forced movement-mode selectors**, not probabilistic unlocks.
+- Bishop only: human always moves one diagonal cell; Knight only: human always makes 2+1 jumps.
+- Both checked: 50/50 Bishop or Knight each game, with no ordinary outcome.
+- Neither checked: ordinary orthogonal movement.
+- Movement mode is chosen once on starting-color selection and stays fixed until a new game.
+- Existing CP Bishop zigzag behavior is unchanged.
+
+## CP Bishop alignment (November 2026)
+- CP Bishop now uses the same one-cell diagonal-only, wraparound movement rules as Human Bishop.
+- All legal-move checks, movement arrows, available-stump lowering, and elimination warnings use this rule.
+- Bishop chooses randomly among unoccupied diagonal destinations; it no longer favors 90-degree zigzags.
+- Existing human Bishop/Knight toggles and the CP Queen/Knight rules are unchanged.
+
+## Experimental 2P board and movement (November 1, 2026)
+
+- **2P** checkbox beside New game / Skip animations changes a new game to one human and one computer on a **3×3** rounded-square board. New games use two randomly selected distinct starting cells; click one of the two illuminated cells to choose your color. Untick 2P to restore 6×6 four-player play. Switching the toggle starts a new game.
+- The nine-button **YOU ARE WIN** / **YOU ARE BAD** display continues to use the same rounded-square shape setting.
+- **Bishop** (human and CP): moves one step diagonally *only when the destination is within the board*; when crossing an edge, may instead make a straight orthogonal wrapped move. These are exactly the allowed destinations.
+- **Knight** (human and CP): legal 2+1 destinations must be entirely within the board. Knight screen wrapping is disabled.
+- Camera starting frame now resets its pan target to the board center and uses extra clearance for both board sizes; MMB-double-click still resets pan, RMB-double-click resets rotation, and mouse-wheel zoom is preserved.
+
+The standalone JavaScript syntax was checked; full browser integration testing remains necessary.
+- In 2P mode, the nine playable stump bodies use the same 3×3 sizing and rounded-square geometry as the nine-letter ending display; their lights and directional arrows are proportionally enlarged.
+
+
+## 6×6 baseline restored and centered camera (November 1, 2026)
+- 2P experiment is shelved: its checkbox is removed and all new games use 6×6. The earlier 3×3 implementation is retained behind a disabled source flag for future experimentation.
+- Camera home is now explicitly centered on the origin with a higher three-quarter perspective. Its starting distance is computed from projected board corners to keep the plate inside the viewport on different aspect ratios.
+- Pan reset restores the centered target; rotation reset preserves the existing zoom and pan. The user's custom camera view remains intact during sidebar scrolling and window resizing.
+
+## Camera alignment pass (November 1)
+- Framing reads the rendered canvas dimensions only, not the surrounding layout columns.
+- Camera and OrbitControls target are reset together to the board origin before evaluating projected board corners.
+- A deferred two-animation-frame fit catches CSS grid and canvas sizing that settles after initialization.
+- The full 6×6 board is fitted within approximately 82% of the canvas in each dimension.
+- Existing RMB rotation, MMB pan, wheel zoom, independent double-click reset, and side-panel scrolling remain.
+- This update has passed a JavaScript syntax check but has not been visually verified in Firefox.
+
+## Camera framing diagnostic pass — November 1, 2026
+
+- On startup/new-game framing, measure only the middle `#scene` element; synchronize the renderer size and camera aspect with that element.
+- Project the board's actual 3D bounding points into normalized camera space, fit both dimensions with a margin, and translate the camera **and** OrbitControls target along camera-right/camera-up until the **projected** center aligns with the canvas center.
+- Open browser developer tools → Console to see `[Hoplet camera]`, which lists the canvas pixel dimensions, camera and orbit target, projected board center in pixels and expected canvas center. This diagnostic can be turned off by setting `CAMERA_DIAGNOSTICS = false` in `src.js`.
+- Leaves gameplay, four-player 6x6 mode and custom camera drag controls unchanged. This is a code/syntax-verified build, not yet a live-browser rendering validation.
+
+
+## Canvas CSS sizing correction (Nov 1, 2026)
+The canvas was displaying at 1.5× the center scene container size in Firefox.
+The drawing buffer and CSS box are now explicitly separated: the WebGL renderer
+uses the container size for its drawing area, while the canvas CSS width and
+height are pinned to 100% of `#scene`. The previous camera diagnostics remain.
+Verify via `document.querySelector('#scene canvas').getBoundingClientRect()`
+and `document.querySelector('#scene').getBoundingClientRect()`: widths and
+heights should match to within rounding.
+
+## Symmetrical layout correction (Nov 1, 2026)
+
+Symmetrical now excludes diagonal quadrant seeds (x === y), preventing axis-aligned squares already covered by Small, Medium, and Large Square. It contributes only to the Other/non-square family for balancing. No other behavior changed.

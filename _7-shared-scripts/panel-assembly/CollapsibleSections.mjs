@@ -3,7 +3,23 @@ const KEY='site.settings.section-expansion.v1';
 const ORDER_KEY='site.settings.section-order.v1';
 let serial=0;
 const detailOwners=new WeakMap();
+const foldActions = new WeakMap();
 const slug=value=>value.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+
+/** Toggle separately owned folds together inside a single drawer. */
+export function mountSectionGroupToggle(root) {
+  function onPointerDown(event) {
+    if (event.button !== 2 || !event.composedPath().some(node => foldActions.has(node) && root.contains(node))) return;
+    const actions = [...root.querySelectorAll('.settings-fold-heading, summary, [aria-controls]')]
+      .map(heading => foldActions.get(heading)).filter(Boolean);
+    event.preventDefault();
+    event.stopPropagation();
+    const expand = actions.some(action => !action.expanded());
+    for (const action of actions) action.setExpanded(expand);
+  }
+  root.addEventListener('pointerdown', onPointerDown, true);
+  return () => root.removeEventListener('pointerdown', onPointerDown, true);
+}
 
 /** Enhance section headings and native details without replacing their controls. */
 export function mountCollapsibleSections(root,{scope='settings',storage,headings=true,headingLevels=[2,3,4],reorder=true,defaultExpanded=true,group,detailsSelector='details',disclosures=[]}={}){
@@ -46,6 +62,7 @@ export function mountCollapsibleSections(root,{scope='settings',storage,headings
         button.draggable=false;
         const originalHeading=[...node.childNodes];node.replaceChildren(button);section.append(node,body);parent.append(section);
         const record={key,tab,body,button,heading:node,section,originalHeading};records.push(record);set(record,Object.hasOwn(saved,key)?saved[key]:defaultExpanded);
+        foldActions.set(button, { expanded: () => !body.hidden, setExpanded: expanded => set(record, expanded) });
         button.addEventListener('click',()=>{if(!suppressClick)set(record,body.hidden);},{signal:controller.signal});
         button.addEventListener('pointerdown',event=>{if(event.button===2){event.preventDefault();toggleTab(record.tab);}},{signal:controller.signal});
         button.addEventListener('contextmenu',event=>event.preventDefault(),{signal:controller.signal});
@@ -67,10 +84,17 @@ export function mountCollapsibleSections(root,{scope='settings',storage,headings
       const key=`${scope}:${tab}:details:${details.dataset.sectionId||slug(summary.textContent)}`;
       details.dataset.sectionKey=key;summary.draggable=false;
       if(Object.hasOwn(saved,key))details.open=saved[key];
+      foldActions.set(summary, { expanded: () => details.open, setExpanded: expanded => setNativeDetails(details, expanded) });
       details.addEventListener('toggle',()=>{if(!details.open&&details.contains(details.ownerDocument.activeElement)&&details.ownerDocument.activeElement!==summary)summary.focus({preventScroll:true});persistExpansion(key,details.open);},{signal:controller.signal});
       summary.addEventListener('pointerdown',event=>{if(event.button!==2||event.target.closest('.settings-fold-heading,summary')!==summary)return;event.preventDefault();toggleTab(tab);},{signal:controller.signal});
       summary.addEventListener('contextmenu',event=>event.preventDefault(),{signal:controller.signal});
     }
+  }
+  function setNativeDetails(details, expanded) {
+    const summary = details.querySelector(':scope > summary');
+    if (!expanded && details.contains(details.ownerDocument.activeElement) && details.ownerDocument.activeElement !== summary)
+      summary?.focus({ preventScroll: true });
+    details.open = expanded;
   }
   function disclosureExpanded(record){return record.getExpanded?.()??record.bodies.every(body=>!body.hidden);}
   function connectDisclosure(record){
@@ -107,14 +131,14 @@ export function mountCollapsibleSections(root,{scope='settings',storage,headings
   function toggleTab(tab,expanded){
     const recordsInTab=records.filter(record=>record.tab===tab),native=[...ownedDetails].filter(item=>root.contains(item)&&tabOf(item)===tab),external=[...disclosureRecords.values()].filter(item=>item.heading.isConnected&&item.tab===tab);
     expanded??=recordsInTab.some(item=>item.body.hidden)||native.some(item=>!item.open)||external.some(item=>!disclosureExpanded(item));
-    for(const record of recordsInTab)set(record,expanded);for(const details of native){if(!expanded&&details.contains(details.ownerDocument.activeElement)&&details.ownerDocument.activeElement!==details.querySelector(':scope > summary'))details.querySelector(':scope > summary')?.focus({preventScroll:true});details.open=expanded;}
+    for(const record of recordsInTab)set(record,expanded);for(const details of native)setNativeDetails(details,expanded);
     for(const record of external)setDisclosure(record,expanded);
   }
   let dragged=null,suppressClick=false;
   const siblings=node=>[...node.parentElement.children].filter(item=>item.matches('.settings-fold,details[data-section-key]'));
   const orderKey=node=>`${scope}:${tabOf(node)}:${node.parentElement.closest('[data-section-key]')?.dataset.sectionKey||'root'}`;
   function saveOrder(node){persistOrder(orderKey(node),siblings(node).map(item=>item.dataset.sectionKey));}
-  function restoreRecord(record){record.heading.replaceChildren(...record.originalHeading);record.section.before(record.heading,...record.body.childNodes);record.section.remove();}
+  function restoreRecord(record){foldActions.delete(record.button);record.heading.replaceChildren(...record.originalHeading);record.section.before(record.heading,...record.body.childNodes);record.section.remove();}
   function refresh(){
     if(disposed)return;
     for(let i=records.length-1;i>=0;i--)if(!root.contains(records[i].section)){restoreRecord(records[i]);records.splice(i,1);}
@@ -134,6 +158,7 @@ export function mountCollapsibleSections(root,{scope='settings',storage,headings
     const tab=tabOf(item.heading),key=`${scope}:${tab}:disclosure:${item.id}`;
     const record={...item,tab,key,bodies};disclosureRecords.set(item.id,record);
     connectDisclosure(record);
+    foldActions.set(item.heading, { expanded: () => disclosureExpanded(record), setExpanded: expanded => setDisclosure(record, expanded) });
     setDisclosure(record,Object.hasOwn(saved,key)?saved[key]:item.defaultExpanded??disclosureExpanded(record));
     if(item.manageClick!==false)item.heading.addEventListener('click',()=>toggleDisclosure(item.id),{signal:controller.signal});
     item.heading.addEventListener('pointerdown',event=>{if(event.button!==2)return;event.preventDefault();toggleTab(tab);},{signal:controller.signal});
@@ -152,7 +177,10 @@ export function mountCollapsibleSections(root,{scope='settings',storage,headings
       pointer.scroller=root.closest('.panel-controls-body,#controlPanels,.review-panel-scroll')||root;pointer.scroll=pointer.scroller.scrollTop;
       pointer.items=siblings(dragged).map(node=>({node,...rectOf(node)}));pointer.others=pointer.items.filter(item=>item.node!==dragged);
       pointer.start=pointer.items.findIndex(item=>item.node===dragged);pointer.slot=pointer.start;
-      pointer.height=dragged.getBoundingClientRect().height+10;
+      const selected = pointer.items[pointer.start];
+      const next = pointer.items[pointer.start + 1], previous = pointer.items[pointer.start - 1];
+      const gap = next ? next.top - selected.top - selected.height : previous ? selected.top - previous.top - previous.height : 0;
+      pointer.height = selected.height + Math.max(0, gap);
     }
     event.preventDefault();
     const delta=pointer.scroller.scrollTop-pointer.scroll,dy=event.clientY-pointer.y+delta;
@@ -185,6 +213,7 @@ export function mountCollapsibleSections(root,{scope='settings',storage,headings
   }
   return{toggleTab,toggleDisclosure,records,refresh,dispose(){if(disposed)return;disposed=true;finishPointer({type:'pointercancel'});controller.abort();
     for(const record of disclosureRecords.values()){
+      foldActions.delete(record.heading);
       if(record.heading.getAttribute('aria-controls')===record.assignedControls){
         if(record.previousControls===null)record.heading.removeAttribute('aria-controls');
         else record.heading.setAttribute('aria-controls',record.previousControls);
@@ -195,7 +224,7 @@ export function mountCollapsibleSections(root,{scope='settings',storage,headings
       }
     }
     disclosureRecords.clear();
-    for(const details of ownedDetails)detailOwners.delete(details);ownedDetails.clear();
+    for(const details of ownedDetails){detailOwners.delete(details);foldActions.delete(details.querySelector(':scope > summary'));}ownedDetails.clear();
     for(const record of [...records].reverse())restoreRecord(record);records.length=0;
   }};
 }

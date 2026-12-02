@@ -141,3 +141,6 @@ assets/about-cube/glb/*
 # Generated combined source files, anywhere in the repository
 combined_files.txt
 combined_files(*).txt
+
+# Uncompressed backups of Draco-compressed Clock models (originals are in git history)
+assets/about-cube/glb/originals/

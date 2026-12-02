@@ -105,15 +105,15 @@ export function createPictureLibrary() {
     isFolder: id => folder.some(item => item.id === id),
     async loadFolder() {
       const response = await fetch(ARTWORK_CATALOG_URL, {cache: 'no-store'});
-      if (!response.ok) throw new Error('Could not read the About artwork folder.');
+      if (!response.ok) throw new Error('Could not read the Fish artwork folder.');
       const catalog = await response.json();
       if (catalog?.version !== 1 || !Array.isArray(catalog.files) || catalog.files.length > 100)
-        throw new Error('Invalid About artwork catalog.');
+        throw new Error('Invalid Fish artwork catalog.');
       const seen = new Set();
       folder = catalog.files.map(file => {
         if (!validId(file.id) || typeof file.name !== 'string' || !/\.(?:jpe?g|png|webp|gif)$/i.test(file.name)
           || !validAsset(`folder:${file.name}`) || !Number.isInteger(file.revision) || file.revision < 1
-          || seen.has(file.id)) throw new Error('Invalid About artwork file.');
+          || seen.has(file.id)) throw new Error('Invalid Fish artwork file.');
         seen.add(file.id);
         const lines = Array.isArray(overrides[file.id]) ? normalizeCaption(overrides[file.id].join('\n')) : [];
         return {id: file.id, name: file.name.replace(/\.[^.]+$/, ''), lines,

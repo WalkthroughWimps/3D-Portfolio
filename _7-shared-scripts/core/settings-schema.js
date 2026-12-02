@@ -1,6 +1,6 @@
 import { TRANSFORM_RESET_EASINGS } from './transform-easing.js';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const A11Y_KEY = 'site.a11y.settings';
 export const SCHEMA_KEY = 'site.settings.schemaVersion';
 // Declare new faces here so their persistent fields and common controls agree.
@@ -45,14 +45,20 @@ const musicMidiSyncOffsets = value => {
   } catch { return undefined; }
 };
 const clockFinishes = value => {
-  if (typeof value !== 'string' || value.length > 6000) return undefined;
+  if (typeof value !== 'string' || value.length > 12000) return undefined;
   try {
     const data = JSON.parse(value);
     const names = ['all', 'clock-drive', ...Array.from({length: 9}, (_, i) => `clock-minute-${i + 1}`), ...Array.from({length: 6}, (_, i) => `clock-second-${i + 1}`), 'clock-ring'];
     if (!data || typeof data !== 'object' || Array.isArray(data) || Object.keys(data).some(name => !names.includes(name))) return undefined;
-    if (Object.values(data).some(item => !item || typeof item !== 'object' || !['brass', 'steel', 'copper', 'antique', 'custom'].includes(item.preset) ||
+    if (Object.values(data).some(item => !item || typeof item !== 'object' || !['brass', 'steel', 'copper', 'antique', 'custom', 'glass-clear', 'glass-cloudy', 'glass-frosted'].includes(item.preset) ||
       (item.color !== undefined && !color(item.color)) || (item.metalness !== undefined && numeric(0, 1)(item.metalness) === undefined) ||
-      (item.roughness !== undefined && numeric(0, 1)(item.roughness) === undefined))) return undefined;
+      (item.roughness !== undefined && numeric(0, 1)(item.roughness) === undefined) ||
+      (item.transparency !== undefined && numeric(0, .98)(item.transparency) === undefined) ||
+      (item.cloudiness !== undefined && numeric(0, 1)(item.cloudiness) === undefined) ||
+      (item.polish !== undefined && numeric(0, 1)(item.polish) === undefined) ||
+      (item.gearStyle !== undefined && !['authored', 'spokes', 'perforated', 'solid', 'spiral-cw', 'spiral-ccw', 'ornate'].includes(item.gearStyle)) ||
+      (item.sideFinish !== undefined && !['none', 'brass', 'steel', 'copper'].includes(item.sideFinish)) ||
+      (item.sideDepth !== undefined && numeric(0, .45)(item.sideDepth) === undefined))) return undefined;
     return value;
   } catch { return undefined; }
 };
@@ -70,6 +76,7 @@ const podConfig = value => {
 };
 export const SETTINGS_FIELDS = Object.freeze({
   'header.useLegacy': { key: 'site.header.useLegacy', default: false, parse: bool },
+  'header.showFull': { key: 'site.header.showFull', default: false, parse: bool },
   'header.useLegacyNavbar': { key: 'site.header.useLegacyNavbar', default: false, parse: bool },
   'about.centerOnViewport': { key: 'site.about.centerOnViewport', default: false, parse: bool },
   'music.centerOnViewport': { key: 'site.music.centerOnViewport', default: false, parse: bool },
@@ -157,6 +164,25 @@ export const SETTINGS_FIELDS = Object.freeze({
     return value !== null && value !== undefined && value !== '' && [1, 30, 60, 120, 150].includes(speed) ? speed : undefined;
   }},
   'about.clock.gearFinishes': {key: 'site.about.clock.gearFinishes', default: '', parse: value => value === '' ? '' : clockFinishes(value)},
+  'about.clock.spiralCount': {key: 'site.about.clock.spiral-count', default: 2, parse: value => Math.round(numeric(2, 10)(value) ?? 2)},
+  'about.clock.spiralTurnsMode': {key: 'site.about.clock.spiral-turns-mode', default: 'together', parse: choice('together', 'independent')},
+  'about.clock.spiralTurns': {key: 'site.about.clock.spiral-turns', default: 1.35, parse: numeric(.5, 3)},
+  'about.clock.blueSpiralTurns': {key: 'site.about.clock.blue-spiral-turns', default: 1.35, parse: numeric(.5, 3)},
+  'about.clock.greenSpiralTurns': {key: 'site.about.clock.green-spiral-turns', default: 1.35, parse: numeric(.5, 3)},
+  'about.clock.spiralColorsMode': {key: 'site.about.clock.spiral-colors-mode', default: 'independent', parse: choice('together', 'independent')},
+  'about.clock.spiralColor': {key: 'site.about.clock.spiral-color', default: '#65baff', parse: color},
+  'about.clock.blueSpiralColor': {key: 'site.about.clock.blue-spiral-color', default: '#65baff', parse: color},
+  'about.clock.greenSpiralColor': {key: 'site.about.clock.green-spiral-color', default: '#65c878', parse: color},
+  'about.clock.spiralRotationMode': {key: 'site.about.clock.spiral-rotation-mode', default: 'together', parse: choice('together', 'independent')},
+  'about.clock.spiralRotationDirection': {key: 'site.about.clock.spiral-rotation-direction', default: 'clockwise', parse: choice('clockwise', 'counterclockwise')},
+  'about.clock.spiralGrowthDirection': {key: 'site.about.clock.spiral-growth-direction', default: 'clockwise', parse: choice('clockwise', 'counterclockwise')},
+  'about.clock.spiralRotationSpeed': {key: 'site.about.clock.spiral-rotation-speed', default: 1 / 60, parse: numeric(0, .25)},
+  'about.clock.blueSpiralRotationDirection': {key: 'site.about.clock.blue-spiral-rotation-direction', default: 'clockwise', parse: choice('clockwise', 'counterclockwise')},
+  'about.clock.blueSpiralGrowthDirection': {key: 'site.about.clock.blue-spiral-growth-direction', default: 'clockwise', parse: choice('clockwise', 'counterclockwise')},
+  'about.clock.blueSpiralRotationSpeed': {key: 'site.about.clock.blue-spiral-rotation-speed', default: 1 / 60, parse: numeric(0, .25)},
+  'about.clock.greenSpiralRotationDirection': {key: 'site.about.clock.green-spiral-rotation-direction', default: 'clockwise', parse: choice('clockwise', 'counterclockwise')},
+  'about.clock.greenSpiralGrowthDirection': {key: 'site.about.clock.green-spiral-growth-direction', default: 'clockwise', parse: choice('clockwise', 'counterclockwise')},
+  'about.clock.greenSpiralRotationSpeed': {key: 'site.about.clock.green-spiral-rotation-speed', default: 1 / 60, parse: numeric(0, .25)},
   ...Object.fromEntries(['hour', 'minute', 'second'].flatMap((hand, i) => [
     [`about.clock.${hand}Visible`, {key: `site.about.clock.${hand}Visible`, default: true, parse: bool}],
     [`about.clock.${hand}Style`, {key: `site.about.clock.${hand}Style`, default: hand === 'second' ? 'baton' : 'tapered', parse: choice('baton', 'tapered', 'skeleton', 'slim-arrow', 'chevron', 'art-deco', 'spade', 'breguet', 'rocket')}],
@@ -215,9 +241,10 @@ export const SETTINGS_FIELDS = Object.freeze({
   'interaction.rotationResetEasing': { key: 'site.interaction.rotation-reset-easing', default: null, parse: resetEasing },
   'scene.lighting': { key: 'site.scene.lighting', default: null, parse: numeric(0, 1) },
   'start.animationAllowed': { key: 'site.start.animation.allowed', default: null, parse: bool },
-  'start.centerOnViewport': { key: 'site.start.centerOnViewport', default: false, parse: bool },
+  'start.centerOnViewport': { key: 'site.start.centerOnViewport', default: true, parse: bool },
   'media.syncDrag': { key: 'video-sync-unlimited-drag', default: null, parse: choice('enabled', 'disabled') },
   'media.tabletFocus': { key: 'video.tablet.focus', default: false, parse: bool },
+  'interface.scrollbarThickness': { key: 'site.interface.scrollbar-thickness', default: 32, parse: numeric(12, 64) },
   'start.contrast': { key: 'site.contrast.value', default: 0.5, parse: numeric(0, 1) },
   'start.brightness': { key: 'site.start.brightness', default: 0.5, parse: numeric(0, 1) },
   'start.backgroundContrast': { key: 'site.start.background.contrast', default: 0.5, parse: numeric(0, 1) },
@@ -237,7 +264,32 @@ export const SETTINGS_FIELDS = Object.freeze({
   'music.tabletTitleFadeDuration': { key: 'site.music.tablet-title-fade-duration', default: 180, parse: steppedNumeric(0, 600, 20) },
   'music.tabletTitleTransitionGap': { key: 'site.music.tablet-title-transition-gap', default: 80, parse: steppedNumeric(0, 400, 20) },
   'music.accidentalWidth': { key: 'site.music.accidental-width', default: 1.45, parse: steppedNumeric(1, 2.4, .05) },
-  'music.instrumentPanelAnimationDuration': { key: 'site.music.instrument-panel-animation-duration', default: 480, parse: steppedNumeric(0, 1200, 20) }
+  'music.instrumentPanelAnimationDuration': { key: 'site.music.instrument-panel-animation-duration', default: 480, parse: steppedNumeric(0, 1200, 20) },
+  'music.impactEffect': { key: 'site.music.impact-effect', default: 'neon-sparks', parse: choice('off', 'neon-sparks') },
+  'music.impactLayers': { key: 'site.music.impact-layers', default: '3d', parse: choice('3d', '2d', 'both') },
+  'music.impactHiddenKey3d': { key: 'site.music.impact-hidden-key-3d', default: false, parse: bool },
+  'music.impactTabletMode': { key: 'site.music.impact-tablet-mode', default: 'match', parse: choice('match', 'reflection') },
+  'music.fallingNoteEffect': { key: 'site.music.falling-note-effect', default: 'lightning', parse: choice('off', 'lightning') },
+  'music.fallingNoteVisibility': { key: 'site.music.falling-note-visibility', default: 'dim', parse: choice('solid', 'dim', 'fx-only') },
+  'music.fallingNoteIntensity': { key: 'site.music.falling-note-intensity', default: 135, parse: steppedNumeric(0, 200, 1) },
+  'music.impactIntensity': { key: 'site.music.impact-intensity', default: 100, parse: steppedNumeric(0, 200, 1) },
+  'music.impactParticleSize': { key: 'site.music.impact-particle-size', default: 125, parse: steppedNumeric(50, 200, 1) },
+  'music.impactParticleCount': { key: 'site.music.impact-particle-count', default: 8, parse: steppedNumeric(0, 20, 1) },
+  'music.impactDuration': { key: 'site.music.impact-duration', default: 350, parse: steppedNumeric(100, 1000, 10) },
+  'music.impactSpread': { key: 'site.music.impact-spread', default: 100, parse: steppedNumeric(0, 200, 1) },
+  'music.impactGlow': { key: 'site.music.impact-glow', default: true, parse: bool },
+  'music.impactVelocitySensitivity': { key: 'site.music.impact-velocity-sensitivity', default: true, parse: bool },
+  'music.impactPitchVariation': { key: 'site.music.impact-pitch-variation', default: true, parse: bool },
+  'music.impactEmbers': { key: 'site.music.impact-embers', default: true, parse: bool },
+  'music.impactShockwave': { key: 'site.music.impact-shockwave', default: true, parse: bool },
+  'music.fallingNotePattern': { key: 'site.music.falling-note-pattern', default: 'none', parse: choice('none', 'stripes', 'scanlines', 'hex') },
+  'music.fallingNotePatternBlend': { key: 'site.music.falling-note-pattern-blend', default: 'glow', parse: choice('glow', 'tint', 'shadow') },
+  'music.fallingNotePatternScale': { key: 'site.music.falling-note-pattern-scale', default: 100, parse: steppedNumeric(10, 300, 5) },
+  'music.fallingNotePatternThickness': { key: 'site.music.falling-note-pattern-thickness', default: 100, parse: steppedNumeric(25, 200, 5) },
+  'music.fallingNotePatternOpacity': { key: 'site.music.falling-note-pattern-opacity', default: 45, parse: steppedNumeric(0, 100, 1) },
+  'music.fallingNotePatternSpeed': { key: 'site.music.falling-note-pattern-speed', default: 30, parse: steppedNumeric(0, 100, 5) },
+  // Degrees clockwise from up in 45° steps (0 = up, 90 = right), or 'none' for no drift.
+  'music.fallingNotePatternDirection': { key: 'site.music.falling-note-pattern-direction', default: 90, parse: value => value === 'none' ? 'none' : steppedNumeric(0, 315, 45)(value) }
 });
 export const SETTINGS_KEYS = new Set([SCHEMA_KEY, A11Y_KEY, ...Object.values(SETTINGS_FIELDS).flatMap(field => [field.key, ...(field.legacy || []).filter(key => !key.startsWith('a11y:'))])]);
 export function flattenPatch(input, prefix = '') {

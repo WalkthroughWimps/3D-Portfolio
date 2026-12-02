@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
-const view=read('../_7-shared-scripts/media/controls-view.js');
+const view=read('../_7-shared-scripts/media/controls-view.js').replaceAll('\r\n','\n');
 const input=read('../_7-shared-scripts/media/controls-input.js');
 const music=read('../_5-music/music-piano-controls.v2.js');
 const games=read('../_4-games/games.js');

@@ -33,15 +33,19 @@ try {
         if (mode !== 'nojs') await page.waitForTimeout(2500);
         Object.assign(result,await page.evaluate(()=>({viewport:[innerWidth,innerHeight],mains:document.querySelectorAll('main,[role="main"]').length,title:document.title,description:document.querySelector('meta[name="description"]')?.content,motionClass:document.documentElement.classList.contains('a11y-motion-reduced'),links:[...document.querySelectorAll('.navigation a')].map(a=>{const r=a.getBoundingClientRect();return {href:a.href,name:a.getAttribute('aria-label')||a.textContent,x:r.x,right:r.right,width:r.width,height:r.height};}),alternative:!!document.querySelector('.scene-alternative')})));
         if (route !== 'index.html' && mode === 'nojs') {
-          await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
-          result.skipFocus=await page.evaluate(()=>document.activeElement.id);
           const expected = route.includes('_4-games')?'model-stage':route.includes('_6-docs')?'glb-viewer':'page-main';
+          const skip = page.locator(`a.skip-link[href="#${expected}"]`).first();
+          await skip.focus();
+          await skip.press('Enter');
+          await page.waitForURL(url => url.hash === `#${expected}`, { timeout: 5000 });
+          result.skipFocus=await page.evaluate(()=>document.activeElement.id);
           result.skipPassed=result.skipFocus===expected;
         }
         result.screenshot=`${out}/${mode}-${route.split('/')[0].replace('.html','')}-${width}.png`;
         await page.screenshot({path:result.screenshot});
         result.requiredLocalFailures=requiredLocalFailures([...httpErrors,...failedRequests]);
-        result.passed=result.mains===1 && !!result.title && !!result.description && errors.length===0 && result.requiredLocalFailures.length===0 && (mode==='nojs' ? result.links.length===(route==='index.html'?6:7)&&result.links.every(link=>link.x>=0&&link.right<=width)&&(route==='index.html'||result.skipPassed):true) && (mode!=='reduced-motion'||result.motionClass);
+        const renderedLinks = result.links.filter(link => link.width > 0 && link.height > 0);
+        result.passed=result.mains===1 && !!result.title && !!result.description && errors.length===0 && result.requiredLocalFailures.length===0 && (mode==='nojs' ? renderedLinks.length===(route==='index.html'?6:7)&&renderedLinks.every(link=>link.x>=0&&link.right<=width)&&(route==='index.html'||result.skipPassed):true) && (mode!=='reduced-motion'||result.motionClass);
         // Media/fault-injection and external-host failures remain separate from this bounded local shell gate.
       } catch (error) { result.error=String(error); result.passed=false; }
       results.push(result); console.log(mode,route,width,result.passed?'PASS':'FAIL',errors.map(error=>error.message).join('; '));

@@ -733,3 +733,38 @@ body {
     }
 
 }
+
+.docs-hoplet-keyboard { position: fixed; left: -10000px; top: 1rem; z-index: 120; }
+.docs-hoplet-keyboard:focus-within { left: calc(var(--site-nav-rail-width, 0px) + 1rem); }
+.docs-hoplet-keyboard button { padding: .6rem 1rem; margin-right: .5rem; border-radius: 999px; background: #a9d99a; color: #203c25; }
+.docs-hoplet-keyboard[hidden] { display: none; }
+.docs-hoplet-focused .sticky-notes-icon { visibility: hidden; }
+
+.docs-hoplet-message {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 120;
+  display: grid;
+  gap: .3rem;
+  width: min(19rem, calc(100vw - 2rem));
+  padding: .7rem .85rem;
+  border: 1px solid rgba(196, 225, 186, .55);
+  border-radius: .8rem;
+  background: rgba(22, 29, 24, .92);
+  color: #eff9e9;
+  font: 500 .875rem/1.2 system-ui, sans-serif;
+}
+.docs-hoplet-message[hidden] { display: none; }
+.docs-hoplet-message input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: .4rem .55rem;
+  border: 1px solid #a8c99d;
+  border-radius: .4rem;
+  background: #f3f7ef;
+  color: #203226;
+  font: inherit;
+}
+.docs-hoplet-message small { font-size: .75rem; color: #d2e4cb; }
+.docs-hoplet-message input:focus-visible { outline: 3px solid #dbf6cf; outline-offset: 2px; }

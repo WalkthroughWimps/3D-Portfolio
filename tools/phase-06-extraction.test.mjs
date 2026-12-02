@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
+import './test-browser-modules.mjs';
 
 async function importModule(file) {
   return import(`data:text/javascript;base64,${Buffer.from(await fs.readFile(new URL(file, import.meta.url))).toString('base64')}`);
@@ -75,11 +76,14 @@ test('Music SF2 metadata preserves real Hypersound preset headers and handles in
 });
 
 test('Music UI disposal detaches a pending shared preview without stopping borrowed media', async () => {
-  const inputSource = await fs.readFile(new URL('../_7-shared-scripts/media/controls-input.js', import.meta.url), 'utf8');
-  const inputUrl = `data:text/javascript;base64,${Buffer.from(inputSource).toString('base64')}`;
-  const source = (await fs.readFile(new URL('../_7-shared-scripts/media/controls-view.js', import.meta.url), 'utf8'))
+  const viewUrl = new URL('../_7-shared-scripts/media/controls-view.js', import.meta.url);
+  let source = (await fs.readFile(viewUrl, 'utf8'))
     .replace("import { snapSyncMs } from '../global-sync.js';", 'const snapSyncMs = value => Math.round(value / 5) * 5;')
-    .replace("from './controls-input.js'", `from '${inputUrl}'`);
+    .replace("from '../core/page-shortcuts.js'", `from '${new URL('../core/page-shortcuts.js', viewUrl)}'`);
+  for (const file of ['./controls-input.js', './time-format.js', './back-control.js']) {
+    const contents = await fs.readFile(new URL(file, viewUrl));
+    source = source.replace(`from '${file}'`, `from 'data:text/javascript;base64,${contents.toString('base64')}'`);
+  }
   const { createVideoControlsUI } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
   const { disposeMusicVideoControls } = await importModule('../_5-music/ui/video-controls-lifetime.js');
   const listeners = new Set();

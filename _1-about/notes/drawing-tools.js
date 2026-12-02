@@ -11,7 +11,7 @@ export const DRAWING_TOOLS = [
   { id: 'star', label: 'Star', key: 'S', path: 'M12 2l3 6.3 7 .8-5.2 4.8 1.5 7-6.3-3.6-6.3 3.6 1.5-7L2 9.1l7-.8z', hotspot: [12, 12] },
   { id: 'arc', label: 'Arc', key: 'U', path: 'M3 17a9 9 0 0 1 18 0h-4a5 5 0 0 0-10 0z', hotspot: [12,12] },
   { id: 'torus', label: 'Torus', key: 'I', path: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0', hotspot: [12,12] },
-  { id: 'pacman', label: 'Pacman', key: 'J', path: 'M12 12l8-5a9 9 0 1 0 0 10z', hotspot: [12,12] }
+  { id: 'pacman', label: 'Pie', key: 'J', path: 'M12 12l8-5a9 9 0 1 0 0 10z', hotspot: [12,12] }
 ];
 export const ALL_TOOLS = [SELECT_TOOL, ...DRAWING_TOOLS];
 export const toolIcon = tool => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${tool.path}"/></svg>`;
@@ -25,7 +25,14 @@ export function toolCursor(id, color = '#56d9ed') {
   const tint = /^#[\da-f]{6}$/i.test(color || '') ? color : null, key = `${id}:${tint}`;
   if (cursors.has(key)) return cursors.get(key);
   const tool = id === 'gear' ? { path: 'M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.6 5.6l2.1 2.1 M16.3 16.3l2.1 2.1 M5.6 18.4l2.1-2.1 M16.3 7.7l2.1-2.1 M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0', hotspot: [12, 12] } : ACTION_TOOLS[id] || ALL_TOOLS.find(t => t.id === id) || SELECT_TOOL;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="-2 -2 28 28"><g stroke-linecap="round" stroke-linejoin="round"><path d="${tool.path}" fill="${tint || 'none'}" stroke="#11212b" stroke-width="4.5"/><path d="${tool.path}" fill="${tint || 'none'}" stroke="#effbff" stroke-width="3"/><path d="${tool.path}" fill="${tint || 'none'}" stroke="${tint || '#effbff'}" stroke-width="1.6"/>${tint ? '' : '<path d="M3 23L23 3" fill="none" stroke="#f0a6ad" stroke-width="2"/>'}</g></svg>`;
-  const cursor = `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${tool.hotspot[0] + 2} ${tool.hotspot[1] + 2}, crosshair`;
+  const isDrawingTool = DRAWING_TOOLS.some(t => t.id === id);
+  const cursorPath = id === 'rectangle' ? 'M9 5H20V19H4V10' : tool.path;
+  const path = isDrawingTool ? cursorPath : tool.path;
+  const shape = `<path d="${path}" fill="${tint || 'none'}" stroke="#11212b" stroke-width="4.5"/><path d="${path}" fill="${tint || 'none'}" stroke="#effbff" stroke-width="3"/><path d="${path}" fill="${tint || '#effbff'}" stroke-width="1.6"/>`;
+  const arrow = '<path d="M1 1v16l4-4 3.5 7 2.5-1.3-3.5-7H13z" fill="#effbff" stroke="#11212b" stroke-width="1.6"/>';
+  const svg = isDrawingTool
+    ? `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36"><g stroke-linecap="round" stroke-linejoin="round" transform="translate(14 10) scale(.75)">${shape}</g>${arrow}${tint ? '' : '<path d="M15 30L30 15" fill="none" stroke="#f0a6ad" stroke-width="2"/>'}</svg>`
+    : `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="-2 -2 28 28"><g stroke-linecap="round" stroke-linejoin="round">${shape}${tint ? '' : '<path d="M3 23L23 3" fill="none" stroke="#f0a6ad" stroke-width="2"/>'}</g></svg>`;
+  const cursor = `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${isDrawingTool ? '1 1' : `${tool.hotspot[0] + 2} ${tool.hotspot[1] + 2}`}, crosshair`;
   cursors.set(key, cursor); return cursor;
 }

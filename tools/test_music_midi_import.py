@@ -162,14 +162,14 @@ class ImportTests(unittest.TestCase):
                     self.assertEqual(part["prepared_timing"]["unclosed"], 0)
                     self.assertEqual(part["prepared_timing"]["orphan_releases"], 0)
 
-    def test_real_woods_all_notes_and_timing_match_reference(self):
+    def test_real_snow_thanks_all_notes_and_timing_match_reference(self):
         root = Path(__file__).resolve().parents[1]
-        recipe = root / "source-files/music-midi/woods.json"
-        if not (root / "midi/woods.mid").exists():
+        recipe = root / "source-files/music-midi/snow-thanks.json"
+        if not (root / "midi/snow-thanks.mid").exists():
             self.skipTest("Local media is not hydrated")
         _, artifacts, report = importer.read_recipe(recipe, root)
         self.assertEqual(sum(part["prepared_timing"]["notes"] for part in report["parts"]), 1180)
-        reference = importer.load_midi(root / "midi/woods.mid")
+        reference = importer.load_midi(root / "midi/snow-thanks.mid")
         reference_names = {"flute": "Flute", "oboe": "Oboe", "horn": "Horn in F",
                            "clarinet": "Bb Bass Clarinet", "bassoon": "Bassoon"}
         tempos, _ = importer.canonical_tempos(reference)

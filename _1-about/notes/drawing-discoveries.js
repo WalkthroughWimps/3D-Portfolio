@@ -299,8 +299,11 @@ export function detectNotesDiscovery(objects, changedId) {
     keyBounds: key ? keyBounds || discoveryBounds([origin]) : null, keyFit: keyBasis };
 }
 
-export function createNoteAwardStore(storage = globalThis.localStorage, prefix = 'site.about.notes.award.') {
+export function createNoteAwardStore(storage, prefix = 'site.about.notes.award.') {
   const listeners = new Set(), held = new Set(), persistent = new Set();
+  if (storage === undefined) {
+    try { storage = globalThis.localStorage; } catch { /* Keep awards in memory. */ }
+  }
   for (const id of Object.values(NOTE_AWARDS)) {
     try { if (storage.getItem(prefix + id) === '1') { held.add(id); persistent.add(id); } } catch { /* Session fallback. */ }
   }

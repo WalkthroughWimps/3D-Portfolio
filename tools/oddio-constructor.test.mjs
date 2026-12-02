@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import './test-browser-modules.mjs';
 import {stepInnerSpeed} from '../_1-about/faces/odd/meter-settings.mjs';
 import {createAudioEngine} from '../_1-about/faces/odd/audio-engine.mjs';
-const schema=await import('data:text/javascript;base64,'+Buffer.from(await readFile(new URL('../_7-shared-scripts/core/settings-schema.js',import.meta.url),'utf8')).toString('base64'));
+const schema = await import('../_7-shared-scripts/core/settings-schema.js');
 
 test('rotation arrows move by tenths or whole multipliers and clamp at both limits',()=>{
   assert.equal(stepInnerSpeed(.2,1),.3);

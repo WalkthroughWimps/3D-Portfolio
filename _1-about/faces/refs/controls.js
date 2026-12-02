@@ -4,7 +4,7 @@ import {normalizeRefsOptions, patchRefsSizeOption, REFS_DEFAULT_OPTIONS, REFS_MA
 import {createRefsPlateArtwork, REFS_MAX_TEXT_LENGTH} from './plate-art.js';
 import {compactRefsPreview, getRefsOriginal, sampleRefsOriginalPixel, saveRefsOriginal} from './picture-source.js';
 import {createRefsEditor} from './editor.js';
-import {REFS_DOOR_IDS} from './door-options.js';
+import {REFS_DOOR_IDS, REFS_WALLPAPER_GROUPS} from './door-options.js';
 
 const OWNER = 'about.refs.sketch', PAGE = 'about';
 const fields = [
@@ -24,6 +24,7 @@ const cabinetFields = [
   ['portraitFrameWidthRatio', 'Portrait frame border / radius', .14, .28, .01, 2],
   ['wallThickness', 'Wall thickness', .008, .05, .001, 3],
   ['irisOpening', 'Iris opening', 0, 100, 1, 0, '%'],
+  ['irisSpeed', 'Iris animation speed', .5, 8, .25, 2],
   ['irisSize', 'Iris door size', .35, 1, .01, 2],
   ['glassCurvature', 'Stone crown curve', 0, 1, .01, 2],
   ['plateCount', 'Plate count', 1, REFS_MAX_PLATES, 1, 0],
@@ -40,7 +41,12 @@ const glassFields = [
   ['glassClarity', 'Glass clarity', 0, 1, .01, 2],
   ['glassPolish', 'Stone polish', 0, 1, .01, 2]
 ];
-const allFields = [...fields, ...cabinetFields, ...appearanceFields, ...glassFields];
+const spiralFields = [
+  ['spiralTurns', 'Spiral turns', .5, 16, .1, 1],
+  ['spiralScaleDelay', 'Scale-down start delay', 0, 75, 1, 0, '%'],
+  ['spiralSpeed', 'Spiral animation speed', .08, 3, .01, 2, '×']
+];
+const allFields = [...fields, ...cabinetFields, ...appearanceFields, ...glassFields, ...spiralFields];
 const selectorPhaseLabels = {
   open: 'Opening stack and selector', retract: 'Retracting displayed plate',
   return: 'Returning plate to storage', withdraw: 'Pulling empty selector clear of stack',
@@ -100,7 +106,7 @@ const styleText = `
 `;
 
 export function createRefsControls({board, onFocus = () => {}} = {}) {
-  if (!board) throw new TypeError('Refs controls require an attached snap board');
+  if (!board) throw new TypeError('About face controls require an attached snap board');
   const root = document.createElement('div'); root.className = 'refs-panel refs-constructor';
   const generalRoot = document.createElement('div'); generalRoot.className = 'refs-panel refs-general';
   const style = document.createElement('style'); style.textContent = styleText;
@@ -169,7 +175,9 @@ export function createRefsControls({board, onFocus = () => {}} = {}) {
     <label class="refs-check"><input type="checkbox" data-option="glassDisplayEnabled"> Show quote stone</label>
     <p class="refs-editor-hint">The stone shows the text saved on the plate physically on display. Edit Gem text above; the quote changes when that plate arrives.</p>
     <label class="refs-select">Stone color<input type="color" data-option="glassBackingColor" aria-label="Quote stone color"></label>
-    ${glassFields.map(control).join('')}</section>`;
+    ${glassFields.map(control).join('')}<h4>Text transition</h4>
+    <p class="refs-editor-hint">Twist begins immediately. The delay holds the text at full size before it contracts. Lower speeds let phrases overlap; up to 16 turns reaches the extreme Illustrator-style spiral.</p>
+    ${spiralFields.map(control).join('')}</section>`;
   const doorNames = {leftBay: 'Left tall bay', rightBay: 'Right tall bay',
     leftCrescent: 'Left crescent', rightCrescent: 'Right crescent',
     leftArch: 'Left lower arch', rightArch: 'Right lower arch', plaque: 'Bottom plaque'};
@@ -193,7 +201,27 @@ export function createRefsControls({board, onFocus = () => {}} = {}) {
     <label class="refs-select">Door type<select data-door-field="type"><option value="hinged">Hinged</option><option value="rotating">Rotating cabinet</option><option value="none">No door</option></select></label>
     <label class="refs-select">Hinge<select data-door-field="hinge"><option value="left">Left</option><option value="right">Right</option><option value="top">Top</option><option value="bottom">Bottom</option></select></label>
     <label class="refs-select">Rotation axis<select data-door-field="axis"><option value="vertical">Vertical</option><option value="horizontal">Horizontal</option></select></label>
-    <label class="refs-select">Opening direction<select data-door-field="direction"></select></label>`;
+    <label class="refs-select">Opening direction<select data-door-field="direction"></select></label>
+    <label class="refs-check"><input type="checkbox" data-door-field="trim"> Add trim to this door</label>
+    <label class="refs-select">Trim appearance<select data-door-field="trimStyle"><option value="solid">Solid line</option><option value="dots">Dots</option><option value="dashes">Dashes</option><option value="double">Double line</option><option value="fancy">Fancy corners</option></select></label>
+    <label class="refs-select">Trim stroke width (mm)<input type="number" data-door-field="trimWidth" min="0.5" max="6" step="0.1" aria-label="Trim stroke width in millimeters"></label>
+    <label class="refs-select">Centre grip color<input type="color" data-door-field="gripColor" aria-label="Door centre grip color"></label>
+    <label class="refs-select">Solid interior color<input type="color" data-door-field="interiorColor" aria-label="Door interior color"></label>
+    <section data-wallpaper-section><h4>Wallpaper</h4>
+      <label class="refs-select">Wallpaper group<select data-wallpaper-group aria-label="Wallpaper door group">
+        <option value="tall">Tall doors pair</option><option value="crescents">Crescent doors pair</option>
+        <option value="arches">Lower arches pair</option><option value="plaque">Bottom plaque</option></select></label>
+      <label class="refs-select">Wallpaper type<select data-wallpaper-field="wallpaperType" aria-label="Door wallpaper type">
+        <option value="floral">Floral</option><option value="plain">Solid yellow</option><option value="stripes">Stripes</option></select></label>
+      <div data-stripe-options hidden>
+        <label class="refs-select">Stripe color<input type="color" data-wallpaper-field="stripeColor" aria-label="Stripe color"></label>
+        <label class="refs-select">Base stripe width (mm)<input type="number" data-wallpaper-field="stripeWidth" min="0.25" max="6" step="0.05" aria-label="Base stripe width in millimeters"></label>
+        <label class="refs-select">Minimum stripe width (× base)<input type="number" data-wallpaper-field="stripeMinWidthMultiplier" min="1" max="6" step="0.1" aria-label="Minimum stripe width multiplier"></label>
+        <label class="refs-select">Maximum stripe width (× base)<input type="number" data-wallpaper-field="stripeMaxWidthMultiplier" min="1" max="6" step="0.1" aria-label="Maximum stripe width multiplier"></label>
+        <label class="refs-select">Minimum gap (× base)<input type="number" data-wallpaper-field="stripeMinGapMultiplier" min="2" max="8" step="0.1" aria-label="Minimum stripe gap multiplier"></label>
+        <label class="refs-select">Maximum gap (× base)<input type="number" data-wallpaper-field="stripeMaxGapMultiplier" min="2" max="8" step="0.1" aria-label="Maximum stripe gap multiplier"></label>
+      </div>
+    </section>`;
   root.append(constructorDoors);
   const [platesSection, appearanceSection, sketchSection, irisSection] = generalRoot.querySelectorAll('section');
   const move = (selector, destination, ancestor) => {
@@ -205,6 +233,7 @@ export function createRefsControls({board, onFocus = () => {}} = {}) {
     move(selector, platesSection);
   move('[data-option="plateCount"]', platesSection, '.refs-control');
   move('[data-option="irisOpening"]', irisSection, '.refs-control');
+  move('[data-option="irisSpeed"]', irisSection, '.refs-control');
   move('[data-toggle-iris]', irisSection);
   for (const key of ['selectorBackingEnabled', 'portraitGlassEnabled', 'portraitLockEnabled'])
     move(`[data-option="${key}"]`, appearanceSection, 'label');
@@ -217,6 +246,36 @@ export function createRefsControls({board, onFocus = () => {}} = {}) {
   const optionControls = queryAll('[data-option]');
   const status = root.querySelector('[data-save]'), archive = getSettingsArchive();
   let selectedDoor = 'leftBay';
+  let selectedWallpaperGroup = 'tall';
+  function displayWallpaper() {
+    const ids = REFS_WALLPAPER_GROUPS[selectedWallpaperGroup];
+    const option = board.getDoorOptions(ids[0]);
+    const type = query('[data-wallpaper-field="wallpaperType"]');
+    const color = query('[data-wallpaper-field="stripeColor"]');
+    const width = query('[data-wallpaper-field="stripeWidth"]');
+    const minWidth = query('[data-wallpaper-field="stripeMinWidthMultiplier"]');
+    const maxWidth = query('[data-wallpaper-field="stripeMaxWidthMultiplier"]');
+    const minGap = query('[data-wallpaper-field="stripeMinGapMultiplier"]');
+    const maxGap = query('[data-wallpaper-field="stripeMaxGapMultiplier"]');
+    query('[data-wallpaper-group]').value = selectedWallpaperGroup;
+    type.value = option.wallpaperType;
+    color.value = option.stripeColor;
+    width.value = String(option.stripeWidth * 1000);
+    minWidth.value = String(option.stripeMinWidthMultiplier);
+    maxWidth.value = String(option.stripeMaxWidthMultiplier);
+    minGap.value = String(option.stripeMinGapMultiplier);
+    maxGap.value = String(option.stripeMaxGapMultiplier);
+    query('[data-stripe-options]').hidden = option.wallpaperType !== 'stripes';
+  }
+  function editWallpaperField(target) {
+    const ids = REFS_WALLPAPER_GROUPS[selectedWallpaperGroup];
+    const key = target.dataset.wallpaperField;
+    const value = ['wallpaperType', 'stripeColor'].includes(key) ? target.value :
+      Number(target.value) * (key === 'stripeWidth' ? .001 : 1);
+    const doors = {...board.getOptions().doors};
+    for (const id of ids) doors[id] = {...doors[id], [key]: value};
+    board.setOptions({doors}); capture(); displayWallpaper();
+  }
   function displayDoor() {
     for (const select of queryAll('[data-door-select]')) select.value = selectedDoor;
     const option = board.getDoorOptions(selectedDoor), state = board.getDoorState(selectedDoor);
@@ -225,17 +284,22 @@ export function createRefsControls({board, onFocus = () => {}} = {}) {
     query('[data-door-status]').textContent = state.moving ? `${Math.round(state.openAmount * 100)}% open` :
       option.open ? 'Open' : 'Closed';
     for (const field of queryAll('[data-door-field]')) {
+      const fieldKey = field.dataset.doorField;
       if (field.dataset.doorField === 'direction') {
         const choices = option.type === 'rotating' ? ['clockwise', 'counterclockwise'] : ['out', 'in'];
         if (field.options.length !== 2 || field.options[0].value !== choices[0])
           field.replaceChildren(...choices.map(value => new Option(value[0].toUpperCase() + value.slice(1), value)));
       }
-      field.value = String(option[field.dataset.doorField]);
+      if (field.type === 'checkbox') field.checked = Boolean(option[fieldKey]);
+      else field.value = String(fieldKey === 'trimWidth' ? option.trimWidth * 1000 : option[fieldKey]);
       field.disabled = (option.type === 'none' && field.dataset.doorField !== 'type') ||
         (field.dataset.doorField === 'hinge' && option.type !== 'hinged') ||
-        (field.dataset.doorField === 'axis' && option.type !== 'rotating');
+        (field.dataset.doorField === 'axis' && option.type !== 'rotating') ||
+        (['trimStyle', 'trimWidth'].includes(fieldKey) && !option.trim) ||
+        (['gripColor', 'interiorColor'].includes(fieldKey) && option.type !== 'rotating');
     }
     query('[data-door-speed]').value = String(board.getOptions().doorSpeed);
+    displayWallpaper();
     for (const button of queryAll('[data-door-quick]'))
       button.setAttribute('aria-pressed', String(board.getDoorOptions(button.dataset.doorQuick).open));
   }
@@ -295,7 +359,10 @@ export function createRefsControls({board, onFocus = () => {}} = {}) {
     const target = from.pop(); to.push(prior);
     board.setOptions(target); capture(); historyButtons();
   }
-  const editor = createRefsEditor({board, onCommit: before => { record(before); capture(); }});
+  const editor = createRefsEditor({board, onCommit: before => { record(before); capture(); },
+    onSelect: id => {
+      if (REFS_DOOR_IDS.includes(id)) { selectedDoor = id; displayDoor(); }
+    }});
   query('[data-editor]').append(editor.root);
   function displaySelector(state = board.getSelectorState()) {
     const options = board.getOptions();
@@ -369,10 +436,27 @@ export function createRefsControls({board, onFocus = () => {}} = {}) {
   function apply(value) {
     pictureGenerations.clear(); closePicker();
     const allowed = Object.fromEntries(Object.keys(REFS_DEFAULT_OPTIONS).filter(key => Object.hasOwn(value || {}, key)).map(key => [key, value[key]]));
+    // Registration restores the archive synchronously. Preserve its selected
+    // plate on startup; the recovery marker keeps later intentional edits intact.
+    if (restoringAtRegistration) {
+      if (value.referenceQuoteRecoveryVersion !== 1) {
+        allowed.plateCount = Math.max(7, Number(allowed.plateCount) || 7);
+        const plates = Array.isArray(allowed.plates) ? allowed.plates.map(plate => ({...plate})) : [];
+        for (let index = 4; index <= 6; index++) {
+          const plate = plates[index] ?? REFS_DEFAULT_OPTIONS.plates[index];
+          if (!plate.text?.trim() || plate.text.trim() === 'This is text')
+            plates[index] = {...plate, text: REFS_DEFAULT_OPTIONS.plates[index].text};
+        }
+        allowed.plates = plates;
+      }
+    }
     board.setOptions(normalizeRefsOptions(allowed));
+    if (restoringAtRegistration) board.settlePresentation();
   }
+  let restoringAtRegistration = true;
   const unregisterArchive = archive.register(OWNER, {page: PAGE, read: () => board.getOptions(), apply,
     validate: value => Boolean(value && typeof value === 'object' && !Array.isArray(value)), restore: true});
+  restoringAtRegistration = false;
   const unsubscribe = board.subscribe(display);
   const unsubscribeDoors = board.subscribeDoors(state => {
     if (state.id === selectedDoor) {
@@ -475,6 +559,9 @@ export function createRefsControls({board, onFocus = () => {}} = {}) {
     capture();
   };
   for (const panel of roots) panel.addEventListener('input', event => { if (event.target.matches('input[type=range],input[type=color]')) edit(event); }, {signal: events.signal});
+  for (const panel of roots) panel.addEventListener('input', event => {
+    if (event.target.matches('[data-wallpaper-field="stripeColor"]')) editWallpaperField(event.target);
+  }, {signal: events.signal});
   generalRoot.addEventListener('input', event => {
     if (event.target === scaleInput) {
       board.updatePlate(board.getOptions().plateIndex, {imageScale: Number(scaleInput.value)}); capture();
@@ -486,17 +573,26 @@ export function createRefsControls({board, onFocus = () => {}} = {}) {
   for (const panel of roots) panel.addEventListener('change', event => { if (event.target.matches('select[data-option],input[type=checkbox][data-option],input[type=range][data-option]')) edit(event, true); }, {signal: events.signal});
   for (const panel of roots) panel.addEventListener('change', event => {
     const target = event.target;
-    if (target.matches('[data-door-select]')) { selectedDoor = target.value; displayDoor(); return; }
+    if (target.matches('[data-door-select]')) {
+      selectedDoor = target.value; editor.choose(selectedDoor); displayDoor(); return;
+    }
+    if (target.matches('[data-wallpaper-group]')) {
+      selectedWallpaperGroup = target.value; displayWallpaper(); return;
+    }
+    if (target.matches('[data-wallpaper-field]')) {
+      editWallpaperField(target); return;
+    }
     if (target.matches('[data-door-field]')) {
       const key = target.dataset.doorField;
-      const value = key === 'angle' ? Number(target.value) : target.value;
+      const value = key === 'trim' ? target.checked :
+        ['angle', 'trimWidth'].includes(key) ? Number(target.value) * (key === 'trimWidth' ? .001 : 1) : target.value;
       board.updateDoor(selectedDoor, {[key]: value}); capture();
     } else if (target.matches('[data-door-speed]')) {
       board.setOptions({doorSpeed: Number(target.value)}); capture();
     }
   }, {signal: events.signal});
   // The settings panel stops key events before they reach document; listen
-  // inside this Constructor context so shortcuts stay local to Refs.
+  // inside this Constructor context so shortcuts stay local to the About face.
   root.addEventListener('keydown', event => {
     if (!root.isConnected || root.hidden || root.inert ||
         root.closest('.review-panel')?.classList.contains('is-closed') ||

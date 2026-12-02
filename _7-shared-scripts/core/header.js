@@ -32,7 +32,7 @@ export function createVideoPresentationController(root, getNodes, { beforeChange
     hasSource(source) { return sources.has(source); },
     onEvent(event) {
       const source = event.detail?.source;
-      if (typeof source !== 'string' || !source) return;
+      if (typeof source !== 'string' || !source || event.detail.managesChromeOverlap) return;
       if (event.detail.active) sources.add(source);
       else sources.delete(source);
       refresh();
@@ -230,6 +230,7 @@ export function enhanceHeader(root = document, settings, { signal } = {}) {
     layout = snapshot.header?.useLegacy ? 'legacy' : 'modern';
     root.body.dataset.headerLayout = layout;
     root.documentElement.dataset.initialHeaderLayout = layout;
+    root.documentElement.dataset.headerFull = snapshot.header?.showFull ? 'true' : 'false';
     const navbarLayout = snapshot.header?.useLegacyNavbar ? 'legacy' : 'modern';
     root.body.dataset.navbarLayout = navbarLayout;
     root.documentElement.dataset.initialNavbarLayout = navbarLayout;

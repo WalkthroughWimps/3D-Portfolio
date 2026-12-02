@@ -133,6 +133,8 @@ export function createTabletFocus({ camera, controls, tabletGroup, screenMesh, r
   };
   setFocus.refreshProjection = project;
   setFocus.isTransitioning = () => !!animation;
+  setFocus.isActive = () => active;
+  setFocus.getProjectionNdcY = () => inset;
   setFocus.dispose = () => {
     if (disposed) return;
     disposed = true;

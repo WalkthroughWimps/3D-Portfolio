@@ -218,7 +218,7 @@ export function createPowerCat({ model, scene, animations, allowAnimation, onCha
         const seen = new Set();
         scene.traverse(node => {
             if(node.isLight) { lightMask.push([node, node.intensity]); node.intensity = 0; }
-            if(!node.isMesh) return;
+            if(!node.isMesh && !node.isLine) return;
             for(const material of Array.isArray(node.material) ? node.material : [node.material]) {
                 if(!material || material.userData?.powerCat || seen.has(material)) continue;
                 seen.add(material);

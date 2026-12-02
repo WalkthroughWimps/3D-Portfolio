@@ -1,5 +1,5 @@
 param(
-    [string]$Recipe = 'woods',
+    [string]$Recipe = 'snow-thanks',
     [switch]$Check,
     [switch]$Install,
     [string[]]$Inspect,

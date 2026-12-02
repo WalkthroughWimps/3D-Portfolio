@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { getSharedSettings } from './core/settings.js';
 import { resolveTransformResetEasing } from './core/transform-easing.js';
 import { panelViewport } from './core/panel-viewport.js';
+import { toPageNdc } from './scene/viewport-fit.js';
 
 const MOUSE_NONE = -1;
 
@@ -16,12 +17,12 @@ export function transformResetDuration(kind, baseMs) {
 
 // Keep a page's current centering offset fixed while the camera target is
 // panned. Store it as viewport fractions so a resize does not revive old pixels.
-export function createPanAwareCenterProjection(camera, { onClear = null, viewportElement = null } = {}) {
+export function createPanAwareCenterProjection(camera, { onClear = null, viewportElement = null, includeNavigation = false } = {}) {
   let held = null;
   let appliedPanel = null;
   return {
     update({ enabled, panned, width, height, getCenter }) {
-      const panelX = panelViewport(viewportElement).offsetX;
+      const panelX = panelViewport(viewportElement, { includeNavigation }).offsetX;
       if (!enabled || !width || !height || !getCenter) {
         if (held) {
           camera.clearViewOffset();
@@ -50,7 +51,8 @@ export function createPanAwareCenterProjection(camera, { onClear = null, viewpor
       }
       if (camera.view?.enabled) camera.clearViewOffset();
       camera.updateMatrixWorld(true);
-      const ndc = getCenter().project(camera);
+      // Hold the center in the page's own projection; viewport fit is applied after it.
+      const ndc = toPageNdc(camera, getCenter().project(camera));
       if (!Number.isFinite(ndc.x) || !Number.isFinite(ndc.y)) return;
       held = { x: ndc.x / 2, y: -ndc.y / 2 };
       camera.setViewOffset(width, height, held.x * width + panelX, held.y * height, width, height);

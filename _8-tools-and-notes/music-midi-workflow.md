@@ -5,7 +5,7 @@
 Export edited MIDI to the source paths in its saved recipe, then run from the website folder:
 
 ```powershell
-powershell -NoProfile -File tools/prepare-music-midi.ps1 -Recipe woods
+powershell -NoProfile -File tools/prepare-music-midi.ps1 -Recipe snow-thanks
 ```
 
 The first-time dependency setup is the same command with `-Install`. Mido 1.3.3 is pinned in `tools/music-midi-requirements.txt`; the helper installs it into the disposable, ignored `tmp/music-midi-deps` directory. It uses a working Python 3.10+ from the project environment, the bundled Codex runtime, or PATH. Supply `-Python 'C:\path\to\python.exe'` if necessary. No MIDI playback driver or synthesizer is needed.
@@ -60,7 +60,7 @@ Adding a recipe prepares assets; adding a new song's audio, icon, colors and reg
 The PowerShell helper also lists track names and tempo health without requiring a separate Python setup:
 
 ```powershell
-powershell -NoProfile -File tools/prepare-music-midi.ps1 -Inspect midi/woods.mid
+powershell -NoProfile -File tools/prepare-music-midi.ps1 -Inspect midi/snow-thanks.mid
 ```
 
 With any Python environment containing Mido:
@@ -74,9 +74,9 @@ python -m unittest discover -s tools -p test_music_midi_import.py
 
 If using the helper's installed dependency directory directly, set `$env:PYTHONPATH = "$PWD/tmp/music-midi-deps"` first and use a working Python executable. The inspector lists track names/indexes, tempo health and note pairing. Preparation stops on a missing map unless an explicit constant opening BPM was supplied.
 
-## Woods correction
+## Snow Thanks correction
 
-`source-files/music-midi/woods.json` retains the five original instrument files, using `midi/woods.mid` only as their tempo reference. The combined file has the same 1,180 notes and the missing slowdown. Its 1,024-PPQ tempo map is transferred to the 960-PPQ parts. The Music page uses `midi/prepared/woods/woods-<part>.mid`; the five source exports and their original note ticks remain unchanged. Existing instrument IDs, colors and shared-note handling are preserved. Woods already has `preserveMidiTempo: true`, so the page does not duration-stretch the corrected score.
+`source-files/music-midi/snow-thanks.json` retains the five original instrument files, using `midi/snow-thanks.mid` only as their tempo reference. The combined file has the same 1,180 notes and the missing slowdown. Its 1,024-PPQ tempo map is transferred to the 960-PPQ parts. The Music page uses `midi/prepared/snow-thanks/snow-thanks-<part>.mid`; the five source exports and their original note ticks remain unchanged. Existing instrument IDs, colors and shared-note handling are preserved. Snow Thanks already has `preserveMidiTempo: true`, so the page does not duration-stretch the corrected score.
 
 ## Other three songs: prepared and connected
 
@@ -84,11 +84,11 @@ Recipes also exist for `baby`, `raisins`, and `forests`. The same command accept
 
 Baby retains its approximately 119.974 BPM source tempo. Forests retains its approximately 140 BPM map and all three part entrances. Raisins gains an explicit 120 BPM tempo event, matching the standard default already used for its tempo-less original. No notes, sentinel bookends, original timestamps, audio or video were edited in preparation.
 
-All four songs now preserve their MIDI tempo in playback. Baby and Forests use their original score/audio time axes, without aligning away native first-note rests. Raisins uses a 960 ms audio-minus-score offset based on the prior 30/60/90-second musical matching (approximately 940-980 ms), and no longer gets duration-stretched. Woods retains its near-matching audible-onset alignment and restored variable tempo map.
+All four songs now preserve their MIDI tempo in playback. Baby and Forests use their original score/audio time axes, without aligning away native first-note rests. Raisins uses a 960 ms audio-minus-score offset based on the prior 30/60/90-second musical matching (approximately 940-980 ms), and no longer gets duration-stretched. Snow Thanks retains its near-matching audible-onset alignment and restored variable tempo map.
 
 ## Fine-tune the piano with Sync
 
-On a recorded song, the upper player's Sync slider now adjusts MIDI against the recording, including Woods with no video. **Positive advances the piano; negative delays it.** Values are in source-time milliseconds, so they scale consistently with playback speed. Arrow adjustments use 5 ms steps; the range remains ±3000 ms.
+On a recorded song, the upper player's Sync slider now adjusts MIDI against the recording, including Snow Thanks with no video. **Positive advances the piano; negative delays it.** Values are in source-time milliseconds, so they scale consistently with playback speed. Arrow adjustments use 5 ms steps; the range remains ±3000 ms.
 
 Each song's manual correction starts at zero and is stored separately in the shared settings field `music.midiSyncOffsets` (storage key `site.music.midi-sync-offsets`). It survives refreshes and song changes, responds to shared/cross-tab updates, and participates in Music settings transfer/reset through the existing schema. The former site-wide video sync value is not adopted as a song calibration.
 
@@ -98,6 +98,6 @@ Changing a recorded-song correction rebuilds the held/released keys, pedal state
 
 1. Re-export future MIDI to the recipe's source paths and rerun preparation; verify landmarks if timing or the arrangement changed.
 2. Supply and integrate the two future songs when ready; importer preparation does not create page buttons.
-3. Listening review of the connected tracks: fine-tune any remaining small per-song offsets with Sync. Woods was reported very close after its tempo correction; the now-functional MIDI adjustment addresses a constant residual offset. Recheck musical landmarks if MIDI or recording exports change.
+3. Listening review of the connected tracks: fine-tune any remaining small per-song offsets with Sync. Snow Thanks was reported very close after its tempo correction; the now-functional MIDI adjustment addresses a constant residual offset. Recheck musical landmarks if MIDI or recording exports change.
 4. Harden audio-output-based visual timing and video resynchronization, then test start/pause/resume/seek/speed/background recovery across browsers/devices.
 5. Optional piano model work remains deferred: emission bake recovery, back-panel/text/pedal repairs, geometry/material optimization, visibility/scale review, and candidate GLB export/review. Site-wide architecture and player rollout remain with Overall Site.

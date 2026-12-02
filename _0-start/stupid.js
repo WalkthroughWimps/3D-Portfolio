@@ -2,6 +2,8 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.153.0/build/three.m
 import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.153.0/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.153.0/examples/jsm/loaders/GLTFLoader.js';
 import { assetUrl } from '../_7-shared-scripts/assets-config.js';
+import {installGlbLoadNotice} from '../js/glb-load-notice.js';
+installGlbLoadNotice(GLTFLoader);
 
 (() => {
 	console.log('[stupid] init (module)');

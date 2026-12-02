@@ -6,7 +6,7 @@ const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
 export const contextFold=amount=>smooth(amount/.25);
 export const readerOpen=amount=>smooth((amount-.4)/.6);
 export class GridPages{
-  progress=0;
+  progress=-1;
   commit(progress){this.progress=restingPage(progress);return this.progress;}
   focus(){return this.progress;}
   follow(progress){this.progress=progress;return this.progress;}

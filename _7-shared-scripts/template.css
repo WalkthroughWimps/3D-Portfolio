@@ -15,6 +15,7 @@
 
 body {
     font-family: Arial, sans-serif;
+    font-size: calc(1rem * var(--font-scale, 1));
     margin: 0;
     padding: 0;
     /* Use a consistent site-wide body background */
@@ -548,14 +549,16 @@ only screen and (min-device-pixel-ratio: 2) {
     border-radius: 6px;
 }
 .skip-link:focus { transform: none; }
-:where(button, input, select, summary, a):focus-visible {
-    outline: 3px solid var(--focus-ring);
+html :where(:focus-visible, .a11y-focus-always :focus):where(a[href], button, input, select, textarea, summary, [tabindex], [contenteditable]:not([contenteditable="false"])) {
+    outline: 3px solid var(--focus-ring) !important;
     outline-offset: 2px;
     box-shadow: 0 0 0 5px #10141d;
 }
-.a11y-focus-always :where(button, input, select, summary, a):focus {
-    outline: 3px solid var(--focus-ring);
-    outline-offset: 2px;
+html :where(.navigation .nav-icon, canvas, .settings-fold-heading, details > summary):is(:focus-visible, .a11y-focus-always :focus) {
+    outline-offset: -3px;
+}
+@media (forced-colors: active) {
+    html, html.a11y-contrast-high { --focus-ring: Highlight; }
 }
 .scene-alternative {
     position: fixed;
@@ -568,7 +571,7 @@ only screen and (min-device-pixel-ratio: 2) {
     color: #f4f6fb;
     border: 1px solid #8fa2b5;
     border-radius: 8px;
-    font: 16px/1.5 system-ui, sans-serif;
+    font: calc(1rem * var(--font-scale, 1))/1.5 system-ui, sans-serif;
 }
 .scene-alternative summary {
     box-sizing: border-box;
@@ -579,6 +582,25 @@ only screen and (min-device-pixel-ratio: 2) {
 .scene-alternative-content { max-height: 55vh; overflow: auto; padding: 0 16px 12px; }
 .scene-alternative-content a { color: #bce4ff; }
 .scene-alternative-content li { margin-block: 8px; }
+html.a11y-contrast-high {
+    --focus-ring: #ffde69;
+    --a11y-surface: #080a0d;
+    --a11y-control: #20242a;
+    --a11y-text: #fff;
+    --a11y-link: #c9edff;
+}
+html.a11y-contrast-high :is(.scene-alternative, .site-audio-consent__box, .site-shortcuts-dialog, .page-summary-trigger, .page-summary-panel, .site-selected-work) {
+    color: var(--a11y-text);
+    background: var(--a11y-surface);
+    border: 1px solid currentColor;
+}
+html.a11y-contrast-high :is(.scene-alternative, .page-summary-panel, .site-selected-work) a {
+    color: var(--a11y-link);
+    text-decoration: underline;
+}
+.a11y-motion-reduced :is(.header, .header *) {
+    animation: none !important;
+}
 .site-audio-consent {
     position: fixed;
     inset: 0;
@@ -594,7 +616,7 @@ only screen and (min-device-pixel-ratio: 2) {
     border-radius: 18px;
     background: #10141d;
     color: #f4f6fb;
-    font: 16px/1.5 sans-serif;
+    font: calc(1rem * var(--font-scale, 1))/1.5 sans-serif;
 }
 .site-audio-consent__box button { min-width: var(--target-size); min-height: var(--target-size); margin-right: 8px; }
 
@@ -820,14 +842,6 @@ body :is(#skip-animation, .intro-skip) {
         max-width: calc(100vw - 174px);
     }
 }
-.header-gear--fallback .settings-icon {
-    width: 48px;
-    height: 48px;
-    padding: 3px;
-    box-sizing: border-box;
-    filter: drop-shadow(0 0 calc(var(--header-glow-strength, 1.24) * 2px) color-mix(in srgb, var(--secondary-color) 76%, transparent));
-}
-.header-gear--fallback .settings-icon img { object-fit: contain; }
 html[data-initial-header-layout] body:not([data-header-layout]) .header .settings-icon {
     position: fixed;
     top: 8px;
@@ -962,15 +976,31 @@ body[data-focus-ui-header-hidden="true"][data-focus-ui-navbar-hidden="false"] .s
     :is(body[data-header-layout="modern"], html[data-initial-header-layout="modern"] body:not([data-header-layout])) .header::before { transition-duration: 0ms; }
 }
 html.a11y-motion-reduced :is(body[data-header-layout="modern"], html[data-initial-header-layout="modern"] body:not([data-header-layout])) .header::before { transition-duration: 0ms; }
-.attrib-tests { display: none !important; }
 .header-gear .settings-icon {
-    position: static;
+    --settings-gear-light: var(--hl-tertiary-color, var(--tertiary-color, #8be78f));
+    --settings-gear-accent: color-mix(in oklab, var(--settings-gear-light) 65%, var(--hl-secondary-color, var(--secondary-color, #0d5023)));
+    position: relative;
     width: 48px;
     height: 48px;
     padding: 3px;
-    filter: drop-shadow(0 0 calc(var(--header-glow-strength, 1.24) * 2px) color-mix(in srgb, var(--secondary-color) 76%, transparent));
+    box-sizing: border-box;
+    filter: drop-shadow(0 0 calc(var(--header-glow-strength, 1.24) * 2px) color-mix(in srgb, var(--settings-gear-accent) 45%, transparent));
 }
 .header-gear .settings-icon img { object-fit: contain; }
+@supports (mask-image: url('../assets/icons/icon-settings.png')) {
+    .header-gear .settings-icon img { opacity: 0; }
+    .header-gear .settings-icon::before {
+        content: '';
+        position: absolute;
+        inset: 3px;
+        background-color: var(--settings-gear-accent);
+        mask: url('../assets/icons/icon-settings.png') center / contain no-repeat;
+        pointer-events: none;
+    }
+    .header-gear .settings-icon:is(:hover, :focus-visible)::before {
+        background-color: var(--settings-gear-light);
+    }
+}
 :is(body[data-header-layout="modern"], html[data-initial-header-layout="modern"] body:not([data-header-layout])) .header .skip-link { pointer-events: auto; }
 
 @media (max-width: 600px) {
@@ -1184,7 +1214,7 @@ html.a11y-motion-reduced .nav-icon:is(:hover, :focus-visible) :is(.nav-model-dis
     padding: 22px;
     background: #11182b;
     color: #fff;
-    font: 16px/1.45 system-ui, sans-serif;
+    font: calc(1rem * var(--font-scale, 1))/1.45 system-ui, sans-serif;
 }
 .site-shortcuts-dialog::backdrop { background: rgba(0, 0, 0, .78); }
 .site-shortcuts-dialog h2 { margin: 0 0 12px; }
@@ -1347,4 +1377,23 @@ html[data-work-preview="true"] :is(.header, #header-placeholder, .nav-wrap, .hea
    No-JS and genuine startup failures retain their ordinary HTML alternatives. */
 html[data-initial-header-layout="modern"]:not([data-ui-startup-failed]) body:not([data-header-layout]) :is(.about-header-launchers, .site-shortcuts-trigger, .captions-toggle, .clock-toolbar, .scene-alternative, .cube-hint, .cube-status, .skills-beanbag-dock, .skills-beanbag-notice, .skills-sling-tutorial, .manual-controls, .info-panel) {
     visibility: hidden;
+}
+
+/* Inner pages default to the portrait and its patterned cap. */
+html:not([data-header-full="true"]) .header:has(.head-pic-container) > .title { display: none; }
+html:not([data-header-full="true"]) body[data-header-layout="legacy"] #patterned-background.header,
+html:not([data-header-full="true"])[data-initial-header-layout="legacy"] body:not([data-header-layout]) #patterned-background.header {
+    background: transparent;
+}
+html:not([data-header-full="true"]) :is(body[data-header-layout="modern"], body:not([data-header-layout])) .header:has(.head-pic-container)::before {
+    width: 160px;
+    height: 160px;
+    border-bottom-right-radius: 80px;
+}
+@media (max-width: 600px) {
+    html:not([data-header-full="true"]) :is(body[data-header-layout="modern"], body:not([data-header-layout])) .header:has(.head-pic-container)::before {
+        width: 84px;
+        height: 76px;
+        border-bottom-right-radius: 38px;
+    }
 }

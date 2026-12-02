@@ -6,6 +6,8 @@ import { CLOCK_MOUNT } from './faces/clock/face.js';
 import { ODD_MOUNT } from './faces/odd/face-runtime.js?v=transport-ticks-1';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { withDraco } from '../_7-shared-scripts/scene/gltf-loader.js';
+import {installGlbLoadNotice} from '../js/glb-load-notice.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { alignedCubeQuaternion } from './cube-alignment.js';
 import { circularizeCubeApertures } from './cube-apertures.mjs';
@@ -14,12 +16,17 @@ import { applyStartPageMouseControlMode, installStartPageStyleMouseControls, tra
 import { getSharedSettings } from '../_7-shared-scripts/core/settings.js';
 import { prefersReducedMotion } from '../_7-shared-scripts/core/motion-preference.js';
 import { panelViewport } from '../_7-shared-scripts/core/panel-viewport.js';
+import { installViewportFit } from '../_7-shared-scripts/scene/viewport-fit.js';
+import { createProjectedOverlapUi, projectModelBounds } from '../_7-shared-scripts/core/projected-overlap-ui.js';
 import { resolveTransformResetEasing } from '../_7-shared-scripts/core/transform-easing.js';
 import {bindAboutAppearance} from './scene-appearance.js';
 import {createFaceRegistry, cubeAssets} from './faces/index.js?v=odd-zip-1';
 import {createNotesFace} from './faces/notes/face.js';
 import {createAboutStickyAdapter} from './sticky-notes-adapter.js';
 import {trackPerformanceRenderer} from '../debug/performance-stats.js';
+import {initPanelShell} from '../debug/panel-shell.js';
+
+installGlbLoadNotice(GLTFLoader);
 
 function mountAbout() {
 const canvas = document.getElementById('about-cube');
@@ -39,6 +46,11 @@ try {
   const fallbackNotes = createNotesFace({stage: canvas.parentElement});
   return { suspend: () => fallbackNotes.suspend(), resume: () => fallbackNotes.resume(), dispose: () => fallbackNotes.dispose() };
 }
+const projectedOverlapUi = createProjectedOverlapUi({root: document,
+  targets: '.page-summary-trigger, .header-mouse-controls, .header-gear, .header-beta-label'});
+const projectedBoundsBox = new THREE.Box3();
+let lastProjectedBoundsUpdate = -Infinity;
+let projectedCubeMain = null;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.info.autoReset = false;
@@ -143,6 +155,12 @@ function collectCubeShellMeshes(model) {
       shellMeshes.push(node);
   });
   applyCubeShellVisibility();
+  projectedCubeMain = shellMeshes.find(mesh =>
+    /^(?:cube\.main)(?: Export)?$/i.test(mesh.userData?.source_object_name || mesh.name)) || null;
+}
+function isRendered(node) {
+  for (let current = node; current; current = current.parent) if (!current.visible) return false;
+  return Boolean(node);
 }
 let reducedMotion = false;
 let centerOnViewport = false;
@@ -160,6 +178,8 @@ let aligning = true;
 let explicitRotationReset = null;
 let entrance = null;
 const entranceHome = new THREE.Vector3();
+const entranceHomeScale = new THREE.Vector3(1, 1, 1);
+let entranceFacesHeld = false;
 let faceSnap=false;
 let lockedRotation=false, faceRotation=false, showFaceArrows=false, arrowSpeed=1;
 const lockedBase = new THREE.Quaternion();
@@ -186,10 +206,80 @@ const summaryFaces = [
   ['Oddio', 'odd', () => faces.physicalMount('odd', ODD_MOUNT)],
   ['Notes', 'notes', () => faces.physicalMount('notes', NOTES_MOUNT)]
 ];
+const cubeMenu = document.getElementById('about-cube-menu');
+const menuTrigger = cubeMenu.querySelector('[data-cube-menu-open]');
+const menuPanel = cubeMenu.querySelector('section');
+const menuChoices = cubeMenu.querySelector('[data-cube-menu-choices]');
+const menuFace = cubeMenu.querySelector('[data-cube-menu-face]');
+const faceHeading = cubeMenu.querySelector('[data-cube-menu-heading]');
+const faceSettings = cubeMenu.querySelector('[data-cube-menu-settings]');
+let selectedMenuFace = null;
+
+function faceIsAvailable(id, snapshot = getSharedSettings().get()) {
+  return Boolean(faces.get(id)?.backing && snapshot.about?.[id]?.enabled !== false);
+}
+
+const menuEntries = summaryFaces.map(([label, id, mount]) => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = label;
+  button.disabled = true;
+  cubeMenu.querySelector('[data-cube-menu-buttons]').append(button);
+  button.addEventListener('click', () => {
+    const faceMount = mount();
+    if (!faceMount || !focusFace(faceMount, { animate: !prefersReducedMotion(), speed: 1 })) return;
+    selectedMenuFace = { id, button };
+    menuChoices.hidden = true;
+    menuFace.hidden = false;
+    menuPanel.setAttribute('aria-labelledby', faceHeading.id);
+    faceHeading.textContent = label;
+    faceSettings.textContent = `${label} settings`;
+    faceHeading.focus();
+  }, { signal: input.signal });
+  return { id, button };
+});
+function showMenuChoices(returnTo = null) {
+  selectedMenuFace = null;
+  menuFace.hidden = true;
+  menuChoices.hidden = false;
+  menuPanel.setAttribute('aria-labelledby', 'about-cube-menu-title');
+  const target = returnTo && !returnTo.disabled ? returnTo :
+    menuEntries.find(({ button }) => !button.disabled)?.button || cubeMenu.querySelector('[data-cube-menu-close]');
+  target.focus();
+}
+function closeCubeMenu({ restoreFocus = true } = {}) {
+  selectedMenuFace = null;
+  menuPanel.hidden = true;
+  menuTrigger.setAttribute('aria-expanded', 'false');
+  if (restoreFocus) menuTrigger.focus();
+}
+function backToCubeMenu() { showMenuChoices(selectedMenuFace?.button); }
+function updateCubeMenu(snapshot) {
+  for (const { id, button } of menuEntries) button.disabled = !faceIsAvailable(id, snapshot);
+  if (!selectedMenuFace?.button.disabled) return;
+  if (menuFace.contains(document.activeElement)) backToCubeMenu();
+  else closeCubeMenu({ restoreFocus: false });
+}
+menuTrigger.addEventListener('click', () => {
+  if (!menuPanel.hidden) { closeCubeMenu(); return; }
+  menuPanel.hidden = false;
+  menuTrigger.setAttribute('aria-expanded', 'true');
+  showMenuChoices();
+}, { signal: input.signal });
+cubeMenu.querySelector('[data-cube-menu-close]').addEventListener('click', closeCubeMenu, { signal: input.signal });
+cubeMenu.querySelector('[data-cube-menu-back]').addEventListener('click', backToCubeMenu, { signal: input.signal });
+faceSettings.addEventListener('click', () => {
+  if (selectedMenuFace) initPanelShell().openSettings(selectedMenuFace.id, { opener: faceSettings });
+}, { signal: input.signal });
+cubeMenu.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || event.defaultPrevented || menuPanel.hidden) return;
+  event.preventDefault();
+  if (selectedMenuFace) backToCubeMenu();
+  else closeCubeMenu();
+}, { signal: input.signal });
 const unregisterSummary = registerPageSummaryPoints('about', summaryFaces.map(([label, id, mount]) => ({
   label,
-  ready: () => Boolean(cube && !disposed && !suspended && !failed3D && faces.get(id)?.backing &&
-    getSharedSettings().get().about?.[id]?.enabled !== false && mount()),
+  ready: () => Boolean(cube && !disposed && !suspended && !failed3D && faceIsAvailable(id) && mount()),
   run: options => { const face = faces.get(id); if (face?.backing) focusFace(mount(), options); }
 })));
 if (location.hostname === '127.0.0.1' && new URLSearchParams(location.search).has('review'))
@@ -210,23 +300,24 @@ if (location.hostname === '127.0.0.1' && new URLSearchParams(location.search).ha
         errorPixels: anchor && target ? Math.hypot(anchor.x - target.x, anchor.y - target.y) : null};
     }, suspend, resume, dispose };
 function focusFace(mount, poiOptions = null) {
-  if (!cube || disposed || suspended) return;
+  if (!cube || disposed || suspended) return false;
   finishEntrance();
   explicitRotationReset = null;
   faces.endGestures();
   stopCubeRotation();
   mouseControls.startFocusAnimation(getDefaultFocusPoint(), poiOptions ? {
-    durationMs: poiOptions.animate ? Math.round(700 / poiOptions.speed) : 1
+    durationMs: poiOptions.animate && !reducedMotion ? Math.round(700 / poiOptions.speed) : 1
   } : {});
   targetCubeQuaternion.copy(quaternionForFace(mount));
   resetLockedRotation();
   alignAt = null; aligning = true;
   if (poiOptions) {
-    const duration = poiOptions.animate ? Math.round(700 / poiOptions.speed) : 0;
+    const duration = poiOptions.animate && !reducedMotion ? Math.round(700 / poiOptions.speed) : 0;
     explicitRotationReset = duration ? {from: cube.quaternion.clone(), to: targetCubeQuaternion.clone(),
       start: performance.now(), duration, easingId: 'inOutCubic', poi: true} : null;
     if (!duration) rotateCubeAtOrbitTarget(cube, camera, controls, () => cube.quaternion.copy(targetCubeQuaternion));
   }
+  return true;
 }
 function resetLockedRotation() {
   lockedBase.copy(targetCubeQuaternion);
@@ -259,39 +350,54 @@ function quaternionForFace(mount) {
     new THREE.Vector3(...mount.right), new THREE.Vector3(...mount.up), new THREE.Vector3(...mount.normal)));
   return world.multiply(local.invert());
 }
+function holdEntranceFaces() {
+  if (entranceFacesHeld) return;
+  entranceFacesHeld = true;
+  faces.suspend();
+}
+function releaseEntranceFaces() {
+  if (!entranceFacesHeld) return;
+  entranceFacesHeld = false;
+  if (!suspended && !failed3D && !disposed) faces.resume();
+}
 function finishEntrance() {
   if (!entrance || entrance.finishing) return;
+  releaseEntranceFaces();
   entrance = {finishing: true, start: performance.now(), duration: reducedMotion ? 0 : 260,
-    fromY: cube.position.y - entranceHome.y};
+    fromPosition: cube.position.clone(), fromScale: cube.scale.clone()};
   targetCubeQuaternion.copy(cube.quaternion);
 }
 function animateEntrance(now) {
   if (!entrance) return false;
   const t = Math.min(1, (now - entrance.start) / (entrance.duration || 1));
+  const eased = t * t * (3 - 2 * t);
   if (entrance.finishing) {
-    const eased = t * t * (3 - 2 * t);
-    cube.position.copy(entranceHome).addScaledVector(camera.up, entrance.fromY * (1 - eased));
+    cube.position.lerpVectors(entrance.fromPosition, entranceHome, eased);
+    cube.scale.lerpVectors(entrance.fromScale, entranceHomeScale, eased);
   } else {
-    // A full turn brings Refs past the viewer, then the last short return bounces into place.
-    const pass = .72, travel = Math.min(1, t / pass);
-    const yaw = t < pass ? (1 - travel * travel * (3 - 2 * travel)) * Math.PI * 2.15 - .25 :
-      -.25 * Math.exp(-12 * (t - pass)) * Math.cos(19 * (t - pass));
     const lift = 1 - Math.pow(1 - t, 3);
-    cube.position.copy(entranceHome).addScaledVector(camera.up, -2.1 * (1 - lift) + .10 * Math.sin(Math.PI * 2.5 * t) * (1 - t));
-    cube.quaternion.copy(entrance.target).premultiply(new THREE.Quaternion().setFromAxisAngle(camera.up, yaw));
+    cube.position.copy(entranceHome).addScaledVector(camera.up, -entrance.offset * (1 - lift));
+    cube.scale.copy(entranceHomeScale).multiplyScalar(.012 + .988 * lift);
+    // Rotate around the cube's body diagonal, which passes through opposite
+    // corners, and ease back to the intended face orientation.
+    const spin = new THREE.Quaternion().setFromAxisAngle(entrance.axis,
+      Math.PI * 2 * (1 - eased));
+    cube.quaternion.copy(entrance.target).multiply(spin);
   }
   cube.updateMatrixWorld(true);
   if (t >= 1) {
     cube.position.copy(entranceHome);
+    cube.scale.copy(entranceHomeScale);
     if (!entrance.finishing) {
       cube.quaternion.copy(entrance.target);
       targetCubeQuaternion.copy(cube.quaternion);
     }
     entrance = null;
+    releaseEntranceFaces();
   }
   return true;
 }
-unsubscribeSettings = getSharedSettings().subscribe(snapshot => {
+function applySettings(snapshot) {
   const nextSnap=Boolean(snapshot?.cube?.faceSnap);
   if(faceSnap!==nextSnap){faceSnap=nextSnap;alignAt=nextSnap?performance.now()+ALIGN_DELAY_MS:null;if(!nextSnap)aligning=false;}
   const nextLocked = Boolean(snapshot?.cube?.lockedRotation);
@@ -317,15 +423,18 @@ unsubscribeSettings = getSharedSettings().subscribe(snapshot => {
   reducedMotion = prefersReducedMotion();
   if (reducedMotion && entrance && cube) {
     cube.position.copy(entranceHome);
+    cube.scale.copy(entranceHomeScale);
     cube.quaternion.copy(entrance.target || targetCubeQuaternion);
     targetCubeQuaternion.copy(cube.quaternion);
     entrance = null;
+    releaseEntranceFaces();
   }
   centerOnViewport = Boolean(snapshot?.about?.centerOnViewport);
   if (canvas.parentElement) resize();
   showCubeShell = snapshot?.cube?.showShell !== false;
   applyCubeShellVisibility();
   faces.applySettings(snapshot);
+  updateCubeMenu(snapshot);
   if ((reducedMotion || (snapshot?.interaction?.animateResets === false && !explicitRotationReset?.poi)) && cube && explicitRotationReset) {
     explicitRotationReset = null;
     rotateCubeAtOrbitTarget(cube, camera, controls, () => cube.quaternion.copy(targetCubeQuaternion));
@@ -334,7 +443,12 @@ unsubscribeSettings = getSharedSettings().subscribe(snapshot => {
     rotateCubeAtOrbitTarget(cube, camera, controls, () => cube.quaternion.copy(targetCubeQuaternion));
     frameDeltaSeconds = 0; alignVisibleArrows();
   }
-}, { immediate: true });
+}
+const aboutSettings = getSharedSettings();
+unsubscribeSettings = aboutSettings.subscribe(applySettings, { immediate: true });
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
+  if (reducedMotion !== prefersReducedMotion()) applySettings(aboutSettings.get());
+}, { signal: input.signal });
 
 function getUvAxes(mesh) {
   const geometry = mesh.geometry;
@@ -454,7 +568,7 @@ function turnToAdjacentFace(edge, duration = 0) {
   else if (reducedMotion) rotateCubeAtOrbitTarget(cube, camera, controls, () => cube.quaternion.copy(targetCubeQuaternion));
 }
 function updateFaceArrows() {
-  const visible = showFaceArrows && cube && !disposed && !suspended && !failed3D && !entrance && !explicitRotationReset;
+  const visible = showFaceArrows && !selectedMenuFace && cube && !disposed && !suspended && !failed3D && !entrance && !explicitRotationReset;
   faceArrows.hidden = !visible;
   if (!visible) return;
   const face = frontFace(cube.quaternion);
@@ -510,7 +624,7 @@ canvas.addEventListener('pointerdown', event => {
 }, { capture: true, signal: input.signal });
 canvas.addEventListener('wheel', () => finishEntrance(), {passive: true, signal: input.signal});
 canvas.addEventListener('mousedown', (event) => {
-  if (event.button !== 2 || !cube) return;
+  if (event.button !== 2 || !cube || selectedMenuFace) return;
   explicitRotationReset = null;
   mouseControls.cancelFocusAnimation();
   faces.endGestures({preserveModes:true});
@@ -567,7 +681,7 @@ canvas.setAttribute('aria-label', 'About cube. Drag the right mouse button to ro
 canvas.setAttribute('aria-keyshortcuts', 'L R U D');
 window.addEventListener('keydown', event => {
   if (event.defaultPrevented) return;
-  if (disposed || suspended || !cube || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+  if (disposed || suspended || !cube || selectedMenuFace || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
   if (event.target?.closest?.('input, textarea, select, button, a, [contenteditable="true"]')) return;
   if (document.querySelector('dialog[open], [aria-modal="true"]:not([hidden])')) return;
   const movement = { l: [-22, 0], r: [22, 0], u: [0, -22], d: [0, 22] }[event.key.toLowerCase()];
@@ -634,8 +748,8 @@ window.addEventListener('mouseup', finishRightClick, { capture: true, signal: in
 window.addEventListener('pointerup', finishRightClick, { capture: true, signal: input.signal });
 window.addEventListener('blur', stopCubeRotation, { signal: input.signal });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { stopCubeRotation(); faces.suspend(); if (frameId) cancelAnimationFrame(frameId); frameId = 0; }
-  else if (!suspended && !disposed) { faces.resume(); if (!failed3D) { lastFrameTime = performance.now(); if (!frameId) frameId = requestAnimationFrame(render); } }
+  if (document.hidden) { projectedOverlapUi.update(null); stopCubeRotation(); faces.suspend(); if (frameId) cancelAnimationFrame(frameId); frameId = 0; }
+  else if (!suspended && !disposed) { projectedOverlapUi.update(null); lastProjectedBoundsUpdate = -Infinity; faces.resume(); if (!failed3D) { lastFrameTime = performance.now(); if (!frameId) frameId = requestAnimationFrame(render); } }
 }, { signal: input.signal });
 document.addEventListener('pointerlockchange', () => {
   pointerLockPending = false;
@@ -660,7 +774,7 @@ function frameBesideSettings() {
   const width = bounds.width, height = bounds.height;
   if (!width || !height) return;
   const panelSpace = panelViewport(canvas);
-  settingsViewOffset = panelSpace.offsetX;
+  settingsViewOffset = panelViewport(canvas, {includeNavigation: true}).offsetX;
   const shift = `${settingsViewOffset}px`;
   if (canvas.parentElement.style.getPropertyValue('--notes-settings-shift') !== shift)
     canvas.parentElement.style.setProperty('--notes-settings-shift', shift);
@@ -754,10 +868,12 @@ function disposeModel(model) {
 function showFallback() {
   if (disposed) return;
   failed3D = true;
+  releaseEntranceFaces();
   if (frameId) cancelAnimationFrame(frameId);
   frameId = 0;
   faces.suspend();
   canvas.hidden = true;
+  cubeMenu.hidden = true;
   document.getElementById('about-fallback').hidden = false;
   document.body.classList.add('about-2d-fallback');
   status.classList.add('is-hidden');
@@ -773,7 +889,7 @@ async function loadCube() {
     if (!response.ok) throw new Error(`Skills metadata HTTP ${response.status}`);
     const manifest = await response.json();
     if (disposed) return;
-    gltf = await new GLTFLoader().loadAsync(modelUrl.href);
+    gltf = await withDraco(new GLTFLoader()).loadAsync(modelUrl.href);
     if (disposed) { disposeModel(gltf.scene); return; }
     cube = gltf.scene;
     apertureCorrection = circularizeCubeApertures(cube);
@@ -781,10 +897,13 @@ async function loadCube() {
     document.body.dataset.hasGlb = 'true';
     targetCubeQuaternion.copy(cube.quaternion);
     prepareArrowGeometries(cube);
+    cube.visible = false;
     scene.add(cube);
     appearance=bindAboutAppearance(cube,[ambient,key,fill]);
     frameModel(cube);
-    faces.attach({cube, gltf, manifest, renderer, camera, controls, canvas});
+    viewportFit.setReferenceAspect(Math.min(1, camera.aspect));
+    const facesReady = faces.attach({cube, gltf, manifest, renderer, camera, controls, canvas});
+    holdEntranceFaces();
     let stickyControlsBeforeDialog = true;
     stickyAdapter = createAboutStickyAdapter({scene,cube,gltf,camera,canvas,onInputOwnership: owned => {
       if (owned) { stickyControlsBeforeDialog=controls.enabled; controls.enabled=false; }
@@ -796,18 +915,36 @@ async function loadCube() {
       rotationEnvelope = Math.max(rotationEnvelope, panel.center.clone().add(assembly.rig.lift).length() + panel.radius);
     }
     updateZoomLimit();
+    await facesReady;
+    if (disposed || cube !== gltf.scene) return;
+    cube.visible = true;
     faces.applySettings(getSharedSettings().get());
+    updateCubeMenu(getSharedSettings().get());
+    cubeMenu.hidden = false;
     const requestedFace = new URLSearchParams(location.search).get('face');
     const refsMount = faces.physicalMount('refs', faces.get('refs').mount);
     if (refsMount && !requestedFace) {
       const target = quaternionForFace(refsMount);
       targetCubeQuaternion.copy(target);
       entranceHome.copy(cube.position);
-      if (prefersReducedMotion()) cube.quaternion.copy(target);
-      else entrance = {start: performance.now(), duration: 1800, target};
+      entranceHomeScale.copy(cube.scale);
+      if (!prefersReducedMotion() && !reducedMotion && !suspended && !document.hidden) {
+        const cameraDistance = camera.position.distanceTo(controls.target);
+        const viewHalfHeight = cameraDistance * Math.tan(THREE.MathUtils.degToRad(camera.fov * .5)) / camera.zoom;
+        entrance = {start: performance.now(), duration: 2800, target,
+          axis: new THREE.Vector3(1, 1, 1).normalize(),
+          offset: viewHalfHeight + rotationEnvelope + .2};
+      } else cube.quaternion.copy(target);
     } else if (!requestedFace)
       targetCubeQuaternion.copy(alignedCubeQuaternion(cube.quaternion, camera.getWorldQuaternion(new THREE.Quaternion())));
     resetLockedRotation();
+    if (!entrance) {
+      releaseEntranceFaces();
+      if (requestedFace) {
+        const entry = summaryFaces.find(([, id]) => id === requestedFace);
+        if (entry) focusFace(entry[2]());
+      }
+    }
     status.classList.add('is-hidden');
   } catch (error) {
     if (disposed || error?.name === 'AbortError') { if (gltf?.scene && gltf.scene !== cube) disposeModel(gltf.scene); return; }
@@ -826,6 +963,13 @@ const headerObserver = new ResizeObserver(resize);
 headerObserver.observe(document.querySelector('.about-header'));
 renderer.domElement.addEventListener('contextmenu', (event) => event.preventDefault(), { signal: input.signal });
 resize();
+// frameModel fits the cube for the canvas shape at load (never wider than square);
+// narrower canvases after that zoom out uniformly and every size change glides.
+const viewportFit = installViewportFit({ canvas, getCamera: () => camera, includeNavigation: true,
+  render: () => {
+    if (disposed || suspended || failed3D || !renderer) return;
+    resize(); frameBesideSettings(); viewportFit.update(); renderer.render(scene, camera);
+  } });
 function render() {
   frameId = 0;
   if (disposed || suspended || failed3D || document.hidden) return;
@@ -872,7 +1016,22 @@ function render() {
     }
   }
   frameBesideSettings();
+  if (now - lastProjectedBoundsUpdate >= 100) {
+    lastProjectedBoundsUpdate = now;
+    projectedOverlapUi.setTargets('.page-summary-trigger, .header-mouse-controls, .header-gear, .header-beta-label');
+    if (projectedCubeMain && isRendered(projectedCubeMain)) {
+      camera.updateMatrixWorld(true);
+      projectedCubeMain.updateWorldMatrix(true, false);
+      const geometry = projectedCubeMain.geometry;
+      if (geometry && !geometry.boundingBox) geometry.computeBoundingBox();
+      if (geometry?.boundingBox) {
+        projectedBoundsBox.copy(geometry.boundingBox);
+        projectedOverlapUi.update(projectModelBounds(projectedBoundsBox, camera, canvas.getBoundingClientRect(), projectedCubeMain.matrixWorld));
+      } else projectedOverlapUi.update(null);
+    } else projectedOverlapUi.update(null);
+  }
   updateFaceArrows();
+  viewportFit.update();
   renderer.info.reset();
   renderer.render(scene, camera);
   faces.afterRender({drawer: settingsDrawer});
@@ -881,12 +1040,15 @@ function render() {
 function suspend() {
   if (suspended || disposed) return;
   suspended = true;
+  projectedOverlapUi.update(null);
   if (entrance && cube) {
     cube.position.copy(entranceHome);
+    cube.scale.copy(entranceHomeScale);
     cube.quaternion.copy(entrance.target || targetCubeQuaternion);
     targetCubeQuaternion.copy(cube.quaternion);
     entrance = null;
   }
+  releaseEntranceFaces();
   explicitRotationReset = null;
   faces.suspend();
   stickyAdapter?.suspend();
@@ -898,6 +1060,7 @@ function suspend() {
 function resume() {
   if (!suspended || disposed) return;
   suspended = false;
+  lastProjectedBoundsUpdate = -Infinity;
   faces.resume();
   stickyAdapter?.resume();
   if (document.hidden || failed3D) return;
@@ -907,8 +1070,11 @@ function resume() {
 function dispose() {
   if (disposed) return;
   disposed = true;
+  viewportFit.dispose();
+  entranceFacesHeld = false;
   entrance = null;
   unregisterSummary();
+  projectedOverlapUi.dispose();
   explicitRotationReset = null;
   assetAbort.abort();
   unsubscribeSettings?.();
@@ -917,6 +1083,7 @@ function dispose() {
   if (document.pointerLockElement === canvas) document.exitPointerLock();
   rotatePointer = null;
   input.abort();
+  cubeMenu.hidden = true;
   headerObserver.disconnect();
   mouseControls?.dispose();
   controls.dispose();
@@ -926,6 +1093,7 @@ function dispose() {
   delete window.__aboutSkillsReview;
   disposeModel(cube);
   cube = null;
+  projectedCubeMain = null;
   shellMeshes.length = 0;
   arrowGeometries.length = 0;
   renderer.dispose();

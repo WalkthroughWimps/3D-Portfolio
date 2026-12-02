@@ -1,6 +1,6 @@
 const drawings={
- spread:'<g transform="translate(22 44) rotate(18)"><rect width="31" height="43" rx="4"/></g><g transform="translate(34 35)"><rect width="31" height="43" rx="4"/></g><g transform="translate(19 39) rotate(-21)"><rect width="31" height="43" rx="4"/></g>',
- grid:'<rect x="17" y="35" width="25" height="26" rx="3"/><rect x="48" y="35" width="25" height="26" rx="3"/><rect x="17" y="66" width="25" height="26" rx="3"/><rect x="48" y="66" width="25" height="26" rx="3"/>',
+ spread:'<g fill="#ffeed0" stroke="#4776a2" stroke-width="3" stroke-linejoin="round"><path d="M16 51Q26 47 36 53V76Q26 70 16 74Z M36 53Q46 47 56 51V74Q46 70 36 76Z M36 53V76"/><path d="M49 59Q60 55 70 61V84Q60 78 49 82Z M70 61Q80 55 89 59V82Q80 78 70 84Z M70 61V84"/><path d="M10 65Q20 61 30 67V90Q20 84 10 88Z M30 67Q40 61 50 65V88Q40 84 30 90Z M30 67V90"/></g><path d="M20 56Q28 54 33 57M54 64Q62 62 67 65M15 70Q23 68 27 71" fill="none" stroke="#fff7e7" stroke-width="2" stroke-linecap="round"/>',
+ grid:'<g fill="#ffeed0" stroke="#4776a2" stroke-width="3" stroke-linejoin="round"><path d="M23 39Q34 35 45 41V57Q34 53 23 57Z M45 41Q56 35 67 39V57Q56 53 45 57Z M45 41V57"/><path d="M15 64Q30 59 45 66V89Q30 83 15 88Z M45 66Q60 59 75 64V88Q60 83 45 89Z M45 66V89"/></g><path d="M27 44Q34 42 40 45M20 70Q31 67 39 71M51 71Q62 67 70 70" fill="none" stroke="#fff7e7" stroke-width="2" stroke-linecap="round"/>',
  return:'<path d="M23 61H61M35 47L21 61 35 75M60 46V80H75V42H57"/>',
  back:'<path d="M64 42L34 61 64 80M35 61H77"/>',
  previous:'<path d="M59 40L33 61 59 82M32 61H75"/>',
@@ -21,7 +21,7 @@ export function navigationActions({state,selected,layout,page,busy,turning=false
  if(busy||state==='shelf')return [];
  const book=selected.startsWith('book-'),game=selected.startsWith('game-'),actions=[];
  if(selected==='easel')return [{id:'return',label:'Shelf',icon:'return'}];
- if(book){const grade=Number(selected.split('-')[1]);if(layout==='spread'&&!turning&&page<=-.99999&&grade>1)actions.push({id:'previous-book',label:`Grade ${grade-1}`,side:'left',grade:grade-1});if(layout==='spread'&&!turning&&page>=9.99999&&grade<6)actions.push({id:'next-book',label:`Grade ${grade+1}`,side:'right',grade:grade+1});actions.push({id:'spread',label:`Back to ${layout}`,icon:layout});}
+ if(book){const grade=Number(selected.split('-')[1]);if(layout==='spread'&&!turning&&page<=-.99999)actions.push({id:'previous-book',label:`Grade ${grade===1?6:grade-1}`,side:'left',grade:grade===1?6:grade-1});if(layout==='spread'&&!turning&&page>=9.99999)actions.push({id:'next-book',label:`Grade ${grade===6?1:grade+1}`,side:'right',grade:grade===6?1:grade+1});actions.push({id:'spread',label:`Back to ${layout}`,icon:layout});}
  if(book||state==='spread'||state==='grid')actions.push({id:'layout',label:layout==='spread'?'Grid':'Spread',icon:layout==='spread'?'grid':'spread'});
  if(book||state==='grid')actions.push({id:'open-book',label:page>-.99&&page<9.99?'Close':'Read',icon:page>-.99&&page<9.99?'close':'read'});
  if(game){if(state==='game')actions.push({id:'open-game',label:'Open',icon:'open'});if(state==='game-open')actions.push({id:'play-game',label:'Tabletop',icon:'play'},{id:'close-game',label:'Pack up',icon:'pack'});}
@@ -29,13 +29,19 @@ export function navigationActions({state,selected,layout,page,busy,turning=false
  return actions;
 }
 export function createGroovyNavigation({onAction,reduced=()=>false}){
- const root=document.createElement('nav');root.className='groovy-navigation';root.setAttribute('aria-label','Shelf navigation');document.body.append(root);const items=new Map();let source=null,key='';
- fetch(new URL('./groovy-keyframes.json',import.meta.url)).then(r=>r.json()).then(j=>source=j).catch(()=>{});
- function animate(button,enter){if(reduced())return Promise.resolve();const frames=source?(enter?source.enter:source.exit):[{transform:`scale(${enter?0:1})`},{transform:`scale(${enter?1:0})`}];return button.animate(frames,{duration:enter?11/30*1000:20/30*1000,easing:'linear',fill:'both'}).finished.catch(()=>{});}
+ const root=document.createElement('nav');root.className='groovy-navigation';root.setAttribute('aria-label','Shelf navigation');document.body.append(root);const items=new Map();let key='';
+ function animate(button,enter){
+  const current=enter?'translateX(130%)':getComputedStyle(button).transform;
+  button.getAnimations().forEach(animation=>animation.cancel());
+  if(reduced())return Promise.resolve();
+  const frames=enter?[{transform:current},{transform:'translateX(-7%)',offset:.74},{transform:'translateX(0)'}]:[{transform:current==='none'?'translateX(0)':current},{transform:'translateX(-5%)',offset:.25},{transform:'translateX(130%)'}];
+  return button.animate(frames,{duration:enter?380:280,easing:'cubic-bezier(.2,.8,.2,1)',fill:'both'}).finished.catch(()=>{});
+ }
  return {
-  update(context){const actions=navigationActions(context),next=JSON.stringify(actions);if(next===key)return;key=next;const ids=new Set(actions.map(a=>a.id));for(const [id,button] of items)if(!ids.has(id)){items.delete(id);button.disabled=true;button.inert=true;button.style.pointerEvents='none';button.setAttribute('aria-hidden','true');if(button.dataset.grade)button.remove();else animate(button,false).then(()=>button.remove());}
-   for(const a of actions){let button=items.get(a.id);if(!button){button=document.createElement('button');button.type='button';button.dataset.action=a.id;root.append(button);items.set(a.id,button);button.addEventListener('click',()=>onAction(button.dataset.action,Number(button.dataset.grade)||null));if(!a.grade)animate(button,true);}button.dataset.side=a.side||'column';button.dataset.grade=a.grade||'';button.title=a.label;button.setAttribute('aria-label',a.id.includes('book')&&a.grade?`${a.id==='previous-book'?'Previous':'Next'} book · Grade ${a.grade}`:a.label);button.innerHTML=a.grade?`<span>${a.id==='previous-book'?'Previous':'Next'} book · Grade ${a.grade}</span>`:groovyArtwork(a.label,a.icon);button.classList.toggle('grade-pendant',!!a.grade);}
-   let row=0;for(const button of items.values())if(button.dataset.side==='column')button.style.setProperty('--row',row++);root.style.setProperty('--rows',row);
+  update(context){const actions=navigationActions(context),next=JSON.stringify(actions);if(next===key)return;key=next;const ids=new Set(actions.map(a=>a.id));for(const [id,button] of items)if(!ids.has(id)){items.delete(id);button.disabled=true;button.inert=true;button.style.pointerEvents='none';button.setAttribute('aria-hidden','true');if(button.dataset.grade)button.remove();else {button.style.top=getComputedStyle(button).top;button.style.transition='none';animate(button,false).then(()=>button.remove());}}
+   const entered=[];for(const a of actions){let button=items.get(a.id);if(!button){button=document.createElement('button');button.type='button';button.dataset.action=a.id;root.append(button);items.set(a.id,button);button.addEventListener('click',()=>onAction(button.dataset.action,Number(button.dataset.grade)||null));if(!a.grade)entered.push(button);}button.dataset.side=a.side||'column';button.dataset.grade=a.grade||'';button.title=a.label;button.setAttribute('aria-label',a.id.includes('book')&&a.grade?`${a.id==='previous-book'?'Previous':'Next'} book · Grade ${a.grade}`:a.label);button.innerHTML=a.grade?`<span>${a.id==='previous-book'?'Previous':'Next'} book · Grade ${a.grade}</span>`:groovyArtwork(a.label,a.icon);button.classList.toggle('grade-pendant',!!a.grade);}
+   const column=[...actions].sort((a,b)=>Number(b.id==='return')-Number(a.id==='return')).map(a=>items.get(a.id)).filter(button=>button?.dataset.side==='column');
+   column.forEach((button,row)=>button.style.setProperty('--row',row));root.style.setProperty('--rows',column.length);for(const button of entered)animate(button,true);
   },
   position({left,right,y}){for(const button of items.values())if(button.dataset.side!=='column'){const x=button.dataset.side==='left'?left:right;button.style.left=`${x}px`;button.style.top=`${y}px`;}},
   dispose(){for(const button of root.children)button.getAnimations().forEach(a=>a.cancel());root.remove();items.clear();}

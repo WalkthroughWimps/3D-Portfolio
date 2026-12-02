@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { artifactPlan, buildArtifact } from './release-artifact.mjs';
+import { ARTWORK_RELATIVE } from './about-artwork-catalog.mjs';
 import { createStaticServer } from './phase-08-server.mjs';
 
 test('runtime artifact retains generated configuration, recorder, shared owners, vendor code and licenses while excluding development files', async () => {
@@ -22,6 +23,7 @@ test('artifact rejects unhydrated LFS and stale destinations without removing da
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'phase08-artifact-'));
   try {
     await fs.mkdir(path.join(root, 'tools'));
+    await fs.mkdir(path.join(root, ARTWORK_RELATIVE), { recursive: true });
     await fs.writeFile(path.join(root, 'tools/release-artifact.json'), JSON.stringify({siteFiles:['index.html'],dataFiles:[],siteTrees:[],required:['index.html']}));
     await fs.writeFile(path.join(root, 'index.html'), 'version https://git-lfs.github.com/spec/v1\noid sha256:test');
     await assert.rejects(artifactPlan(root), /LFS pointer/);

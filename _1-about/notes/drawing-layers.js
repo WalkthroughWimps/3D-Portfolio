@@ -6,8 +6,36 @@ export function createLayersPanel({ getDocument, getSelection, getIsolation = ()
   const panel = document.createElement('section'); panel.className = 'notes-layers'; panel.hidden = true;
   panel.setAttribute('aria-label', 'Drawing layers');
   panel.innerHTML = '<header><h2>Layers</h2><button class="notes-layers-disclosure" type="button" aria-label="Toggle layer controls"></button><div class="notes-layer-header-actions"><button class="notes-layer-add" type="button" data-layer-action="add">+ Pane</button></div></header><div class="notes-layer-tree" role="tree" aria-label="Glass panes and objects"></div><footer><div class="notes-layer-actions"><button type="button" data-layer-action="group" title="Group (Ctrl/Cmd+G)">Group</button><button type="button" data-layer-action="ungroup" title="Ungroup (Ctrl/Cmd+Shift+G)">Ungroup</button></div><button type="button" class="notes-clear" data-layer-action="clear">Clear pane</button></footer>';
-  const expanded = new Set(), collapsedPanes = new Set(), tree = panel.querySelector('.notes-layer-tree'), panes = tree; let signature = '', pendingRename = false, pointer = null, suppressClick = false;
+  const expanded = new Set(), collapsedPanes = new Set(), tree = panel.querySelector('.notes-layer-tree'), panes = tree; let signature = '', pendingRename = false, pointer = null, suppressClick = false, showHiddenPanes = false;
+  const hiddenToggle = document.createElement('label'); hiddenToggle.className = 'notes-hidden-panes'; hiddenToggle.innerHTML = '<input type="checkbox"> Show hidden panes';
+  panel.querySelector('footer').append(hiddenToggle);
+  hiddenToggle.querySelector('input').addEventListener('change', event => { showHiddenPanes = event.target.checked; signature = ''; update(); });
   const control = new AbortController();
+  const menu = document.createElement('div'); menu.className = 'notes-layer-context'; menu.hidden = true; menu.setAttribute('role', 'menu'); panel.append(menu);
+  const closeMenu = () => { menu.hidden = true; menu.replaceChildren(); };
+  panel.addEventListener('contextmenu', event => {
+    const row = event.target.closest('.notes-pane-row,.notes-layer-row'); if (!row || !panel.contains(row)) return;
+    event.preventDefault(); event.stopPropagation(); closeMenu();
+    const doc = getDocument(), id = row.dataset.nodeId || row.dataset.layerId, node = row.dataset.nodeId ? [...doc.objects,...doc.groups].find(item => item.id === id) : doc.layers.find(item => item.id === id);
+    if (!node) return;
+    const kind = row.dataset.nodeId ? node.kind || 'object' : 'layer';
+    if (row.dataset.nodeId && layerEditable(doc, node.layerId)) {
+      const members = leaves(doc, node).map(item => item.id), selected = getSelection();
+      if (!members.every(memberId => selected.has(memberId))) onSelect(members, false);
+    }
+    const items = [['Rename', () => {
+      const currentRow = [...tree.querySelectorAll(row.dataset.nodeId ? '.notes-layer-row' : '.notes-pane-row')]
+        .find(candidate => (candidate.dataset.nodeId || candidate.dataset.layerId) === id);
+      currentRow?.querySelector('.notes-layer-name')?.dispatchEvent(new MouseEvent('dblclick', { bubbles:true }));
+    }]];
+    if (kind === 'layer') items.push([node.visible ? 'Hide pane' : 'Show pane', () => onAction('visibility', { id })], [node.locked ? 'Unlock pane' : 'Lock pane', () => onAction('lock', { id })]);
+    else items.push([node.visible === false ? 'Show' : 'Hide', () => onAction('node-visibility', { kind, id })], [kind === 'group' ? 'Ungroup' : 'Group selection', () => onAction(kind === 'group' ? 'ungroup' : 'group')]);
+    if (kind === 'layer' && doc.layers.length > 1) items.push(['Delete pane', () => onAction('delete-layer', { id })]);
+    for (const [label, act] of items) { const item = document.createElement('button'); item.type='button'; item.setAttribute('role','menuitem'); item.textContent=label; item.addEventListener('click', () => { closeMenu(); act(); }); menu.append(item); }
+    const bounds = panel.getBoundingClientRect(); menu.style.left = `${Math.max(0, Math.min(event.clientX - bounds.left, bounds.width - 150))}px`; menu.style.top = `${Math.max(0, event.clientY - bounds.top)}px`; menu.hidden = false; menu.querySelector('button')?.focus();
+  }, { signal:control.signal });
+  document.addEventListener('pointerdown', event => { if (!menu.contains(event.target)) closeMenu(); }, { signal:control.signal });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') closeMenu(); }, { signal:control.signal });
   const toolbar = document.createElement('div'); toolbar.className = 'notes-layer-toolbar'; toolbar.setAttribute('role', 'group'); toolbar.setAttribute('aria-label', 'Active pane and selection');
   for (const [action, label, shortcut] of [['active-visibility', 'Visibility', 'Shift+V'], ['active-lock', 'Lock', 'Shift+K'], ['rename', 'Rename', 'F2'], ['active-delete', 'Remove pane', '']]) {
     const b = document.createElement('button'); b.type = 'button'; b.dataset.layerAction = action; b.append(document.createTextNode(label)); const kbd = document.createElement('kbd'); kbd.textContent = shortcut; b.append(kbd); b.setAttribute('aria-keyshortcuts', shortcut.replace('Ctrl', 'Control')); b.title = shortcut ? `${label} (${shortcut})` : label; kbd.remove(); toolbar.append(b);
@@ -30,7 +58,24 @@ export function createLayersPanel({ getDocument, getSelection, getIsolation = ()
       event.stopPropagation(); const field = document.createElement('input'); field.className = 'notes-layer-name'; field.value = record.name; field.maxLength = 60;
       field.setAttribute('aria-label', `Rename ${record.name}`); field.addEventListener('click', e => e.stopPropagation());
       let escaped = false;
-      field.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); field.blur(); } if (e.key === 'Escape') { escaped = true; e.preventDefault(); field.blur(); } });
+      field.addEventListener('keydown', e => {
+        e.stopPropagation();
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          const visibleRows = [...tree.querySelectorAll('.notes-pane-row,.notes-layer-row')].filter(row => row.getClientRects().length && row.querySelector('.notes-layer-name'));
+          const currentRow = field.closest('.notes-pane-row,.notes-layer-row');
+          const index = visibleRows.indexOf(currentRow);
+          const nextRow = visibleRows[(index + (e.shiftKey ? -1 : 1) + visibleRows.length) % visibleRows.length];
+          const nextId = nextRow?.dataset.nodeId || nextRow?.dataset.layerId;
+          const nextKind = nextRow?.dataset.nodeId ? 'node' : 'layer';
+          field.blur();
+          signature = ''; update();
+          const target = [...tree.querySelectorAll(nextKind === 'node' ? '.notes-layer-row' : '.notes-pane-row')]
+            .find(row => (row.dataset.nodeId || row.dataset.layerId) === nextId);
+          target?.querySelector('span.notes-layer-name')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+        } else if (e.key === 'Enter') { e.preventDefault(); field.blur(); }
+        else if (e.key === 'Escape') { escaped = true; e.preventDefault(); field.blur(); }
+      });
       field.addEventListener('blur', () => { const value = field.value.trim().slice(0, 60) || record.name; if (!escaped && value !== record.name) onAction('rename', { kind, id: record.id, name: value }); signature = ''; update(); });
       span.replaceWith(field); field.focus(); field.select();
     }); parent.append(span);
@@ -49,7 +94,7 @@ export function createLayersPanel({ getDocument, getSelection, getIsolation = ()
       const ids = JSON.parse(row.dataset.members || '[]'), selected = ids.length > 0 && ids.every(id => selection.has(id));
       row.classList.toggle('is-selected', selected); row.classList.toggle('is-isolation-muted', Boolean(getIsolation() && !JSON.parse(row.dataset.members||'[]').some(id=>inIsolation(doc,doc.objects.find(s=>s.id===id),getIsolation())))); row.parentElement.setAttribute('aria-selected', String(selected));
     });
-    const next = JSON.stringify({ layers: doc.layers, active: doc.activeLayer, groups: doc.groups, objects: doc.objects.map(s => [s.id, s.name, s.layerId, s.groupId, s.order, s.visible]), isolation:getIsolation(), expanded: [...expanded], collapsedPanes: [...collapsedPanes] });
+    const next = JSON.stringify({ layers: doc.layers, active: doc.activeLayer, groups: doc.groups, objects: doc.objects.map(s => [s.id, s.name, s.layerId, s.groupId, s.order, s.visible]), isolation:getIsolation(), expanded: [...expanded], collapsedPanes:[...collapsedPanes], showHiddenPanes });
     if (pointer?.dragging || next === signature || panel.querySelector('.notes-layer-name:focus')?.tagName === 'INPUT') { if (pendingRename) renameNow(); return; }
     const focusedVisibility = tree.contains(document.activeElement) ? document.activeElement.dataset.visibilityId : null;
     signature = next; tree.replaceChildren();
@@ -73,7 +118,7 @@ export function createLayersPanel({ getDocument, getSelection, getIsolation = ()
       if (node.kind === 'group' && expanded.has(node.id)) { const nested = document.createElement('div'); nested.setAttribute('role', 'group'); children(doc, node.layerId, node.id).reverse().forEach(child => renderNode(child, depth + 1, nested)); wrap.append(nested); }
       container.append(wrap);
     }
-    [...doc.layers].reverse().forEach(layer => {
+    [...doc.layers].reverse().filter(layer => layer.visible || showHiddenPanes).forEach(layer => {
       const section = document.createElement('section'); section.className = 'notes-pane'; section.dataset.layerId = layer.id; section.setAttribute('aria-label', `${layer.name} contents`); const row = document.createElement('div'); row.className = 'notes-pane-row'; row.dataset.layerId = layer.id; row.classList.toggle('is-active', doc.activeLayer === layer.id);
       row.append(button('▰', `Activate ${layer.name}`, () => onAction('activate', { id: layer.id })));
       const disclosure = button(collapsedPanes.has(layer.id) ? '▸' : '▾', `${collapsedPanes.has(layer.id) ? 'Expand' : 'Collapse'} ${layer.name}`, () => { collapsedPanes.has(layer.id) ? collapsedPanes.delete(layer.id) : collapsedPanes.add(layer.id); update(); }); disclosure.setAttribute('aria-expanded', String(!collapsedPanes.has(layer.id))); row.append(disclosure);
@@ -89,10 +134,10 @@ export function createLayersPanel({ getDocument, getSelection, getIsolation = ()
       if (!contents.children.length) { const empty = document.createElement('div'); empty.className = 'notes-pane-empty'; empty.textContent = 'Empty pane'; contents.append(empty); }
       section.append(contents); tree.append(section);
     });
-    panes.querySelectorAll('.notes-pane-row').forEach((row, i) => {
-      const index = doc.layers.length - i;
+    panes.querySelectorAll('.notes-pane-row').forEach(row => {
+      const index = doc.layers.findIndex(layer => layer.id === row.dataset.layerId) + 1;
       const buttons = row.querySelectorAll('button');
-      [[0, `Alt+${index}`], [2, 'Shift+V'], [3, 'Shift+K'], [4, '']].forEach(([n, shortcut]) => { if (shortcut) buttons[n].title += ` (${shortcut})`; buttons[n].setAttribute('aria-keyshortcuts', shortcut.replace('Ctrl', 'Control')); });
+      [[0, `Alt+${index}`], [2, 'Shift+V'], [3, 'Shift+K']].forEach(([n, shortcut]) => { if (shortcut) buttons[n].title += ` (${shortcut})`; buttons[n].setAttribute('aria-keyshortcuts', shortcut.replace('Ctrl', 'Control')); });
       row.querySelector('.notes-layer-name').title += ' (F2)';
     });
     tree.querySelectorAll('.notes-layer-row .notes-layer-name').forEach(name=>{name.title+=' (F2)';});

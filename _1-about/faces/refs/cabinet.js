@@ -205,6 +205,8 @@ function frontGeometry(THREE, outer, openings, options, frontY, backY) {
       quad([r0, backY, z0], [r1, backY, z1], [l1, backY, z1], [l0, backY, z0]);
     }
   }
+  if (!positions.length || positions.some(value => !Number.isFinite(value)))
+    throw new Error('Refs cabinet front triangulation produced no finite surface');
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
@@ -240,8 +242,8 @@ export function createRefsCabinet(THREE, parent, options, contrast) {
   const bronze = new THREE.MeshStandardMaterial({color: options.cabinetTrimColor, metalness: .64,
     roughness: .31, emissive: '#a46b38', emissiveIntensity: 0,
     side: THREE.DoubleSide});
-  const recess = new THREE.MeshStandardMaterial({color: '#101d2a', metalness: .22,
-    roughness: .65, side: THREE.DoubleSide});
+  const recess = new THREE.MeshStandardMaterial({color: '#263540', metalness: .24,
+    roughness: .62, side: THREE.DoubleSide});
   const library = createCabinetMaterialLibrary(THREE);
   const materials = [shell, side, bronze, recess];
   let owned = [], disposed = false, metrics = null, lastContrast = contrast;
@@ -251,6 +253,7 @@ export function createRefsCabinet(THREE, parent, options, contrast) {
     owned = []; pocketMesh = backMesh = null;
   }
   function add(name, geometry, material) {
+    geometry.name = name;
     const mesh = new THREE.Mesh(geometry, material); mesh.name = name;
     root.add(mesh); owned.push(mesh); return mesh;
   }
@@ -300,10 +303,77 @@ export function createRefsCabinet(THREE, parent, options, contrast) {
     const frontTop = frontY + .0005;
     const frontBack = frontY + Math.min(.005, next.cabinetDepth * .075);
     if (next.cabinetFrontEnabled && !next.cabinetCutaway) {
+      const portrait = metrics.faceFrames.portrait;
+      const aperture = metrics.faceFrames.aperture;
+      const arrowZ = (portrait.z - portrait.height / 2 + aperture.z + aperture.height / 2) / 2;
+      const portraitRadius = Math.min(portrait.width / 2, portrait.height / 2);
+      const arrowRadius = Math.min(.082, portraitRadius * .70) * .88;
+      const arrowOffset = portrait.width / 2 + arrowRadius + .012;
+      const unitX = UNIT * next.width, unitZ = UNIT * next.height;
+      const buttonOpenings = [-1, 1].map(side => Array.from({length: 48}, (_, i) => {
+        const angle = 2 * Math.PI * i / 48;
+        const x = portrait.x + side * arrowOffset + arrowRadius * Math.cos(angle);
+        const z = arrowZ + arrowRadius * Math.sin(angle);
+        return {x: 365 + x / unitX, y: 405 - z / unitZ};
+      }));
+      const apertureRadius = Math.min(aperture.width, aperture.height) / 2;
+      const raisedRingRadius = next.irisSize * Math.min(aperture.width, aperture.height) /
+        (2 * 103) * 91.5;
+      // The yellow torus uses tube .0055 scaled by its aperture radius.
+      const trimInnerRadius = apertureRadius * (1 - .0055);
+      const band = Math.max(.001, trimInnerRadius - raisedRingRadius);
+      const slotHalfWidth = Math.min(.004, Math.max(.0015, band * .08));
+      const irisClearanceRadius = raisedRingRadius + Math.min(.003, band * .08);
+      // Replace the former full aperture void with a fitted fascia annulus.
+      // Its inner edge clears the raised fixed ring; the moving leaves stay
+      // within the smaller 82.2-unit bore and keep their original sweep.
+      const slotRadius = (trimInnerRadius + raisedRingRadius) / 2;
+      const trimInnerRx = aperture.width / 2 * (1 - .0055);
+      const trimInnerRz = aperture.height / 2 * (1 - .0055);
+      const slotRx = (trimInnerRx + raisedRingRadius) / 2;
+      const slotRz = (trimInnerRz + raisedRingRadius) / 2;
+      const innerSlotClearance = slotRadius - slotHalfWidth - irisClearanceRadius;
+      const outerSlotClearance = trimInnerRadius - slotRadius - slotHalfWidth;
+      if (innerSlotClearance <= 0 || outerSlotClearance <= 0)
+        throw new Error('Refs iris slider slot does not fit between the iris and trim');
+      metrics.irisSliderArc = {x: aperture.x, z: aperture.z, rx: slotRx, rz: slotRz,
+        halfWidth: slotHalfWidth, band, raisedRingRadius, irisClearanceRadius,
+        trimInnerRadius, innerSlotClearance, outerSlotClearance,
+        frontY: frontY - .003, backY: frontBack};
+      const irisOpening = Array.from({length: 128}, (_, i) => {
+        const angle = 2 * Math.PI * i / 128;
+        const x = aperture.x + irisClearanceRadius * Math.cos(angle);
+        const z = aperture.z + irisClearanceRadius * Math.sin(angle);
+        return {x: 365 + x / unitX, y: 405 - z / unitZ};
+      });
+      const sliderOpening = Array.from({length: 66}, (_, i) => {
+        const outer = i <= 32, step = outer ? i : 65 - i;
+        const angle = Math.PI + Math.PI * step / 32;
+        const offset = outer ? slotHalfWidth : -slotHalfWidth;
+        const c = Math.cos(angle), s = Math.sin(angle);
+        const centerRadius = 1 / Math.sqrt(c * c / (slotRx * slotRx) +
+          s * s / (slotRz * slotRz));
+        const x = aperture.x + (centerRadius + offset) * c;
+        const z = aperture.z + (centerRadius + offset) * s;
+        return {x: 365 + x / unitX, y: 405 - z / unitZ};
+      });
       add('refs.cabinet.solid-front', frontGeometry(THREE, contour,
-        REFS_POCKET_IDS.map(id => pockets[id]), next, frontTop, frontBack), shell);
+        [...REFS_POCKET_IDS.filter(id => id !== 'aperture').map(id => pockets[id]),
+          irisOpening, ...buttonOpenings, sliderOpening],
+        next, frontTop, frontBack), shell);
       for (const id of REFS_POCKET_IDS) add(`refs.cabinet.${id}.cut-edge`,
         bandGeometry(THREE, pockets[id].map(p => local(p, next)), frontBack, frontTop), side);
+      buttonOpenings.forEach((opening, index) => {
+        const ring = opening.map(p => local(p, next));
+        add(`refs.cabinet.plate-button.${index}.recess-wall`,
+          bandGeometry(THREE, ring, frontBack, frontTop), recess);
+      });
+      add('refs.cabinet.iris-slider.arc-slot-wall',
+        bandGeometry(THREE, sliderOpening.map(p => local(p, next)), frontBack, frontY - .003), recess);
+      add('refs.cabinet.iris-slider.slot-floor',
+        rearPanelGeometry(THREE, sliderOpening.map(p => local(p, next)), null, frontBack), recess);
+      add('refs.cabinet.iris-clearance-wall',
+        bandGeometry(THREE, irisOpening.map(p => local(p, next)), frontBack, frontY - .003), recess);
     }
     for (const id of ['portrait', 'aperture']) {
       const ring = pockets[id].map(p => local(p, next));
@@ -317,11 +387,18 @@ export function createRefsCabinet(THREE, parent, options, contrast) {
       const trim = add(`refs.cabinet.${id}.rim`, tube, bronze);
       trim.rotation.x = Math.PI / 2; trim.position.set(center.x, frontY - .003, center.z);
     }
-    // Open pockets run to the common wallpaper plane at the cabinet rear.
+    // Each lower compartment has its own opaque rear liner. The iris relief
+    // sits beyond these liners and cannot show through a neighboring opening.
     for (const id of ['leftBay', 'rightBay', 'leftCrescent', 'rightCrescent',
       'leftArch', 'rightArch', 'plaque']) {
-      if (next.cabinetFrontEnabled && !next.cabinetCutaway) add(`refs.cabinet.${id}.recess-wall`,
-        bandGeometry(THREE, pockets[id].map(p => local(p, next)), rearY + .002, frontBack), recess);
+      if (next.cabinetFrontEnabled && !next.cabinetCutaway) {
+        const opening = pockets[id].map(p => local(p, next));
+        add(`refs.cabinet.${id}.recess-wall`,
+          bandGeometry(THREE, opening, rearY + .002, frontBack), recess);
+        if (id !== 'leftCrescent' && id !== 'rightCrescent')
+          add(`refs.cabinet.${id}.opaque-rear-liner`,
+            rearPanelGeometry(THREE, opening, null, rearY - .004), side);
+      }
     }
     refreshBack();
   }

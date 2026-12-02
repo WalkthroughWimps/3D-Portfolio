@@ -9,16 +9,21 @@ function addDialAndAxles(mount, handY, hourPivot, minutePivot, owned) {
   owned.add(dark); owned.add(steel);
   const extras = new THREE.Group(); extras.name = 'Clock fixed reference ticks'; mount.add(extras);
   const ticks = [];
-  for (const [length, labels] of [[.075, [['twelve', 0]]], [.045, [['three', Math.PI / 2], ['six', Math.PI], ['nine', -Math.PI / 2]]]]) {
-    const geometry = new THREE.BoxGeometry(.014, .004, length), instances = new THREE.InstancedMesh(geometry, dark, labels.length);
-    instances.name = `Clock ${labels.length === 1 ? 'twelve' : 'three six nine'} reference ticks`;
+  const addTicks = (name, labels, length, width, thickness) => {
+    const geometry = new THREE.BoxGeometry(width, thickness, length), instances = new THREE.InstancedMesh(geometry, dark, labels.length);
+    instances.name = `Clock ${name} reference time markers`;
     const pose = new THREE.Object3D();
     labels.forEach(([label, angle], i) => {
       pose.position.set(Math.sin(angle) * .78, handY - .01, Math.cos(angle) * .78); pose.rotation.set(0, angle, 0);
       pose.updateMatrix(); instances.setMatrixAt(i, pose.matrix); ticks.push(label);
     });
     instances.instanceMatrix.needsUpdate = true; extras.add(instances); owned.add(geometry);
-  }
+  };
+  addTicks('twelve', [['12', 0]], .075, .022, .008);
+  addTicks('three six nine', [['3', Math.PI / 2], ['6', Math.PI], ['9', -Math.PI / 2]], .045, .022, .008);
+  addTicks('intermediate', Array.from({length: 11}, (_, i) => {
+    const hour = i + 1; return [String(hour === 12 ? 12 : hour), hour * Math.PI / 6];
+  }).filter(([hour]) => !['3', '6', '9'].includes(hour)), .045, .014, .004);
   // The closed lathe contour gives the sleeve real inner and outer walls plus annular ends.
   const sleeveGeometry = new THREE.LatheGeometry([
     new THREE.Vector2(.007, -.004), new THREE.Vector2(.016, -.004),
@@ -38,7 +43,7 @@ function addDialAndAxles(mount, handY, hourPivot, minutePivot, owned) {
   const tip = new THREE.Mesh(new THREE.SphereGeometry(.005, 10, 8), steel);
   tip.name = 'Clock rounded minute axle end'; tip.scale.y = .5; tip.position.y = -.004;
   minutePivot.add(tip); owned.add(tip.geometry);
-  return {group: extras, ticks, sleeve, spindle, ring};
+  return {group: extras, ticks, material: dark, sleeve, spindle, ring};
 }
 
 function glassStripGeometry(length, girth, overlap = 0) {
@@ -62,9 +67,119 @@ function addGlassMinuteStem(group, length, girth, owned) {
   group.add(stem); owned.add(stem.geometry);
 }
 
+function addBackingSpiral(root, backing, owned) {
+  if (!backing) return null;
+  root.updateWorldMatrix(true, true); backing.updateWorldMatrix(true, true);
+  const toRoot = root.matrixWorld.clone().invert().multiply(backing.matrixWorld);
+  const point = new THREE.Vector3(), candidates = [];
+  backing.traverse(node => {
+    if (!node.isMesh || !node.geometry?.attributes?.position) return;
+    const bins = new Map(); let maxRadius = 0;
+    const positions = node.geometry.attributes.position;
+    for (let i = 0; i < positions.count; i++) {
+      point.fromBufferAttribute(positions, i).applyMatrix4(toRoot);
+      const radius = Math.hypot(point.x, point.z);
+      maxRadius = Math.max(maxRadius, radius);
+      if (radius > 1) continue;
+      const key = Math.round(radius / .004);
+      const sample = bins.get(key) || {radius: key * .004, depth: Infinity};
+      sample.depth = Math.min(sample.depth, point.y);
+      bins.set(key, sample);
+    }
+    if (maxRadius > .75 && bins.size > 1) candidates.push({maxRadius, profile: [...bins.values()].sort((a, b) => a.radius - b.radius)});
+  });
+  // The backing node contains both the dial face and the wider retaining bezel.
+  // The face is the smaller substantial disk; using the whole node's envelope
+  // lets the spiral escape beneath the bezel.
+  candidates.sort((a, b) => a.maxRadius - b.maxRadius);
+  const selected = candidates[0];
+  const profile = selected?.profile || [];
+  if (profile.length < 2) return null;
+  const surfaceDepth = radius => {
+    let upper = profile.findIndex(sample => sample.radius >= radius);
+    if (upper < 0) return profile.at(-1).depth;
+    if (!upper) return profile[0].depth;
+    const a = profile[upper - 1], b = profile[upper];
+    return THREE.MathUtils.lerp(a.depth, b.depth, (radius - a.radius) / (b.radius - a.radius));
+  };
+  const outerRadius = Math.max(.735, selected.maxRadius - .006);
+  const paneGeometry = new THREE.CircleGeometry(outerRadius, 160);
+  paneGeometry.rotateX(Math.PI / 2);
+  const paneMaterial = new THREE.MeshPhysicalMaterial({color: '#d9f3fa', transparent: true, opacity: .10,
+    roughness: .14, metalness: 0, clearcoat: 1, clearcoatRoughness: .12,
+    depthWrite: false, side: THREE.DoubleSide});
+  const pane = new THREE.Mesh(paneGeometry, paneMaterial);
+  pane.name = 'Clock subtle glass face pane';
+  pane.position.y = surfaceDepth(outerRadius * .97) - .003;
+  pane.renderOrder = 1;
+  root.add(pane); owned.add(paneGeometry); owned.add(paneMaterial);
+  const edgeGeometry = new THREE.TorusGeometry(outerRadius - .002, .0018, 6, 160);
+  const edgeMaterial = new THREE.MeshBasicMaterial({color: '#a4e8f4', transparent: true, opacity: .34,
+    depthWrite: false, side: THREE.DoubleSide});
+  const edge = new THREE.Mesh(edgeGeometry, edgeMaterial);
+  edge.name = 'Clock glass pane edge highlight'; edge.rotation.x = Math.PI / 2;
+  edge.position.y = pane.position.y - .0005; edge.renderOrder = 2;
+  root.add(edge); owned.add(edgeGeometry); owned.add(edgeMaterial);
+  const count = 10, defaults = Array.from({length: count}, (_, i) => i % 2 ? '#65c878' : '#65baff');
+  const groups = Array.from({length: count}, (_, i) => {
+    const group = new THREE.Group(); group.name = `Clock backing spiral ${i + 1} rotation`; root.add(group); return group;
+  });
+  const materials = defaults.map(color => {
+    const material = new THREE.MeshStandardMaterial({color, emissive: color, emissiveIntensity: .18,
+      roughness: .38, metalness: .08});
+    owned.add(material); return material;
+  });
+  const meshes = Array(count).fill(null), geometrySignatures = Array(count).fill('');
+  const configure = settings => {
+    const turnsMode = settings.spiralTurnsMode || 'together';
+    const colorMode = settings.spiralColorsMode || 'independent';
+    const activeCount = THREE.MathUtils.clamp(Math.round(Number(settings.spiralCount) || 2), 2, 10);
+    for (let strand = 0; strand < count; strand++) {
+      const legacyName = strand % 2 ? 'green' : 'blue';
+      const turns = Number(turnsMode === 'independent' ? settings[`${legacyName}SpiralTurns`] : settings.spiralTurns) || 1.35;
+      const phase = strand * Math.PI * 2 / activeCount;
+      const growthKey = settings.spiralRotationMode === 'independent' ? `${legacyName}SpiralGrowthDirection` : 'spiralGrowthDirection';
+      const growthDirection = settings[growthKey] || 'clockwise';
+      const growthSign = growthDirection === 'counterclockwise' ? 1 : -1;
+      const signature = `${turns}:${outerRadius}:${activeCount}:${phase}:${growthDirection}`;
+      if (signature !== geometrySignatures[strand]) {
+        if (meshes[strand]) {
+          const oldGeometry = meshes[strand].geometry;
+          meshes[strand].removeFromParent(); owned.delete(oldGeometry); oldGeometry.dispose();
+        }
+        const points = [], segments = Math.max(128, Math.ceil(turns * 128));
+        for (let i = 0; i <= segments; i++) {
+          const t = i / segments, radius = THREE.MathUtils.lerp(.055, outerRadius, t);
+          const angle = phase + growthSign * t * Math.PI * 2 * turns;
+          points.push(new THREE.Vector3(radius * Math.cos(angle), surfaceDepth(radius) - .004,
+            radius * Math.sin(angle)));
+        }
+        const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
+        const geometry = new THREE.TubeGeometry(curve, segments * 2, .0028, 7, false);
+        meshes[strand] = new THREE.Mesh(geometry, materials[strand]);
+        meshes[strand].name = `Clock backing spiral strand ${strand + 1}`;
+        groups[strand].add(meshes[strand]); owned.add(geometry); geometrySignatures[strand] = signature;
+      }
+      groups[strand].visible = strand < activeCount;
+      const color = settings[colorMode === 'independent' ? `${legacyName}SpiralColor` : 'spiralColor'] || defaults[strand];
+      materials[strand].color.set(color); materials[strand].emissive.set(color);
+    }
+  };
+  const update = (phase, settings) => {
+    const mode = settings.spiralRotationMode || 'together';
+    for (let strand = 0; strand < count; strand++) {
+      const legacyName = strand % 2 ? 'green' : 'blue', legacyPrefix = `${legacyName}SpiralRotation`;
+      const direction = settings[`${mode === 'independent' ? legacyPrefix : 'spiralRotation'}Direction`] || 'clockwise';
+      const speed = Number(settings[`${mode === 'independent' ? legacyPrefix : 'spiralRotation'}Speed`] ?? 1 / 60);
+      const directionSign = direction === 'counterclockwise' ? -1 : 1;
+      groups[strand].rotation.y = phase * speed / (1 / 60) * directionSign;
+    }
+  };
+  return {groups, materials, configure, update};
+}
+
 export function addSpiralRails(root, manifest, owned = new Set()) {
   const nodes = manifest.nodes;
-  const minuteAnchor = [.95, -1.003, 0], secondsAnchor = [.299, -1.003, .902];
   const radialPoints = (angle, values) => values.map(([radius, y]) => [radius * Math.cos(angle), y, radius * Math.sin(angle)]);
   const paths = [
     ['minute', ['clock-minute-1', 'clock-minute-2', 'clock-minute-3', 'clock-minute-4', 'clock-minute-5', 'clock-minute-6', 'clock-minute-7', 'clock-minute-8', 'clock-minute-9'],
@@ -74,6 +189,31 @@ export function addSpiralRails(root, manifest, owned = new Set()) {
   ];
   const material = faceMaterial('#77838c'); owned.add(material);
   const rails = [];
+  const stripGeometry = (curve, segments, width = .012, thickness = .003) => {
+    const positions = [], indices = [], faceNormal = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments, center = curve.getPointAt(t), tangent = curve.getTangentAt(t).normalize();
+      const side = new THREE.Vector3().crossVectors(tangent, faceNormal);
+      if (side.lengthSq() < 1e-8) side.set(1, 0, 0); else side.normalize();
+      const halfWidth = side.clone().multiplyScalar(width / 2), halfDepth = faceNormal.clone().multiplyScalar(thickness / 2);
+      for (const [s, d] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        positions.push(center.x + s * halfWidth.x + d * halfDepth.x,
+          center.y + s * halfWidth.y + d * halfDepth.y,
+          center.z + s * halfWidth.z + d * halfDepth.z);
+      }
+      if (i < segments) {
+        const a = i * 4, b = a + 4;
+        for (let edge = 0; edge < 4; edge++) {
+          const next = (edge + 1) % 4;
+          indices.push(a + edge, a + next, b + next, a + edge, b + next, b + edge);
+        }
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(indices); geometry.computeVertexNormals();
+    return geometry;
+  };
   const axleIds = new Set();
   for (const [name, ids, leadIn, leadOut] of paths) {
     const points = [
@@ -90,8 +230,8 @@ export function addSpiralRails(root, manifest, owned = new Set()) {
       ...leadOut.map(point => new THREE.Vector3(...point))
     ];
     const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
-    const rail = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(32, ids.length * 10), .003, 5, false), material);
-    rail.name = `Clock ${name} curved spiral rail`;
+    const rail = new THREE.Mesh(stripGeometry(curve, Math.max(64, ids.length * 16)), material);
+    rail.name = `Clock ${name} flat curved spiral support`;
     rail.userData.stickySurfaceId = `clock.${name}-spiral-rail`;
     root.add(rail); owned.add(rail.geometry); rails.push(rail);
     ids.forEach(id => axleIds.add(id));
@@ -117,18 +257,17 @@ export function addSpiralRails(root, manifest, owned = new Set()) {
   axles.instanceMatrix.needsUpdate = true;
   // Posts bridge the rear gear faces to their static curved rails.
   root.add(axles); owned.add(axleGeometry);
-  const feet = new THREE.Group(); feet.name = 'Clock stationary chassis rim feet';
+  const feet = new THREE.Group(); feet.name = 'Clock face-mounted spiral support feet';
   const footGeometry = new THREE.CylinderGeometry(.014, .014, .006, 16), footMaterial = faceMaterial('#77838c');
   owned.add(footGeometry); owned.add(footMaterial);
-  for (const [i, point] of [minuteAnchor, secondsAnchor].entries()) {
+  const anchors = [[.95, -1.003, 0], [.299, -1.003, .902]];
+  for (const [i, point] of anchors.entries()) {
     const foot = new THREE.Mesh(footGeometry, footMaterial); foot.name = `Clock fixed rim foot ${i + 1}`;
     foot.userData.stickySurfaceId = `clock.fixed-rim-foot-${i + 1}`;
     foot.position.set(point[0], point[1], point[2]); feet.add(foot);
   }
-  const pinGeometry = new THREE.CylinderGeometry(.0022, .0022, 1, 8), pinMaterial = faceMaterial('#77838c');
-  const pins = new THREE.InstancedMesh(pinGeometry, pinMaterial, 2); pins.name = 'Clock axial sliding rim pins'; pins.userData.stickySurfaceId = 'clock.axial-sliding-rim-pins';
-  owned.add(pinGeometry); owned.add(pinMaterial); root.add(pins);
-  return {rails, feet, pins, anchors: [minuteAnchor, secondsAnchor], stationaryDepth: -1.003};
+  root.add(feet);
+  return {rails, feet};
 }
 
 /** Positive Z is the hand's radial tip. A minute start above zero leaves true open space. */
@@ -167,7 +306,7 @@ function profile(style, length, girth, start = -.045) {
 }
 
 /** Owned hands and shallow groove; accepts measured V9 adapter or V8 legacy positions. */
-export function createClockHands(root, carrier, adapter = null, manifest = null, authoredSpace = root.parent, camera = null) {
+export function createClockHands(root, carrier, adapter = null, manifest = null, camera = null, backing = null) {
   const mount = root.getObjectByName(adapter?.mountNode || 'clock-fixed-mount') || root;
   const radius = adapter?.grooveRadius ?? .819, frontY = adapter?.frontY ?? -1.253;
   const handY = adapter?.handY ?? -1.271;
@@ -182,7 +321,6 @@ export function createClockHands(root, carrier, adapter = null, manifest = null,
   if (adapter && manifest?.nodes) {
     supportFrame = new THREE.Group(); supportFrame.name = 'Clock static spiral support frame'; root.add(supportFrame);
     supportComponents = addSpiralRails(supportFrame, manifest, owned);
-    authoredSpace?.add(supportComponents.feet);
   }
   for (const [i, name] of names.entries()) {
     const group = new THREE.Group(); group.name = `Clock ${name} hand pivot`;
@@ -194,6 +332,8 @@ export function createClockHands(root, carrier, adapter = null, manifest = null,
   }
   const extras = adapter ? addDialAndAxles(mount, handY, pivot.hour, pivot.minute, owned) : null;
   if (adapter) addGlassMinuteStem(pivot.minute, .23, .02, owned);
+  const backingSpiral = addBackingSpiral(root, backing, owned);
+  let spiralSettings = {};
   const grooveMaterial = faceMaterial('#24232a'); owned.add(grooveMaterial);
   const groove = new THREE.Mesh(new THREE.TorusGeometry(radius, .012, 6, 128), grooveMaterial);
   groove.name = 'Clock seconds groove'; groove.rotation.x = Math.PI / 2;
@@ -207,7 +347,7 @@ export function createClockHands(root, carrier, adapter = null, manifest = null,
   const hit = new THREE.Mesh(new THREE.TorusGeometry(radius, .029, 4, 128), new THREE.MeshBasicMaterial({transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide}));
   hit.name = 'Clock seconds groove hit area'; hit.rotation.x = Math.PI / 2; hit.position.y = ringY(frontY - .005);
   carrier.add(hit); owned.add(hit.geometry); owned.add(hit.material);
-  const marker = new THREE.Group(); marker.name = 'Clock seconds marker pivot'; marker.position.y = ringY(handY - .008); carrier.add(marker);
+  const marker = new THREE.Group(); marker.name = 'Clock seconds marker pivot'; marker.position.y = ringY(handY - .022); carrier.add(marker);
   const markerMesh = new THREE.Mesh(profile('baton', .30, .018), faceMaterial('#e27d66'));
   markerMesh.position.z = radius; markerMesh.rotation.y = Math.PI;
   markerMesh.name = 'Clock plain seconds baton'; marker.add(markerMesh);
@@ -216,8 +356,23 @@ export function createClockHands(root, carrier, adapter = null, manifest = null,
   if (!adapter) root.traverse(node => {if (/Clock[_ ]V8[_ ]baked[_ ]36[_ ]Spatial/i.test(node.name)) oldPointer = node;});
   const originalPointerVisible = oldPointer?.visible;
   if (oldPointer) oldPointer.visible = false;
+  let contrast = .5;
+  function setContrast(value = contrast) {
+    contrast = THREE.MathUtils.clamp(Number(value) || 0, 0, 1);
+    const strength = .08 + 2.32 * contrast * contrast * (3 - 2 * contrast);
+    const highlighted = [...Object.values(meshes).map(mesh => mesh.material), markerMesh.material,
+      pivot.minute.getObjectByName('Clock glass minute inner stem')?.material, extras?.material,
+      ...(backingSpiral?.materials || [])].filter(Boolean);
+    for (const material of highlighted) {
+      if (!material?.emissive) continue;
+      material.emissive.copy(material.color);
+      material.emissiveIntensity = .18 * strength;
+    }
+  }
   function configure(settings) {
     if (!settings) return;
+    spiralSettings = settings;
+    backingSpiral?.configure(settings);
     for (const name of names) {
       const mesh = meshes[name], style = settings[`${name}Style`];
       const length = settings[`${name}Length`], girth = settings[`${name}Girth`];
@@ -247,11 +402,12 @@ export function createClockHands(root, carrier, adapter = null, manifest = null,
     }
     markerMesh.material.color.set(settings.secondColor);
     marker.visible = settings.secondVisible;
+    setContrast();
     groove.visible = hit.visible = settings.showGroove;
     lips.forEach(lip => {lip.visible = settings.showGroove;});
     lipMaterial.color.set(settings.grooveColor);
   }
-  function update(date, markerPhase, preview = null) {
+  function update(date, markerPhase = 0, preview = null) {
     const angles = handAngles(date);
     if (camera) {
       mount.updateWorldMatrix(true, false);
@@ -279,25 +435,17 @@ export function createClockHands(root, carrier, adapter = null, manifest = null,
     if (extras) extras.group.rotation.y = orientationOffset;
     pivot.hour.rotation.y = (preview?.kind === 'hour' ? preview.angle : angles.hour) + orientationOffset;
     pivot.minute.rotation.y = (preview?.kind === 'minute' ? preview.angle : angles.minute) + orientationOffset;
-    marker.rotation.y = (preview?.kind === 'second' ? preview.angle : markerPhase) + orientationOffset;
-  }
-  function updateSupportLinks() {
-    if (!supportComponents || !authoredSpace) return;
-    root.updateWorldMatrix(true, true); authoredSpace.updateWorldMatrix(true, true);
-    const axis = new THREE.Vector3(0, 1, 0), pose = new THREE.Object3D();
-    supportComponents.anchors.forEach((anchor, i) => {
-      const start = new THREE.Vector3(...anchor), end = root.worldToLocal(authoredSpace.localToWorld(start.clone()));
-      const delta = end.sub(start), distance = delta.length();
-      pose.position.copy(start).addScaledVector(delta, .5);
-      pose.quaternion.setFromUnitVectors(axis, distance > 1e-6 ? delta.normalize() : axis);
-      pose.scale.set(1, distance, 1); pose.updateMatrix(); supportComponents.pins.setMatrixAt(i, pose.matrix);
-    });
-    supportComponents.pins.instanceMatrix.needsUpdate = true;
+    marker.rotation.y = (preview?.kind === 'second' ? preview.angle : markerPhase ?? 0) + orientationOffset;
+    const spiralPhase = preview?.kind === 'second'
+      ? (carrier ? carrier.rotation.y + marker.rotation.y : marker.rotation.y)
+      : date.getTime() / 1000 * Math.PI * 2 / 60;
+    backingSpiral?.update(spiralPhase, spiralSettings);
   }
   function setVisible(visible) {
-    if (supportComponents) {supportComponents.feet.visible = visible; supportComponents.pins.visible = visible;}
+    if (supportComponents) supportComponents.feet.visible = visible;
   }
-  return {groove, hit, marker, pivot, meshes, radius, extras, configure, update, updateSupportLinks, setVisible,
+  setContrast();
+  return {groove, hit, marker, pivot, meshes, radius, extras, configure, update, setContrast, setVisible,
     get screenUprightOffset() {return orientationOffset;},
     get components() {return supportComponents ? [supportComponents.feet] : [];},
     getTargets(kind) {return kind === 'second' ? [hit, markerMesh] : [meshes[kind]];},

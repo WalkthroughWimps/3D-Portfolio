@@ -5,12 +5,30 @@ import vm from 'node:vm';
 
 const base=new URL('../',import.meta.url);
 const THREE=await import('data:text/javascript;base64,'+fs.readFileSync(new URL('_3-graphics/shelf/vendor/three.module.js',base)).toString('base64'));
+const stickyModule = name => import('data:text/javascript;base64,' + fs.readFileSync(new URL(`_7-shared-scripts/sticky-notes/${name}.js`, base)).toString('base64'));
+const appearance = await stickyModule('note-appearance');
+const placement = await stickyModule('placement');
 const context=vm.createContext({console,window:new EventTarget()});
 function stub(exports){return new vm.SyntheticModule(Object.keys(exports),function(){for(const [name,value] of Object.entries(exports))this.setExport(name,value);},{context});}
 const shared=new vm.SourceTextModule(fs.readFileSync(new URL('_7-shared-scripts/sticky-notes/index.js',base),'utf8')+'\nexport {composePageAnchors};',{context});
-await shared.link(name=>name.endsWith('data.js')?stub(Object.fromEntries(['validateBundle','mergeBundles','readLocal','writeLocal','newNote','inkFor','blankNoteAppearance'].map(name=>[name,()=>{}]))):name.endsWith('SettingsArchive.mjs')?stub({getSettingsArchive:()=>{}}):name.endsWith('panel-shell.js')?stub({initPanelShell:()=>{}}):stub({createDOMStickyAdapter:()=>{}}));
+await shared.link(name => {
+  if (name.endsWith('note-appearance.js')) return stub(appearance);
+  if (name.endsWith('floating-viewport.js')) return stub({trackFloatingViewport: () => () => {}});
+  if (name.endsWith('data.js')) return stub(Object.fromEntries(['validateBundle','mergeBundles','readLocal','writeLocal','newNote','inkFor','blankNoteAppearance'].map(name=>[name,()=>{}])));
+  if (name.endsWith('SettingsArchive.mjs')) return stub({getSettingsArchive:()=>{}});
+  if (name.endsWith('panel-shell.js')) return stub({initPanelShell:()=>{}});
+  return stub({createDOMStickyAdapter:()=>{}});
+});
 await shared.evaluate();
 const {composePageAnchors}=shared.namespace;
+
+function sceneDependency(name, registerStickySceneAdapter) {
+  if (name === 'three') return stub(THREE);
+  if (name.endsWith('index.js')) return stub({registerStickySceneAdapter});
+  if (name.endsWith('placement.js')) return stub(placement);
+  if (name.endsWith('note-appearance.js')) return stub(appearance);
+  return stub({inkFor:()=> '#111111'});
+}
 
 test('page/scene composition preserves the read-history Set while filtering page anchors',()=>{
  const calls=[],notes=[{id:'page',anchor:{surface:'context:graphics:dom'}},{id:'book',anchor:{surface:'book:1:0'}}],dismissed=new Set(['book']);
@@ -25,7 +43,7 @@ test('blank page notes have no visible placeholder words but remain accessible',
  class Element extends EventTarget{constructor(){super();this.children=[];this.dataset={};this.attributes=new Map();this.style={setProperty(){}};}append(node){this.children.push(node);}remove(){}setAttribute(key,value){this.attributes.set(key,value);}}
  const doc={body:new Element(),createElement:()=>new Element()};
  const module=new vm.SourceTextModule(fs.readFileSync(new URL('_7-shared-scripts/sticky-notes/scene-adapter.js',base),'utf8'),{context});
- await module.link(name=>name==='three'?stub(THREE):name.endsWith('index.js')?stub({registerStickySceneAdapter:()=>()=>{}}):stub({inkFor:()=> '#111111'}));await module.evaluate();
+ await module.link(name=>sceneDependency(name,()=>()=>{}));await module.evaluate();
  const adapter=module.namespace.createDOMStickyAdapter({pageId:'graphics',root:doc,register:false,visualOnly:true});
  try{const note={id:'blank-note',text:'',color:'#ffee77',size:1,rotation:0,anchor:{surface:'context:graphics:dom',triangle:0,bary:[1,0,0]}};adapter.setNotes([note]);const button=doc.body.children[0].children.find(node=>node.className==='sticky-note-page');assert.equal(button.textContent,'');assert.equal(button.attributes.get('aria-label'),'Empty sticky note');adapter.setNotes([{...note,text:'User words'}]);assert.equal(button.textContent,'User words');assert.equal(button.attributes.get('aria-label'),'User words');}finally{adapter.dispose();}
 });
@@ -35,7 +53,7 @@ test('Graphics can register populated notes without history, then honor read/unr
  context.document={createElement:()=>new Element()};
  let adapter;
  const module=new vm.SourceTextModule(fs.readFileSync(new URL('_3-graphics/shelf/sticky-notes-adapter.mjs',base),'utf8'),{context});
- await module.link(name=>name==='three'?stub(THREE):name.endsWith('index.js')?stub({registerStickySceneAdapter:(_page,value)=>{adapter=value;return ()=>{};}}):stub({inkFor:()=> '#111111'}));
+ await module.link(name=>sceneDependency(name,(_page,value)=>{adapter=value;return ()=>{};}));
  await module.evaluate();
  const scene=new THREE.Scene(),group=new THREE.Group(),surface=new THREE.Mesh(new THREE.PlaneGeometry(3,3),new THREE.MeshBasicMaterial());group.add(surface);scene.add(group);const camera=new THREE.PerspectiveCamera(35,1,.01,100);camera.position.z=3;camera.lookAt(0,0,0);camera.updateMatrixWorld(true);
  const canvas=new Element();canvas.parentElement=new Element();

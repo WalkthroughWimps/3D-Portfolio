@@ -6,14 +6,47 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { applyStandardGlbMouseControlMode, installStandardGlbMouseControls } from '../_7-shared-scripts/shared-glb-mouse-controls.js';
 import { panelViewport } from '../_7-shared-scripts/core/panel-viewport.js';
+import { createProjectedOverlapUi, projectModelBounds } from '../_7-shared-scripts/core/projected-overlap-ui.js';
 import { trackFloatingViewport } from '../_7-shared-scripts/core/floating-viewport.js';
 import { validateLibrary } from './library/schema.js';
 import { mountDocsEditor } from './library/editor.js';
 import { createSceneStickyAdapter, createSceneInputOwnership } from '../_7-shared-scripts/sticky-notes/scene-adapter.js';
 import { prefersReducedMotion } from '../_7-shared-scripts/core/motion-preference.js';
 import { createDeskDrawers } from './desk-drawers.js';
+import { createHopletFocus } from './hoplet-focus.js';
+import {installGlbLoadNotice} from '../js/glb-load-notice.js';
+import { installViewportFit } from '../_7-shared-scripts/scene/viewport-fit.js';
 
+// Narrowest canvas shape at which the default desk framing still fits sideways.
+const DOCS_REFERENCE_ASPECT = .85;
+
+installGlbLoadNotice(GLTFLoader);
 const HIDDEN_DOCUMENT_IDS = new Set(['pretty-pets']);
+const PROJECTED_UI_TARGETS = '.page-summary-trigger, .header-mouse-controls, .header-gear, .header-beta-label';
+
+function projectVisibleMeshBounds(root, camera, viewport) {
+  let projected = null;
+  root?.traverse(node => {
+    if (!node.isMesh || !node.geometry) return;
+    for (let current = node; current; current = current.parent) {
+      if (!current.visible) return;
+      if (current === root) break;
+    }
+    const geometry = node.geometry;
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    if (!geometry.boundingBox) return;
+    const bounds = projectModelBounds(geometry.boundingBox, camera, viewport, node.matrixWorld);
+    if (!bounds) return;
+    if (!projected) projected = {...bounds};
+    else {
+      projected.left = Math.min(projected.left, bounds.left);
+      projected.right = Math.max(projected.right, bounds.right);
+      projected.top = Math.min(projected.top, bounds.top);
+      projected.bottom = Math.max(projected.bottom, bounds.bottom);
+    }
+  });
+  return projected;
+}
 
 void bootstrapPage({ pageId: 'docs', async mount({ scope, settings }) {
   const mount = document.querySelector('#glb-viewer'), list = document.querySelector('#document-list');
@@ -40,7 +73,8 @@ void bootstrapPage({ pageId: 'docs', async mount({ scope, settings }) {
   const pdfSpread = document.createElement('div'); pdfSpread.className = 'docs-pdf-spread'; pdfView.append(pdfToolbar, pdfSpread); frame.after(pdfView);
   let pdfStart = 0, pdfTwoPages = true, pdfCoverFirst = true;
   const status = document.createElement('p'); status.className = 'docs-desk-status'; status.textContent = 'Loading the desk…'; mount.append(status);
-  let library, scene, camera, renderer, controls, sharedMouse, stickyAdapter, desk, drawers, paperGroup, raf = 0, renderFrame = null, suspended = false, disposed = false, resizeObserver, stickyOwnsInput = false, down = null;
+  let library, scene, camera, renderer, controls, sharedMouse, stickyAdapter, desk, drawers, paperGroup, hopletFocus, hopletAnchor, hopletDrawer, projectedOverlapUi, raf = 0, renderFrame = null, suspended = false, disposed = false, resizeObserver, viewportFit = null, viewportFitActive = true, stickyOwnsInput = false, down = null;
+  let lastProjectedBoundsUpdate = -Infinity;
   let lastFocus, focusedId = null, textRequest = 0, editorElement, cleanupPoints = () => {}, libraryLoaded = false;
   const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
   const inputOwnership = createSceneInputOwnership(() => controls);
@@ -233,12 +267,12 @@ void bootstrapPage({ pageId: 'docs', async mount({ scope, settings }) {
       lamp.position.copy(lamp.parent.worldToLocal(movedWorld));
       lamp.traverse(node => { node.userData.stickyNoteBlocker = true; });
     }
-    const hoplet = desk.getObjectByName('Drawer_TR');
+    const hoplet = desk.getObjectByName('Drawer_TR'); hopletDrawer = hoplet;
     if (hoplet) {
-      const hopletGltf = await new GLTFLoader().loadAsync('./assets/hoplet.glb');
+      const hopletGltf = await new GLTFLoader().loadAsync('./assets/hoplet-matte.glb');
       if (scope.disposed || disposed) { disposeModel(hopletGltf.scene); renderer.dispose(); renderer.domElement.remove(); return; }
       const model = hopletGltf.scene;
-      model.userData.opensHopletGame = true;
+      model.userData.opensHopletGame = true; model.rotation.y = THREE.MathUtils.degToRad(195); // Y is vertical in this scene.
       model.updateMatrixWorld(true);
       const modelBounds = new THREE.Box3().setFromObject(model), modelSize = modelBounds.getSize(new THREE.Vector3());
       const center = modelBounds.getCenter(new THREE.Vector3());
@@ -248,12 +282,22 @@ void bootstrapPage({ pageId: 'docs', async mount({ scope, settings }) {
       const scale = Math.min(traySize.x * .34 / modelSize.x, traySize.z * .34 / modelSize.z, traySize.y * .18 / modelSize.y);
       const anchor = new THREE.Group(); anchor.name = 'Hoplet on top-right drawer bottom'; hoplet.add(anchor);
       anchor.scale.set(scale / trayWorldScale.x, scale / trayWorldScale.y, scale / trayWorldScale.z);
-      const ray = new THREE.Raycaster(new THREE.Vector3((tray.min.x + tray.max.x) / 2, tray.max.y + .05, (tray.min.z + tray.max.z) / 2), new THREE.Vector3(0, -1, 0));
+      // Move toward the drawer front, away from the desk overhang before lifting.
+      const front = new THREE.Vector3(.5, 0, -.8660254).normalize();
+      const offset = hoplet.userData?.docsDrawerOffset;
+      if (hoplet.parent && Array.isArray(offset) && offset.length === 3 && offset.every(Number.isFinite)) {
+        const origin = hoplet.position.clone();
+        const direction = hoplet.parent.localToWorld(origin.clone().add(new THREE.Vector3().fromArray(offset)))
+          .sub(hoplet.parent.localToWorld(origin));
+        direction.y = 0; if (direction.lengthSq() > 1e-8) front.copy(direction.normalize());
+      }
+      const origin = new THREE.Vector3((tray.min.x + tray.max.x) / 2, tray.max.y + .05, (tray.min.z + tray.max.z) / 2).addScaledVector(front, .04);
+      const ray = new THREE.Raycaster(origin, new THREE.Vector3(0, -1, 0));
       const floor = ray.intersectObject(hoplet, false)[0]?.point;
       if (floor) {
         anchor.position.copy(hoplet.worldToLocal(floor.clone()));
         anchor.position.y += .002 / Math.max(.0001, trayWorldScale.y);
-        anchor.add(model);
+        anchor.add(model); hopletAnchor = anchor;
         const hitTarget = new THREE.Mesh(new THREE.BoxGeometry(modelSize.x, modelSize.y, modelSize.z),
           new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, transparent: true, opacity: 0, side: THREE.DoubleSide }));
         hitTarget.name = 'Hoplet game click target'; hitTarget.userData.opensHopletGame = true;
@@ -263,10 +307,12 @@ void bootstrapPage({ pageId: 'docs', async mount({ scope, settings }) {
     paperGroup = new THREE.Group(); scene.add(paperGroup); renderLibrary(library);
     const drawerControlsHost = document.querySelector('.docs-library-panel');
     drawers = createDeskDrawers(desk, { reducedMotion: prefersReducedMotion,
-      canInteract: () => !disposed && !suspended && !stickyOwnsInput && !dialog.open,
+      canInteract: () => !disposed && !suspended && !stickyOwnsInput && !dialog.open && !hopletFocus?.active,
       controlsHost: drawerControlsHost });
+    projectedOverlapUi = createProjectedOverlapUi({root: document, targets: PROJECTED_UI_TARGETS});
     stickyAdapter = createSceneStickyAdapter({pageId: 'docs', scene, canvas: renderer.domElement, getCamera: () => camera,
       getRoot: () => scene, scope, onInputOwnership: owned => { stickyOwnsInput = owned; if (owned) down = null; inputOwnership(owned); }});
+    if (hopletAnchor) hopletFocus = createHopletFocus({ scene, camera, controls, canvas: renderer.domElement, desk, papers: paperGroup, drawer: hopletDrawer, anchor: hopletAnchor, sticky: stickyAdapter, mouse: sharedMouse, reducedMotion: prefersReducedMotion, isSuspended: () => suspended || disposed });
     if (libraryLoaded) status.remove();
     function updateFraming() {
       const rect = renderer.domElement.getBoundingClientRect(), width = Math.max(1, Math.round(rect.width)), height = Math.max(1, Math.round(rect.height));
@@ -283,14 +329,30 @@ void bootstrapPage({ pageId: 'docs', async mount({ scope, settings }) {
     }
     function resize() { if (disposed) return; const box = mount.getBoundingClientRect(); camera.aspect = Math.max(1, box.width) / Math.max(1, box.height); camera.updateProjectionMatrix(); renderer.setSize(Math.max(1, box.width), Math.max(1, box.height), false); updateFraming(); }
     resize(); resizeObserver = new ResizeObserver(resize); resizeObserver.observe(mount);
-    renderFrame = function renderDeskFrame() { if (disposed || suspended) return; updateFraming(); controls.update(); drawers?.update(); stickyAdapter?.update(); renderer.render(scene, camera); raf = requestAnimationFrame(renderFrame); };
+    // Hoplet focus frames its own close-up, so fitting pauses while it is active.
+    viewportFit = installViewportFit({ canvas: renderer.domElement, getCamera: () => camera, referenceAspect: DOCS_REFERENCE_ASPECT,
+      render: () => { if (disposed || suspended) return; resize(); viewportFit.update(); renderer.render(scene, camera); } });
+    renderFrame = function renderDeskFrame() { if (disposed || suspended) return; updateFraming(); hopletFocus?.update(performance.now()); controls.update();
+      const fitWanted = !hopletFocus?.active;
+      if (fitWanted !== viewportFitActive) { viewportFitActive = fitWanted; viewportFit.setActive(fitWanted); }
+      viewportFit.update();
+      if (!hopletFocus?.active) { drawers?.update(); stickyAdapter?.update(); }
+      const now = performance.now();
+      if (now - lastProjectedBoundsUpdate >= 100) {
+        lastProjectedBoundsUpdate = now;
+        projectedOverlapUi.setTargets(PROJECTED_UI_TARGETS);
+        camera.updateMatrixWorld(true);
+        desk.updateWorldMatrix(true, true);
+        projectedOverlapUi.update(projectVisibleMeshBounds(desk, camera, renderer.domElement.getBoundingClientRect()));
+      }
+      renderer.render(scene, camera); raf = requestAnimationFrame(renderFrame); };
     renderFrame();
     const clickEvents = new AbortController();
     renderer.domElement.addEventListener('pointerdown', event => { down = !event.defaultPrevented && !stickyOwnsInput && !dialog.open && event.button === 0 && event.buttons === 1 ? { x: event.clientX, y: event.clientY, id: event.pointerId, moved: false, released: false } : null; }, { signal: clickEvents.signal });
     renderer.domElement.addEventListener('pointermove', event => { if (down && (event.pointerId !== down.id || event.buttons !== 1 || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 6)) down.moved = true; }, { signal: clickEvents.signal });
     renderer.domElement.addEventListener('pointerup', event => { if (down) { down.moved ||= event.defaultPrevented || stickyOwnsInput || event.pointerId !== down.id || event.button !== 0 || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 6; down.released = true; } }, { signal: clickEvents.signal });
     renderer.domElement.addEventListener('click', event => {
-      if (!down || down.moved || !down.released || event.defaultPrevented || event.button !== 0 || !drawers || disposed || suspended || stickyOwnsInput || dialog.open) { down = null; return; }
+      if (!down || down.moved || !down.released || event.defaultPrevented || event.button !== 0 || !drawers || disposed || suspended || stickyOwnsInput || dialog.open || hopletFocus?.active) { down = null; return; }
       down = null;
       const bounds = renderer.domElement.getBoundingClientRect();
       pointer.set((event.clientX - bounds.left) / bounds.width * 2 - 1, -(event.clientY - bounds.top) / bounds.height * 2 + 1);
@@ -310,7 +372,7 @@ void bootstrapPage({ pageId: 'docs', async mount({ scope, settings }) {
         return true;
       });
       if (hopletHit && (!nearestBlocker || hopletHit.distance <= nearestBlocker.distance + .003)) {
-        window.location.assign('../games/hoplet-prototype/index.html'); return;
+        hopletFocus?.enter(); return;
       }
       const hit = intersections[0];
       if (hit?.object.userData.documentId) openDocument(hit.object.userData.documentId, renderer.domElement);
@@ -322,13 +384,15 @@ void bootstrapPage({ pageId: 'docs', async mount({ scope, settings }) {
   editorElement = mountDocsEditor({ library, onChange: renderLibrary });
   const unregister = initPanelShell().registerConstructorContext('page', 'Docs', editorElement);
   const stopSettings = settings.subscribe(snapshot => {
-    if (renderer) renderer.toneMappingExposure = Math.max(.65, Math.min(1.7, 1.12 * Number(snapshot.start?.brightness ?? 1)));
-    mount.style.setProperty('--docs-contrast', String(Math.max(.5, Math.min(1.5, Number(snapshot.start?.contrast ?? 1)))));
+    const brightness = Math.max(0, Math.min(1, Number(snapshot.start?.brightness ?? .5)));
+    const contrast = Math.max(0, Math.min(1, Number(snapshot.start?.contrast ?? .5)));
+    if (renderer) renderer.toneMappingExposure = brightness <= .5 ? .65 + .94 * brightness : 1.12 + 1.16 * (brightness - .5);
+    mount.style.setProperty('--docs-contrast', String(.5 + contrast));
   }, { immediate: true });
   return { stickyScene: { scene, canvas: renderer?.domElement, getCamera: () => camera, getRoot: () => desk },
-    suspend() { suspended = true; stickyAdapter?.suspend(); cancelAnimationFrame(raf); },
-    resume() { if (!suspended || disposed) return; suspended = false; stickyAdapter?.resume(); renderFrame?.(); },
-    dispose() { disposed = true; cancelAnimationFrame(raf); resizeObserver?.disconnect(); if (dialog.open) dialog.close(); cleanupPoints(); stopSettings(); unregister(); stickyAdapter?.dispose(); drawers?.dispose(); sharedMouse?.dispose(); controls?.dispose(); disposePapers();
+    suspend() { suspended = true; projectedOverlapUi?.update(null); hopletFocus?.pause(); stickyAdapter?.suspend(); cancelAnimationFrame(raf); },
+    resume() { if (!suspended || disposed) return; suspended = false; lastProjectedBoundsUpdate = -Infinity; hopletFocus?.pause(); if (!hopletFocus?.active) stickyAdapter?.resume(); renderFrame?.(); },
+    dispose() { disposed = true; projectedOverlapUi?.dispose(); cancelAnimationFrame(raf); resizeObserver?.disconnect(); viewportFit?.dispose(); if (dialog.open) dialog.close(); cleanupPoints(); stopSettings(); unregister(); hopletFocus?.dispose(); stickyAdapter?.dispose(); drawers?.dispose(); sharedMouse?.dispose(); controls?.dispose(); disposePapers();
       disposeModel(desk);
       renderer?.dispose(); renderer?.domElement?.remove(); }
   };

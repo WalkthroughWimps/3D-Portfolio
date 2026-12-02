@@ -9,6 +9,7 @@ import {createBackingControls} from './backing-controls.js';
 import {createInteriorDrive} from './interior-drive.js';
 import {createFaceLayout} from './face-layout.js';
 import {createFaceTravel} from './face-travel.js';
+import {createFaceMountRings} from './face-mount-rings.js?v=red-face-ring-6';
 
 export const cubeAssets = Object.freeze({
   model: new URL('../../assets/about-cube/glb/model.glb', import.meta.url),
@@ -21,14 +22,15 @@ export function createFaceRegistry(options) {
     options.focusFace(layout?.toPhysicalMount(id, mount) || mount, ...args)});
   const faces = new Map([createAboutFace(faceOptions('about')), createSkillsFace(), createNotesFace(faceOptions('notes')),
     createClockFace(faceOptions('clock')), createRefsFace(faceOptions('refs')), createOddFace(faceOptions('odd'))].map(face => [face.id, face]));
+  const attachOrder = ['refs', 'about', 'skills', 'notes', 'clock', 'odd'];
   const speakers = createSpeakerResponse();
   const backings = createBackingControls(faces), interior = createInteriorDrive(faces), travel = createFaceTravel(faces);
-  let attached = false, disposed = false, suspended = false;
+  let attached = false, disposed = false, suspended = false, mountRings = null, settingsSnapshot = null, attachVersion = 0;
   const disabled = new Set();
   function each(method, ...args) { for (const face of faces.values()) if (!['update', 'afterRender', 'resume'].includes(method) || !disabled.has(face.id)) face[method]?.(...args); }
   function detach() {
-    try { travel.detach(); interior.detach(); backings.detach(); speakers.detach(); for (const face of [...faces.values()].reverse()) face.detach?.(); }
-    finally { layout?.restore(); layout = null; attached = false; }
+    try { mountRings?.detach(); mountRings = null; travel.detach(); interior.detach(); backings.detach(); speakers.detach(); for (const face of [...faces.values()].reverse()) face.detach?.(); }
+    finally { layout?.restore(); layout = null; attached = false; attachVersion++; }
   }
   return {
     get: id => faces.get(id),
@@ -50,10 +52,21 @@ export function createFaceRegistry(options) {
       });
       const findNode = name => nodes.get(name) || nodes.get(`${name} Export`) || null;
       try {
+        const version = ++attachVersion, readiness = [];
         layout = createFaceLayout(context.cube, context.gltf);
-        for (const face of faces.values()) face.attach?.({...context, cube: layout.space(face.id),
-          authoredSpace: layout.space(face.id), physicalCube: context.cube, layout, findNode});
-        travel.attach({...context, layout}); speakers.attach(faces); backings.attach(); interior.attach({...context, layout}); attached = true;
+        mountRings = createFaceMountRings(layout, findNode);
+        for (const id of attachOrder) {
+          const face = faces.get(id);
+          const result = face.attach?.({...context, cube: layout.space(face.id),
+            authoredSpace: layout.space(face.id), physicalCube: context.cube, layout, findNode});
+          if (result?.then) readiness.push(Promise.resolve(result).then(() => {
+            if (!disposed && version === attachVersion && (suspended || disabled.has(face.id))) face.suspend?.();
+          }));
+        }
+        travel.attach({...context, layout}); speakers.attach(faces); backings.attach(); interior.attach({...context, layout});
+        mountRings.applySettings(settingsSnapshot);
+        attached = true;
+        return Promise.all(readiness);
       }
       catch (error) { detach(); throw error; }
     },
@@ -65,13 +78,14 @@ export function createFaceRegistry(options) {
     } },
     afterRender(state) { if (attached && !disposed) each('afterRender', state); },
     applySettings(snapshot) { if (!disposed) {
+      settingsSnapshot = snapshot;
       each('applySettings', snapshot);
       for (const face of faces.values()) {
         const off = snapshot.about?.[face.id]?.enabled === false;
         if (off) { disabled.add(face.id); face.suspend?.(); }
         else if (!off && disabled.delete(face.id) && !suspended) face.resume?.();
       }
-      speakers.applySettings(snapshot); backings.applySettings(snapshot); interior.applySettings(snapshot); travel.applySettings(snapshot);
+      speakers.applySettings(snapshot); backings.applySettings(snapshot); interior.applySettings(snapshot); travel.applySettings(snapshot); mountRings?.applySettings(snapshot);
     } },
     endGestures(options) { each('endGesture', options); },
     suspend() { if (!disposed) { suspended = true; travel.suspend(); interior.suspend(); speakers.suspend(); each('suspend'); } },

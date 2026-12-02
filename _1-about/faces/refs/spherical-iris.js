@@ -1,4 +1,66 @@
 /** The rear mound and its wallpaper liner share one height field and X/Z UVs. */
+function inertGeometry(THREE) {
+  const geometry = new THREE.BufferGeometry();
+  // A single unindexed vertex is not drawn, and gives the renderer a finite
+  // sphere during the synchronous surround-geometry replacement.
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));
+  return geometry;
+}
+
+function ellipseRadius(angle, rx, rz) {
+  const c = Math.cos(angle), s = Math.sin(angle);
+  return 1 / Math.sqrt(c * c / (rx * rx) + s * s / (rz * rz));
+}
+
+function annulusSurfaceGeometry(THREE, frame, innerAt, outerAt, slot, scale = 1,
+  plane = 'xz', planeY = 0, steps = 256) {
+  const positions = [], uvs = [], indices = [];
+  const point = (angle, radius) => {
+    const x = radius * Math.cos(angle), z = radius * Math.sin(angle);
+    return plane === 'xy' ? [x, z, 0] : [x, planeY, z];
+  };
+  const appendQuad = (a0, a1, inner0, outer0, inner1, outer1) => {
+    if (outer0 - inner0 < 1e-9 && outer1 - inner1 < 1e-9) return;
+    const vertices = [point(a0, inner0), point(a1, inner1),
+      point(a1, outer1), point(a0, outer0)];
+    const base = positions.length / 3;
+    for (let i = 0; i < 4; i++) {
+      const [x, y, z] = vertices[i];
+      positions.push(x, y, z);
+      const worldX = frame.x + x * scale, worldZ = frame.z +
+        (plane === 'xy' ? y : z) * scale;
+      uvs.push(worldX / .5, worldZ / .5);
+    }
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+  const clampRadius = (radius, lower, upper) => Math.max(lower, Math.min(upper, radius));
+  for (let i = 0; i < steps; i++) {
+    const a0 = Math.PI * 2 * i / steps, a1 = Math.PI * 2 * (i + 1) / steps;
+    const midpoint = (a0 + a1) / 2;
+    const inner0 = innerAt(a0), outer0 = outerAt(a0);
+    const inner1 = innerAt(a1), outer1 = outerAt(a1);
+    if (!slot || midpoint < Math.PI || midpoint > Math.PI * 2) {
+      appendQuad(a0, a1, inner0, outer0, inner1, outer1);
+      continue;
+    }
+    const center0 = ellipseRadius(a0, slot.rx, slot.rz);
+    const center1 = ellipseRadius(a1, slot.rx, slot.rz);
+    const slotInner0 = center0 - slot.halfWidth, slotInner1 = center1 - slot.halfWidth;
+    const slotOuter0 = center0 + slot.halfWidth, slotOuter1 = center1 + slot.halfWidth;
+    const below0 = clampRadius(slotInner0, inner0, outer0);
+    const below1 = clampRadius(slotInner1, inner1, outer1);
+    appendQuad(a0, a1, inner0, below0, inner1, below1);
+    const above0 = clampRadius(slotOuter0, inner0, outer0);
+    const above1 = clampRadius(slotOuter1, inner1, outer1);
+    appendQuad(a0, a1, above0, outer0, above1, outer1);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices); geometry.computeVertexNormals();
+  return geometry;
+}
+
 export function refsIrisPocketRim(pocket) {
   return pocket.outerRadius;
 }
@@ -103,13 +165,11 @@ export function createRefsSphericalIris(THREE, parent, options, metrics, contras
   }));
   // A fixed relieved return keeps the 82.2 bore round at every opening.
   // Its spherical radius stays outside the leaves through their whole sweep.
-  const collarGeometry = new THREE.RingGeometry(91.5, 103, 128);
+  let collarGeometry = new THREE.RingGeometry(91.5, 103, 128);
   const collar = new THREE.Mesh(collarGeometry, surroundMaterial);
   collar.name = 'refs.iris.collar'; collar.position.z = 48.5; mechanism.add(collar);
   // Carry the cabinet finish to the relieved return, without a separate
   // decorative ring. Native XY maps to cabinet X/Z after the iris rotation.
-  const collarUv = collarGeometry.getAttribute('uv');
-  const collarVertices = collarGeometry.getAttribute('position');
   const lipGeometry = new THREE.RingGeometry(82.2, 91.5, 128);
   const lipVertices = lipGeometry.getAttribute('position');
   for (let i = 0; i <= 128; i++) lipVertices.setZ(i, 12);
@@ -156,9 +216,12 @@ export function createRefsSphericalIris(THREE, parent, options, metrics, contras
     petal.add(shell, seam); retract.add(petal); sweep.add(retract); mount.add(sweep); mechanism.add(mount);
     leaves.push({sweep, retract, petal});
   }
-  const surround = new THREE.Mesh(new THREE.BufferGeometry(), surroundMaterial);
-  surround.name = 'refs.iris.fitted-surround'; root.add(surround);
-  let disposed = false, reduced = false, suspended = false, opening = 0, target = 0, key = '';
+  const surround = new THREE.Mesh(inertGeometry(THREE), surroundMaterial);
+  surround.name = 'refs.iris.fitted-surround';
+  surround.geometry.name = surround.name; root.add(surround);
+  let disposed = false, reduced = false, suspended = false, opening = 0, target = 0,
+    speed = options.irisSpeed, key = '', initialized = false, animating = false,
+    animationFrom = 0, animationElapsed = 0, animationDuration = 0;
   // The six sector/sweep rotations are about native Z, so only the inner
   // twist and Y retract can change a vertex's depth. Measure their complete
   // sweep once from the actual shared mesh, including both leaf surfaces.
@@ -187,28 +250,11 @@ export function createRefsSphericalIris(THREE, parent, options, metrics, contras
   const closedCrownZ = Math.max(crownZ, ...Array.from({length: seamGeometry.getAttribute('position').count},
     (_, i) => seamGeometry.getAttribute('position').getZ(i)));
   let pocket = null;
-  function makeSurround(frame, collarY, scale) {
-    const positions = [], uvs = [], indices = [], steps = 128;
-    const rx = frame.width / 2, rz = frame.height / 2, outer = 103 * scale;
-    const rings = [[rx, rz, collarY], [outer, outer, collarY]];
-    for (let j = 0; j < rings.length; j++) {
-      const [xRadius, zRadius, y] = rings[j];
-      for (let i = 0; i <= steps; i++) {
-        const a = 2 * Math.PI * i / steps;
-        const x = xRadius * Math.cos(a), z = zRadius * Math.sin(a);
-        positions.push(x, y, z);
-        uvs.push((frame.x + x) / .5, (frame.z + z) / .5);
-        if (j && i) {
-          const here = j * (steps + 1) + i, previous = here - (steps + 1);
-          indices.push(previous - 1, here - 1, here, previous - 1, here, previous);
-        }
-      }
-    }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    geometry.setIndex(indices); geometry.computeVertexNormals();
-    return geometry;
+  function makeSurround(frame, collarY, scale, sliderArc) {
+    const rx = frame.width / 2, rz = frame.height / 2, irisOuter = 103 * scale;
+    const ellipse = angle => ellipseRadius(angle, rx, rz);
+    return annulusSurfaceGeometry(THREE, frame, () => irisOuter, ellipse,
+      sliderArc, 1, 'xz', collarY);
   }
   function pose(value) {
     opening = value;
@@ -219,13 +265,30 @@ export function createRefsSphericalIris(THREE, parent, options, metrics, contras
       leaf.petal.rotation.z = motion * -8 * Math.PI / 180;
     }
   }
+  function durationForSpeed() {
+    const t = THREE.MathUtils.clamp((speed - .5) / 7.5, 0, 1);
+    return THREE.MathUtils.lerp(1.1, .35, t);
+  }
+  function animateTo(value) {
+    target = THREE.MathUtils.clamp(value, 0, 1);
+    animationFrom = opening;
+    animationElapsed = 0;
+    animationDuration = durationForSpeed();
+    animating = Math.abs(target - opening) > .0001;
+    if (!animating) pose(target);
+  }
   function configure(next, cabinet) {
     if (disposed) return;
     root.visible = Boolean(next.cabinetEnabled && next.dummyIrisEnabled);
-    target = next.irisOpening / 100;
-    if (reduced) pose(target);
+    speed = next.irisSpeed;
+    const nextTarget = next.irisOpening / 100;
+    if (!initialized) { target = nextTarget; initialized = true; }
+    else if (Math.abs(nextTarget - target) > .000001) animateTo(nextTarget);
+    if (reduced) { animating = false; pose(target); }
     const frame = cabinet.faceFrames.aperture;
-    const nextKey = JSON.stringify([frame, cabinet.frontY, cabinet.rearY, next.irisSize]);
+    const sliderArc = cabinet.irisSliderArc ?? null;
+    const nextKey = JSON.stringify([frame, cabinet.frontY, cabinet.rearY,
+      next.irisSize, sliderArc]);
     if (nextKey === key) return;
     key = nextKey;
     const scale = next.irisSize * Math.min(frame.width, frame.height) / (2 * 103);
@@ -236,10 +299,12 @@ export function createRefsSphericalIris(THREE, parent, options, metrics, contras
     const originY = collarY + 48.5 * scale;
     mechanism.position.set(0, originY, 0);
     root.position.set(frame.x, 0, frame.z);
-    for (let i = 0; i < collarVertices.count; i++)
-      collarUv.setXY(i, (frame.x + collarVertices.getX(i) * scale) / .5,
-        (frame.z + collarVertices.getY(i) * scale) / .5);
-    collarUv.needsUpdate = true;
+    const slotNative = sliderArc && {rx: sliderArc.rx / scale,
+      rz: sliderArc.rz / scale, halfWidth: sliderArc.halfWidth / scale};
+    const collarReplacement = annulusSurfaceGeometry(THREE, frame, () => 91.5,
+      () => 103, slotNative, scale, 'xy');
+    collarReplacement.name = collar.name;
+    collarGeometry.dispose(); collarGeometry = collarReplacement; collar.geometry = collarGeometry;
     const rearY = cabinet.rearY;
     const height = Math.max(0, originY - Math.min(deepestZ, wellBackZ) * scale - rearY + .004);
     if (height > .00401) {
@@ -258,7 +323,8 @@ export function createRefsSphericalIris(THREE, parent, options, metrics, contras
       pocket = {x: frame.x, z: frame.z, rearY, height, plateauRadius,
         outerRadius: plateauRadius + Math.max(.07, .2 * Math.min(frame.width, frame.height))};
     } else pocket = null;
-    const replacement = makeSurround(frame, collarY, scale);
+    const replacement = makeSurround(frame, collarY, scale, sliderArc);
+    replacement.name = surround.name;
     surround.geometry.dispose(); surround.geometry = replacement;
   }
   function setContrast(gain) {
@@ -285,10 +351,20 @@ export function createRefsSphericalIris(THREE, parent, options, metrics, contras
     surroundMaterial.emissiveIntensity = source.emissiveIntensity;
   }, update(dt) {
     if (disposed || suspended || !root.visible || reduced) return;
-    const blend = 1 - Math.exp(-Math.max(0, dt) * 8);
-    const next = opening + (target - opening) * blend;
-    if (Math.abs(target - next) > .0001) pose(next); else if (opening !== target) pose(target);
-  }, setReducedMotion(value) { reduced = Boolean(value); if (reduced) pose(target); },
+    if (!animating) return;
+    animationElapsed = Math.min(animationDuration, animationElapsed + Math.max(0, dt));
+    const t = Math.min(1, animationElapsed / animationDuration);
+    const eased = 1 - (1 - t) ** 3;
+    pose(animationFrom + (target - animationFrom) * eased);
+    if (t >= 1) { animating = false; pose(target); }
+  }, setOpeningImmediately(value) {
+    target = THREE.MathUtils.clamp(value, 0, 1);
+    animating = false; animationElapsed = 0;
+    pose(target);
+  }, setReducedMotion(value) {
+    reduced = Boolean(value);
+    if (reduced) { animating = false; pose(target); }
+  },
   suspend() { suspended = true; }, resume() { suspended = false; },
   getPocket() { return pocket && {...pocket}; },
   getDisplayMount() { return displayMount; },
@@ -301,7 +377,7 @@ export function createRefsSphericalIris(THREE, parent, options, metrics, contras
     crownY: mechanism.position.y - closedCrownZ * mechanism.scale.x,
     collarY: mechanism.position.y - 48.5 * mechanism.scale.x,
     leafRearY: mechanism.position.y - deepestZ * mechanism.scale.x,
-    lipOuterRadius: 82.2,
+    lipOuterRadius: 91.5,
     pocketApexY: pocket && pocket.rearY + pocket.height}; },
   dispose() { if (disposed) return; disposed = true; root.removeFromParent();
     for (const geometry of [shellGeometry, seamGeometry, collarGeometry, lipGeometry,

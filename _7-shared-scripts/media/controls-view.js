@@ -344,12 +344,13 @@ export function createVideoControlsUI(options = {}) {
       w: syncArrowSize,
       h: syncArrowSize
     };
-    const syncSliderW = Math.max(Math.round(cw * (compact ? .16 : .23)), Math.round(icon * (compact ? 2.8 : 3.6)));
+    const musicHeader = options.syncLabelLeft === true;
+    const syncSliderW = Math.max(Math.round(cw * (compact ? (musicHeader ? .19 : .16) : .23)), Math.round(icon * (compact ? 2.8 : 3.6)));
     const syncSlider = {
       x: syncIncrease.x - syncArrowGap - syncSliderW,
-      y: topY + Math.round(barH * 0.58),
+      y: topY + Math.round(barH * (musicHeader ? .46 : .58)),
       w: syncSliderW,
-      h: Math.max(4, Math.round(barH * (compact ? .08 : .17)))
+      h: Math.max(4, Math.round(barH * (compact ? (musicHeader ? .12 : .08) : .17)))
     };
     const syncDecrease = {
       x: syncSlider.x - syncArrowGap - syncArrowSize,
@@ -360,7 +361,10 @@ export function createVideoControlsUI(options = {}) {
     syncIncrease.y = syncDecrease.y = syncSlider.y + (syncSlider.h - syncArrowSize) / 2;
     const syncTextY = syncSlider.y - Math.max(8, Math.round(barH * 0.16));
     const titleLeft = back.x + back.w + Math.round(pad * 0.8);
-    const titleRight = syncDecrease.x - Math.round(pad * 0.8);
+    const syncLabel = musicHeader ? { x: Math.max(titleLeft, syncDecrease.x - Math.round(barH * 3.1) - pad),
+      y: topY, w: 0, h: barH } : null;
+    if (syncLabel) syncLabel.w = Math.max(0, syncDecrease.x - pad * .5 - syncLabel.x);
+    const titleRight = (syncLabel ? syncLabel.x : syncDecrease.x) - Math.round(pad * 0.8);
     const titleRect = {
       x: titleLeft,
       y: topY + Math.round(barH * 0.18),
@@ -379,6 +383,7 @@ export function createVideoControlsUI(options = {}) {
       syncSlider,
       syncIncrease,
       syncTextY,
+      syncLabel,
       play,
       mute,
       volumeSlider,
@@ -407,7 +412,7 @@ export function createVideoControlsUI(options = {}) {
     ctx.restore();
   }
 
-  function drawLabelBox(ctx, rect, textLines, color, alpha, disabled = false) {
+  function drawLabelBox(ctx, rect, textLines, color, alpha, disabled = false, fontScale = 0.62) {
     ctx.save();
     ctx.globalAlpha = disabled ? alpha * 0.4 : alpha;
     ctx.fillStyle = color;
@@ -418,7 +423,7 @@ export function createVideoControlsUI(options = {}) {
       ctx.fillText(textLines[0], rect.x + rect.w / 2, rect.y + rect.h * 0.38);
       ctx.fillText(textLines[1], rect.x + rect.w / 2, rect.y + rect.h * 0.76);
     } else {
-      ctx.font = `${Math.round(rect.h * 0.62)}px "Source Sans 3","Segoe UI",sans-serif`;
+      ctx.font = `${Math.round(rect.h * fontScale)}px "Source Sans 3","Segoe UI",sans-serif`;
       ctx.fillText(String(textLines || ''), rect.x + rect.w / 2, rect.y + rect.h / 2 + 1);
     }
     ctx.restore();
@@ -680,10 +685,17 @@ export function createVideoControlsUI(options = {}) {
       ctx.beginPath();
       ctx.arc(ui.syncSlider.x + ui.syncSlider.w * syncRatio, ui.syncSlider.y + ui.syncSlider.h / 2, Math.max(4, Math.round(ui.syncSlider.h * 0.9)) * (sliderDrag === 'sync' ? 1.25 : 1), 0, Math.PI * 2);
       ctx.fill();
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'bottom';
-      ctx.font = `${Math.round(ui.barH * (options.compact ? .23 : .28))}px "Source Sans 3","Segoe UI",sans-serif`;
-      ctx.fillText(`SYNC ${syncMs} ms`, ui.syncSlider.x + ui.syncSlider.w / 2, ui.syncTextY);
+      if (ui.syncLabel) {
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.font = `${Math.round(ui.barH * .38)}px "Source Sans 3","Segoe UI",sans-serif`;
+        ctx.fillText(`SYNC ${syncMs} ms`, ui.syncLabel.x + ui.syncLabel.w, ui.syncLabel.y + ui.syncLabel.h / 2, ui.syncLabel.w);
+      } else {
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.font = `${Math.round(ui.barH * (options.compact ? .23 : .28))}px "Source Sans 3","Segoe UI",sans-serif`;
+        ctx.fillText(`SYNC ${syncMs} ms`, ui.syncSlider.x + ui.syncSlider.w / 2, ui.syncTextY);
+      }
       ctx.restore();
     }
 
@@ -728,7 +740,7 @@ export function createVideoControlsUI(options = {}) {
         ctx.fillText(stop.rate + 'x', stop.x + stop.w / 2, stop.y + stop.h / 2);
         ctx.restore();
       });
-      else drawLabelBox(ctx, ui.speed, rateLabel, theme.fg, alpha, false);
+      else drawLabelBox(ctx, ui.speed, rateLabel, theme.fg, alpha, false, options.syncLabelLeft ? .69 : .62);
     }
     if (controls.tablet || controls.fullscreen) {
       ctx.save(); ctx.globalAlpha=alpha; ctx.strokeStyle=theme.fg; ctx.lineWidth=Math.max(2,ui.help.h*.06);

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A standalone, customizable 3D book viewer and page-turn system.">
+  <title>Book Studio</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./">Book Studio</a>
+    <nav aria-label="Book views">
+      <button type="button" data-view="spread" aria-pressed="true">Spread</button>
+      <button type="button" data-view="grid" aria-pressed="false">Grid</button>
+    </nav>
+    <div class="stack-picker"><label for="stack-select">Stack</label><select id="stack-select"></select><button id="new-stack" type="button">New stack</button></div>
+    <div class="book-actions">
+      <button type="button" id="previous" aria-label="Previous page">←</button>
+      <span id="page-position" aria-live="polite">Front cover</span>
+      <button type="button" id="next" aria-label="Next page">→</button>
+      <button type="button" id="add-to-stack">Add to stack</button>
+      <button type="button" id="put-away" hidden>Back to books</button>
+    </div>
+  </header>
+  <main>
+    <section class="viewer" aria-label="Interactive 3D books">
+      <canvas id="scene" aria-label="3D books. Click a book to focus it. Click a visible page to turn it. Drag to rotate the model; double-click a page to close the book."></canvas>
+      <p id="notice" class="notice" role="status">One book to start. Click it to edit; drag to rotate; scroll to zoom.</p>
+    </section>
+    <aside class="panel" aria-label="Book setup">
+      <nav class="setup-tabs" role="tablist" aria-label="Book setup areas">
+        <button id="tab-books" type="button" role="tab" aria-selected="false" aria-controls="panel-books" data-setup-tab="books">Books</button>
+        <button id="tab-artwork" type="button" role="tab" aria-selected="true" aria-controls="panel-artwork" data-setup-tab="artwork">Artwork &amp; pages</button>
+        <button id="tab-design" type="button" role="tab" aria-selected="false" aria-controls="panel-design" data-setup-tab="design">Book design</button>
+      </nav>
+      <div id="panel-books" class="setup-tab-panel" role="tabpanel" aria-labelledby="tab-books" data-setup-panel="books" hidden>
+      <details open>
+        <summary>Project</summary>
+        <p class="help">Save this book setup and its source artwork in a local project file. Nothing is uploaded.</p>
+        <div class="project-actions">
+          <button id="save-project" type="button" class="wide">Save project</button>
+          <button id="open-project-button" type="button" class="wide">Open project</button>
+          <input id="open-project" type="file" accept=".bookstudio,application/json" hidden>
+        </div>
+      </details>
+      <details open>
+        <summary>Choose a cover</summary>
+        <p class="help">Choose one book to start. Add copies to build a stack, or create another stack.</p>
+        <div class="color-grid" id="cover-colors" role="group" aria-label="Cover colors"></div>
+        <label>Custom cover color <input id="cover-color" type="color" value="#52677b"></label>
+        <label>Cover edge color <input id="cover-edge-color" type="color" value="#52677b" disabled></label>
+        <label class="check-row"><span>Match cover color</span><input id="cover-edge-match" type="checkbox" checked></label>
+        <p id="stack-count" class="stack-count">1 book in this stack</p>
+        <button id="remove-book" type="button" class="wide">Remove focused book</button>
+      </details>
+      </div>
+      <div id="panel-artwork" class="setup-tab-panel" role="tabpanel" aria-labelledby="tab-artwork" data-setup-panel="artwork">
+      <details open>
+        <summary>Artwork &amp; pages</summary>
+        <p class="help">Start with the interior PDF when you have one. Book Studio reads its page dimensions and uses them to size the book. Add the cover wrap separately; it will fit the interior size and page block.</p>
+        <label class="upload">Choose interior PDF <input id="interior-pdf" type="file" accept="application/pdf,.pdf"></label>
+        <label>PDF layout <select id="pdf-layout"><option value="pages">One PDF page per book page</option><option value="spreads">Split each PDF spread into two pages</option></select></label>
+        <p class="help">Use spread mode when each landscape PDF page contains a left and right page. Those pages can then be rearranged independently.</p>
+        <section id="interior-page-grid" class="interior-page-grid" hidden aria-label="Imported book pages">
+          <h3>Page order <span id="page-grid-count"></span></h3>
+          <p class="help">Drag pages to rearrange the reading order.</p>
+          <div id="page-grid" class="page-grid" role="list"></div>
+        </section>
+        <label class="upload">Choose full cover-wrap PDF <input id="cover-pdf" type="file" accept="application/pdf,.pdf"></label>
+        <p class="help">A cover wrap is one landscape page containing the back, spine, and front. A wrap PDF can set the book dimensions when no interior PDF is loaded.</p>
+        <label>Cover image layout <select id="cover-image-layout"><option value="wrap">Outside wrap only · landscape</option><option value="stacked">Outside wrap above inside spread · portrait sheet</option><option value="inside">Inside-cover spread only · landscape</option></select></label>
+        <label class="upload">Choose cover artwork image <input id="cover-wrap-image" type="file" accept="image/png,image/jpeg,image/webp,image/avif,.png,.jpg,.jpeg,.webp,.avif"></label>
+        <label class="upload">Choose inside-cover spread image <input id="inside-cover-image" type="file" accept="image/png,image/jpeg,image/webp,image/avif,.png,.jpg,.jpeg,.webp,.avif"></label>
+        <label>Image set <select id="image-layout"><option value="reading-order">Full reading-order set</option><option value="pages">Interior pages only</option><option value="front-cover">Front cover only</option></select></label>
+        <label class="check-row"><span>Estimate book width from first image ratio</span><input id="image-size-from-ratio" type="checkbox" checked></label>
+        <p class="help">Images don’t carry a dependable print size. When enabled, the first page image sets the width-to-height proportion and keeps the current height. An interior PDF always takes priority.</p>
+        <label class="upload">Choose cover and page images <input id="artwork" type="file" accept="image/png,image/jpeg,image/webp,image/avif,.png,.jpg,.jpeg,.webp,.avif" multiple></label>
+        <button id="clear-artwork" type="button" class="wide">Clear artwork</button>
+        <p id="print-import-status" class="import-summary" role="status">No print file imported. Choose an interior PDF to set the book’s physical size automatically.</p>
+        <details class="advanced-options">
+          <summary>Advanced print setup</summary>
+          <p class="help">Use these controls when a printer template or production specification calls for a particular box, inset, spine measurement, or render detail.</p>
+          <label>PDF size box <select id="pdf-box"><option value="auto">Auto (TrimBox, then CropBox/MediaBox)</option><option value="trim">TrimBox</option><option value="bleed">BleedBox</option><option value="art">ArtBox</option><option value="crop">CropBox</option><option value="media">MediaBox</option></select></label>
+          <div class="print-insets" aria-label="Manual PDF trim insets in millimeters">
+            <label>Top inset (mm) <input id="inset-top" type="number" min="0" max="100" step="0.1" value="0"></label>
+            <label>Right inset (mm) <input id="inset-right" type="number" min="0" max="100" step="0.1" value="0"></label>
+            <label>Bottom inset (mm) <input id="inset-bottom" type="number" min="0" max="100" step="0.1" value="0"></label>
+            <label>Left inset (mm) <input id="inset-left" type="number" min="0" max="100" step="0.1" value="0"></label>
+          </div>
+          <div class="cover-wrap-options">
+            <label>Wrap direction <select id="cover-direction"><option value="ltr">Back · spine · front</option><option value="rtl">Front · spine · back</option></select></label>
+            <label>Known spine width (mm) <input id="spine-width-mm" type="number" min="0" max="100" step="0.1" value="0"></label>
+          </div>
+          <label class="check-row"><span>Auto-fit spine to page block</span><input id="auto-spine-width" type="checkbox" checked></label>
+          <label class="check-row"><span>Set spine bounds in artwork</span><input id="manual-spine-artwork" type="checkbox"></label>
+          <p class="help">For a continuous wrap with known fold lines, enter the spine’s left and right artwork edges below. Include bleed in the measurements from the printer template. The spine slice scales to fit when the page block changes.</p>
+          <div id="spine-artwork-bounds" class="print-insets" hidden aria-label="Spine artwork edges in percent of image width">
+            <label>Spine left edge (%) <input id="spine-art-left" type="number" min="0.1" max="99.8" step="0.1" value="49.5"></label>
+            <label>Spine right edge (%) <input id="spine-art-right" type="number" min="0.2" max="99.9" step="0.1" value="50.5"></label>
+          </div>
+          <label>Preview render resolution <select id="render-dpi"><option value="150">150 dpi · web preview</option><option value="200" selected>200 dpi · balanced</option><option value="300">300 dpi · sharper</option></select></label>
+        </details>
+        <p class="help">Raster uploads support PNG, JPEG, WebP, and AVIF. Page-only sets begin at page 1. Full reading order is front cover, inside front cover, pages, inside back cover, back cover, then spine. Full-resolution originals stay in your local project; preview textures are optimized for the live book.</p>
+      </details>
+      </div>
+      <div id="panel-design" class="setup-tab-panel" role="tabpanel" aria-labelledby="tab-design" data-setup-panel="design" hidden>
+      <details open>
+        <summary>Book size &amp; binding</summary>
+        <p id="book-size-source" class="size-source">Set a print format, enter dimensions, or import an interior PDF to match its page size.</p>
+        <div class="form-grid">
+          <label>Print format <select id="print-format"><option value="custom">Custom</option><option value="127,203.2">5 × 8 in</option><option value="139.7,215.9">5.5 × 8.5 in</option><option value="152.4,228.6">6 × 9 in</option><option value="177.8,254">7 × 10 in</option><option value="148,210">A5</option><option value="210,297">A4</option><option value="203.2,203.2">8 × 8 in</option></select></label>
+          <label>Units <select id="dimension-units"><option value="mm">Millimeters</option><option value="in">Inches</option></select></label>
+          <label>Width <input id="width" type="number" min="10" max="1000" step="0.1" value="142"></label>
+          <label>Height <input id="height" type="number" min="10" max="1000" step="0.1" value="200"></label>
+          <label>Leaf count <span><input id="sheets" type="number" min="1" max="414" step="1" value="9"></span><small>One leaf is two page faces</small></label>
+          <label>Page thickness <span><input id="page-thickness" type="number" min="0.05" max="3" step="0.01" value="0.15"></span></label>
+          <label>Cover thickness <span><input id="cover-thickness" type="number" min="0.4" max="5" step="0.1" value="2.2"></span></label>
+          <label>Spine construction <select id="spine-type"><option value="sewn">Sewn</option><option value="hollow">Hollow back</option><option value="tube">Tube back · separate liner</option><option value="square">Square</option></select></label>
+          <p class="help">The joint now pinches over a short distance near the spine. Tube back adds a separate flexible liner that nests inward when closed and lifts away from the text block as the book opens.</p>
+        </div>
+        <details class="advanced-options">
+          <summary>Advanced binding geometry</summary>
+          <div class="form-grid">
+            <label>Cover flexibility <span><input id="cover-flex" type="range" min="0" max="1" step="0.01" value="0.22"><output>0.22</output></span></label>
+            <label>Book flexibility <span><input id="book-flex" type="range" min="0" max="1" step="0.01" value="0.25"><output>0.25</output></span></label>
+          <label>Spine rounding <span><input id="spine-round" type="range" min="0" max="1" step="0.01" value="0.55"><output>0.55</output></span></label>
+          <label>Spine lift <span><input id="spine-lift" type="range" min="0" max="1" step="0.01" value="0.35"><output>0.35</output></span></label>
+          <label>Spine mobility <span><input id="spine-mobility" type="range" min="0" max="1" step="0.01" value="0.65"><output>0.65</output></span></label>
+          <label>Joint depth <span><input id="joint-depth" type="range" min="0" max="1" step="0.01" value="0.45"><output>0.45</output></span></label>
+          <label>Joint inset <span><input id="joint-inset" type="number" min="1.5" max="24" step="0.1" value="8"></span></label>
+          <label>Cover overhang <span><input id="overhang" type="number" min="0.5" max="7" step="0.1" value="2.5"></span></label>
+          </div>
+        </details>
+      </details>
+      <details>
+        <summary>Book materials</summary>
+        <p class="help">Book dimensions are physical measurements. Binding, colors, and materials update as you edit them. Camera zoom and rotation stay in place.</p>
+        <label>Cover material <select id="cover-material"><option value="woven">Cloth</option><option value="paper">Paper</option><option value="felt">Felt</option><option value="smooth">Smooth</option></select></label>
+        <label>Cover texture strength <span><input id="cover-strength" type="range" min="0" max="2" step="0.05" value="0.8"><output>0.80</output></span></label>
+        <label>Cover texture scale <span><input id="cover-scale" type="range" min="0.5" max="3" step="0.05" value="1"><output>1.00</output></span></label>
+        <label>Cover ink absorption <span><input id="cover-ink" type="range" min="0" max="1" step="0.05" value="0.9"><output>0.90</output></span></label>
+        <label>Page material <select id="page-material"><option value="paper">Paper</option><option value="woven">Cloth</option><option value="felt">Felt</option><option value="smooth">Smooth</option></select></label>
+        <label>Page texture strength <span><input id="page-strength" type="range" min="0" max="2" step="0.05" value="1"><output>1.00</output></span></label>
+        <label>Page texture scale <span><input id="page-scale" type="range" min="0.5" max="3" step="0.05" value="1"><output>1.00</output></span></label>
+        <label>Page ink absorption <span><input id="page-ink" type="range" min="0" max="1" step="0.05" value="1"><output>1.00</output></span></label>
+        <label>Page color <input id="page-color" type="color" value="#f0eadb"></label>
+      </details>
+      </div>
+    </aside>
+  </main>
+  <script type="module" src="main.mjs"></script>
+</body>
+</html>

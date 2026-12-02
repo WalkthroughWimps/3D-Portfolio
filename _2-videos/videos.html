@@ -18,9 +18,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet">
     <!-- Heading font: Fascinate Inline -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.capis.com/css2?family=Fascinate+Inline&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fascinate+Inline&amp;display=swap" rel="stylesheet">
         <!-- No model-viewer on this page; custom three.js renderer used for exported camera -->
         <!-- runtime-importmap:generated:start -->
     <script type="importmap">
@@ -407,29 +405,6 @@
             document.documentElement.classList.add('videos-boot');
         </script>
         <script type="module" src="videos.js?v=20261023-video-preview-1"></script>
-        <section class="attrib-tests" aria-live="polite" style="margin:16px 24px;display:flex;flex-direction:column;gap:8px;">
-            <p style="margin:0;font-weight:600;">Video page attribution snapshots (remove after checking):</p>
-            <div id="full-attr-video-1"></div>
-            <div id="full-attr-video-2"></div>
-            <div id="full-attr-video-3"></div>
-        </section>
-        <script>
-            document.addEventListener('DOMContentLoaded', () => {
-                if (!window.SiteUtils) return;
-                const keys = [
-                    'test_full_missing_license_url',
-                    'test_full_missing_source_url',
-                    'test_full_with_changes'
-                ];
-                SiteUtils.loadAttributions().then(() => {
-                    keys.forEach((key, index) => {
-                        SiteUtils.renderFullAttributionByKey(`#full-attr-video-${index + 1}`, key, {
-                            missingText: ''
-                        });
-                    });
-                }).catch(() => {});
-            });
-        </script>
 <script type="module">import { loadDebugIfEnabled } from "../debug/debug-loader.js"; loadDebugIfEnabled();</script>
 <script type="module" src="../debug/debug-nav-toggle.js"></script>
     <details class="scene-alternative"><summary>Videos: text and links</summary><div class="scene-alternative-content"><p>Browse the same six video categories without the tablet. These visual previews open in the browser’s video player; portfolio audio uses a separate track.</p><ul><li><a href="../Videos/videos-page/online-classes-hq.webm">Online Classes visual preview</a></li><li><a href="../Videos/videos-page/a-list-videos-hq.webm">A-List Videos visual preview</a></li><li><a href="../Videos/videos-page/news-broadcast-hq.webm">News Broadcast visual preview</a></li><li><a href="../Videos/videos-page/neotube-studios-hq.webm">NeoTube Studios visual preview</a></li><li><a href="../Videos/videos-page/music-videos-hq.webm">Music Videos visual preview</a></li><li><a href="../Videos/videos-page/random-vids-hq.webm">Random Vids visual preview</a></li></ul></div></details>

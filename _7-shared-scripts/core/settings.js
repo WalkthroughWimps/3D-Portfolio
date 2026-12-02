@@ -66,6 +66,18 @@ export function createSettingsStore({ preferences = createPreferences(), target 
       const notesBacking = SETTINGS_FIELDS['about.notes.showBacking'];
       if ((Number.isFinite(version) ? version : 0) < 2 && raw.get(notesBacking.key) === 'false')
         preferences.setItem(notesBacking.key, 'true');
+      if (version < 3) {
+        // Earlier versions saved the stock pod orientations even before Oddio opened.
+        for (const [id, axis] of [['Shuttle', 'X'], ['Transport', 'Y']]) {
+          const horizontal = SETTINGS_FIELDS[`about.odd.addon${id}FlipX`];
+          const vertical = SETTINGS_FIELDS[`about.odd.addon${id}FlipY`];
+          const config = SETTINGS_FIELDS[`about.odd.pod${id}Config`];
+          if (raw.get(horizontal.key) !== 'false' || raw.get(vertical.key) !== 'false' || raw.get(config.key) !== '') continue;
+          const flip = axis === 'X' ? horizontal : vertical;
+          preferences.setItem(flip.key, String(flip.default));
+          if (config.default) preferences.setItem(config.key, config.default);
+        }
+      }
       for (const [path, field] of Object.entries(SETTINGS_FIELDS)) {
         if (field.prop) continue;
         const canonical = field.parse(raw.get(field.key));

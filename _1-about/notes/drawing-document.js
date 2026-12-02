@@ -114,16 +114,32 @@ export function moveSelectionToLayer(doc, selection, layerId) {
   });
   pruneGroups(doc); return true;
 }
-export function duplicateSelection(doc, selection, offset = { x: 20, y: 20 }, scope = null) {
-  const roots = selectionRoots(doc, selection, scope), mapping = new Map(), added = [];
+export function duplicateSelection(doc, selection, offset = { x: 20, y: 20 }, scope = null, { continueSeries = false } = {}) {
+  const roots = selectionRoots(doc, selection, scope), added = [];
+  const names = new Set([...doc.objects, ...doc.groups].map(node => node.name));
+  function copyName(name) {
+    const clean = name.replace(/(?: copy)+$/, '');
+    const base = continueSeries ? clean.replace(/\.\d+$/, '') : clean;
+    const prefix = `${base}.`;
+    let index = 1;
+    for (const used of names) {
+      if (!used?.startsWith(prefix)) continue;
+      const suffix = used.slice(prefix.length);
+      if (/^\d+$/.test(suffix)) index = Math.max(index, Number(suffix) + 1);
+    }
+    let candidate = `${prefix}${index}`;
+    while (names.has(candidate)) candidate = `${prefix}${++index}`;
+    names.add(candidate);
+    return candidate;
+  }
   if (doc.objects.length + doc.objects.filter(s => selection.has(s.id)).length > 300) return selection;
   function copy(node, parentId = null) {
     if (node.kind === 'group') {
-      const group = clone(doc.groups.find(g => g.id === node.id)); group.id = crypto.randomUUID(); mapping.set(node.id, group.id);
-      group.parentId = parentId; group.name += ' copy'; group.order += .5; doc.groups.push(group);
+      const group = clone(doc.groups.find(g => g.id === node.id)); group.id = crypto.randomUUID();
+      group.parentId = parentId; group.name = copyName(group.name); group.order += .5; doc.groups.push(group);
       children(doc, node.layerId, node.id).forEach(child => copy(child, group.id));
     } else {
-      const s = clone(doc.objects.find(s => s.id === node.id)); s.id = crypto.randomUUID(); s.name += ' copy'; s.x += offset.x; s.y += offset.y;
+      const s = clone(doc.objects.find(s => s.id === node.id)); s.id = crypto.randomUUID(); s.name = copyName(s.name); s.x += offset.x; s.y += offset.y;
       s.groupId = parentId; s.order += .5; doc.objects.push(s); added.push(s.id);
     }
   }

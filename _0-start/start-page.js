@@ -9,11 +9,13 @@ import { audioDelaySeconds } from './start/media-calibration.js';
 import { createPowerCat } from './start/power-cat.js';
 import { createStartViewMemory } from './start/view-memory.js';
 import { createModeButtonMotion, sampleMomentaryPress } from './start/button-motion.js';
+import { createMeterMotion } from './start/meter-motion.js';
 import { createControllerAccents, contrastHighlightIntensity } from './start/controller-accents.js';
 import { createSyncComparison, SYNC_NOTES } from './start/sync-comparison.js';
 import { mountStartProjectOverlays } from './start/project-overlays.js';
 import { getSharedSettings } from '../_7-shared-scripts/core/settings.js';
 import { panelViewport } from '../_7-shared-scripts/core/panel-viewport.js';
+import { installViewportFit } from '../_7-shared-scripts/scene/viewport-fit.js';
 import { getSyncOffsetMs, setSyncOffsetMs, snapSyncMs } from '../_7-shared-scripts/global-sync.js';
 import { localPreferences } from '../_7-shared-scripts/local-preferences.js';
 import { createSceneStickyAdapter, createSceneInputOwnership } from '../_7-shared-scripts/sticky-notes/scene-adapter.js';
@@ -23,11 +25,14 @@ import { assetUrl, isLocalDev } from "../_7-shared-scripts/assets-config.js";
 import { loadDebugIfEnabled } from "../debug/debug-loader.js";
 import { getSceneLightingValue, setSceneLightingValue, getLightScaleForValue, MAX_LIGHT_RATIO } from "../_7-shared-scripts/scene-lighting-sync.js";
 import { ensureAudioConsentPrompt, getAudioConsentState, setAudioConsentAllowed, onAudioConsentChange } from "../_7-shared-scripts/audio-consent.js";
-import { applyStartPageMouseControlMode } from "../_7-shared-scripts/shared-glb-mouse-controls.js";
+import { applyStartPageMouseControlMode, transformResetDuration } from "../_7-shared-scripts/shared-glb-mouse-controls.js";
+import { resolveTransformResetEasing } from '../_7-shared-scripts/core/transform-easing.js';
 import {  getStoredPreservePitch, setPreservePitchFlag, playbackRates as SHARED_PLAYBACK_RATES } from "../_7-shared-scripts/shared-video-controls.js";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import {installGlbLoadNotice} from '../js/glb-load-notice.js';
+installGlbLoadNotice(GLTFLoader);
 const isLocalHost = isLocalDev();
 const localReviewParams = new URLSearchParams(window.location.search);
 const isLocalReview = isLocalHost && localReviewParams.get('review') === '1';
@@ -809,8 +814,10 @@ export function mountStartPage({ scope }) {
         let sceneFrameId = 0;
         let sceneDisposed = false;
         let resizeObserver = null;
+        let viewportFit = null;
         scope.defer(() => {
             sceneDisposed = true;
+            viewportFit?.dispose();
             cancelAnimationFrame(sceneFrameId);
             if(pendingMiddleSingleClick){
                 clearTimeout(pendingMiddleSingleClick.timerId);
@@ -843,7 +850,11 @@ export function mountStartPage({ scope }) {
             onInputOwnership: createSceneInputOwnership(() => controls)});
         settingsControllerBridge.stickyAdapter = stickyAdapter;
         let centerOnViewport = Boolean(getSharedSettings().get().start?.centerOnViewport);
-        const modelLocalCenter = new THREE.Vector3();
+        const cabinetLocalCenter = new THREE.Vector3();
+        function getCabinetCenter(model = settingsControllerBridge.model){
+            const center = cabinetLocalCenter.clone();
+            return model ? model.localToWorld(center) : center;
+        }
         const stopCenterSetting = getSharedSettings().subscribe(snapshot => {
             centerOnViewport = Boolean(snapshot.start?.centerOnViewport);
         });
@@ -1174,7 +1185,10 @@ export function mountStartPage({ scope }) {
 
         function updateReadoutEditorPosition(){
             if(!readoutEditState) return;
-            const rect = getProjectedReadoutRect(readoutEditState.target);
+            let rect;
+            applyPanelProjection();
+            try { rect = getProjectedReadoutRect(readoutEditState.target); }
+            finally { if(activeCamera.view?.enabled) activeCamera.clearViewOffset(); }
             if(!rect) return;
             readoutEditor.style.left = `${rect.left}px`;
             readoutEditor.style.top = `${rect.top}px`;
@@ -1570,13 +1584,14 @@ export function mountStartPage({ scope }) {
             });
         }
 
-        const applyBackgroundBrightness = (value) => {
+        const applyBackgroundBrightness = (value = getBackgroundBrightness()) => {
             const v = Math.max(0, Math.min(1, Number(value)));
             if(!Number.isFinite(v)) return;
-            document.documentElement.style.setProperty('--start-overlay-light', String(v));
-            if(bgOverlay){
-                bgOverlay.style.setProperty('--start-overlay-light', String(v));
-            }
+            const lux = getLuxValue();
+            // Keep the dark texture visible at zero and match its original
+            // exposure around 15%. The separate background control trims it.
+            const exposure = lux < .15 ? .72 + .28 * lux / .15 : 1 + .45 * (lux - .15) / .85;
+            bgOverlay?.style.setProperty('--start-pattern-brightness', String(exposure * (.65 + .7 * v)));
         };
 
         const getControllerLightScale = (value) => {
@@ -1589,9 +1604,10 @@ export function mountStartPage({ scope }) {
         const applySceneAppearance = () => {
             if(!lightingTargets) return;
             const brightness = Math.max(0, Math.min(1, getLuxValue()));
+            applyBackgroundBrightness();
             const contrast = Math.max(0, Math.min(1, getContrastValue()));
-            // Brightness owns scene illumination. Contrast owns intentional
-            // highlighted materials; neither control writes the other output.
+            // Brightness drives the scene and background. Contrast controls
+            // the intentional highlights.
             const contrastEase = contrast * contrast * (3 - 2 * contrast);
             const lightScale = getControllerLightScale(brightness);
             lightingTargets.lights.forEach((light) => {
@@ -1853,13 +1869,23 @@ export function mountStartPage({ scope }) {
         const KNOB_SYNC_RANGE = 0.56;
         const controllerButtonNodes = new Map();
         const controllerModeLabelNodes = new Map();
+        const controllerModeLabelStrokeMaterials = new Map();
+        const MODE_LABEL_OFF_INTENSITY = 0.03;
+        const MODE_LABEL_ON_INTENSITY = 1.35;
+        const MODE_LABEL_TRANSITION_MS = 625;
+        const MODE_LABEL_STROKE_OFF = new THREE.Color(0x14202b);
+        let modeLabelLevels = { audio: MODE_LABEL_OFF_INTENSITY, visuals: MODE_LABEL_ON_INTENSITY };
+        let modeLabelTransition = null;
         let audioVisualizationPanel = null;
         let audioVisualizationRotation = null;
+        let meterMotion = null;
         let audioMeterState = null;
         const COLOR_BLACK = new THREE.Color(0x000000);
         const COLOR_BLUE = new THREE.Color(0x238cff);
-        const COLOR_GREEN = new THREE.Color(0x0a7f34);
-        const COLOR_RED = new THREE.Color(0xd5222c);
+        const BUTTON_CYAN = new THREE.Color(0x55ceff);
+        const BUTTON_INK = new THREE.Color(0x061d13);
+        const BUTTON_LIGHT_TEXT = new THREE.Color(0x9ddcff);
+        const COLOR_RED = new THREE.Color(0x77141d);
         const COLOR_TRANSITION_DARK = new THREE.Color(0x260817);
         const momentaryButtonPulses = new Map();
         let saveButtonMotion = { from: 0, target: 0, startedAt: 0, durationMs: 70 };
@@ -1978,7 +2004,7 @@ export function mountStartPage({ scope }) {
             peakLine.style.display = peakFill > 0.001 ? 'block' : 'none';
         }
 
-        function setOwnedNodeAppearance(node, color, emissive, intensity){
+        function setOwnedNodeAppearance(node, color, emissive, intensity, lightIndependent = false){
             if(!node) return;
             node.traverse((mesh) => {
                 if(!mesh?.isMesh || !mesh.material) return;
@@ -1996,9 +2022,93 @@ export function mountStartPage({ scope }) {
                     if(material.color) material.color.copy(color);
                     if(material.emissive) material.emissive.copy(emissive);
                     if('emissiveIntensity' in material) material.emissiveIntensity = intensity;
+                    if(lightIndependent && 'metalness' in material) material.metalness = 1;
                     material.needsUpdate = true;
                 });
             });
+        }
+
+        function addModeLabelStrokes(key){
+            const node = controllerModeLabelNodes.get(key);
+            if(!node?.isMesh || !node.geometry || controllerModeLabelStrokeMaterials.has(key)) return;
+            const geometry = new THREE.EdgesGeometry(node.geometry, 20);
+            if(!geometry.attributes.position?.count){ geometry.dispose(); return; }
+            const material = new THREE.LineBasicMaterial({
+                color: MODE_LABEL_STROKE_OFF,
+                transparent: true,
+                opacity: 0.12,
+                depthTest: true,
+                depthWrite: false,
+                toneMapped: false
+            });
+            const strokes = new THREE.LineSegments(geometry, material);
+            strokes.name = `${node.name}-letter-strokes`;
+            strokes.position.y = 0.00025;
+            strokes.renderOrder = 20;
+            strokes.frustumCulled = false;
+            strokes.raycast = () => {};
+            node.add(strokes);
+            controllerModeLabelStrokeMaterials.set(key, material);
+        }
+
+        function setModeLabelTransition(target, durationMs, animate){
+            if(!animate){
+                modeLabelTransition = null;
+                modeLabelLevels = target === 'audio'
+                    ? { audio: MODE_LABEL_ON_INTENSITY, visuals: MODE_LABEL_OFF_INTENSITY }
+                    : { audio: MODE_LABEL_OFF_INTENSITY, visuals: MODE_LABEL_ON_INTENSITY };
+                return;
+            }
+            modeLabelTransition = {
+                target,
+                startedAt: performance.now(),
+                durationMs: Math.max(1, durationMs),
+                from: { ...modeLabelLevels }
+            };
+        }
+
+        function sampleModeLabelLevels(now, instant){
+            if(instant || !modeLabelTransition){
+                if(instant) modeLabelTransition = null;
+                modeLabelLevels = activeSettingsView === 'audio'
+                    ? { audio: MODE_LABEL_ON_INTENSITY, visuals: MODE_LABEL_OFF_INTENSITY }
+                    : { audio: MODE_LABEL_OFF_INTENSITY, visuals: MODE_LABEL_ON_INTENSITY };
+                return modeLabelLevels;
+            }
+            const transition = modeLabelTransition;
+            const progress = Math.max(0, Math.min(1, (now - transition.startedAt) / transition.durationMs));
+            const smooth = value => { const t = Math.max(0, Math.min(1, value)); return t * t * (3 - 2 * t); };
+            let audio = MODE_LABEL_OFF_INTENSITY;
+            let visuals = MODE_LABEL_OFF_INTENSITY;
+            if(progress < 0.38){
+                const fade = 1 - smooth(progress / 0.38);
+                audio += (transition.from.audio - MODE_LABEL_OFF_INTENSITY) * fade;
+                visuals += (transition.from.visuals - MODE_LABEL_OFF_INTENSITY) * fade;
+            }else if(progress >= 0.52){
+                const fade = smooth((progress - 0.52) / 0.48);
+                if(transition.target === 'audio') audio += (MODE_LABEL_ON_INTENSITY - MODE_LABEL_OFF_INTENSITY) * fade;
+                else visuals += (MODE_LABEL_ON_INTENSITY - MODE_LABEL_OFF_INTENSITY) * fade;
+            }
+            modeLabelLevels = { audio, visuals };
+            if(progress >= 1){
+                modeLabelLevels = transition.target === 'audio'
+                    ? { audio: MODE_LABEL_ON_INTENSITY, visuals: MODE_LABEL_OFF_INTENSITY }
+                    : { audio: MODE_LABEL_OFF_INTENSITY, visuals: MODE_LABEL_ON_INTENSITY };
+                modeLabelTransition = null;
+            }
+            return modeLabelLevels;
+        }
+
+        function applyModeLabelAppearance(key, node, level, glowScale){
+            setOwnedNodeAppearance(node, COLOR_BLACK, COLOR_BLUE, level * glowScale);
+            const strokes = controllerModeLabelStrokeMaterials.get(key);
+            if(!strokes) return;
+            const levelStrength = Math.max(0, Math.min(1, (level - MODE_LABEL_OFF_INTENSITY)
+                / (MODE_LABEL_ON_INTENSITY - MODE_LABEL_OFF_INTENSITY)));
+            const contrastStrength = Math.max(0, Math.min(1, glowScale / 0.95));
+            const strength = levelStrength * contrastStrength;
+            strokes.color.copy(MODE_LABEL_STROKE_OFF).lerp(COLOR_BLUE, strength);
+            strokes.opacity = 0.12 + 0.48 * strength;
         }
 
         function getButtonBodyColor(pressedAmount){
@@ -2006,21 +2116,26 @@ export function mountStartPage({ scope }) {
             const t = Math.pow(progress, 1.35);
             const inverse = 1 - t;
             return new THREE.Color(
-                (inverse * inverse * COLOR_RED.r) + (2 * inverse * t * COLOR_TRANSITION_DARK.r) + (t * t * COLOR_BLUE.r),
-                (inverse * inverse * COLOR_RED.g) + (2 * inverse * t * COLOR_TRANSITION_DARK.g) + (t * t * COLOR_BLUE.g),
-                (inverse * inverse * COLOR_RED.b) + (2 * inverse * t * COLOR_TRANSITION_DARK.b) + (t * t * COLOR_BLUE.b)
+                (inverse * inverse * COLOR_RED.r) + (2 * inverse * t * COLOR_TRANSITION_DARK.r) + (t * t * BUTTON_CYAN.r),
+                (inverse * inverse * COLOR_RED.g) + (2 * inverse * t * COLOR_TRANSITION_DARK.g) + (t * t * BUTTON_CYAN.g),
+                (inverse * inverse * COLOR_RED.b) + (2 * inverse * t * COLOR_TRANSITION_DARK.b) + (t * t * BUTTON_CYAN.b)
             );
         }
 
         function applyButtonState(body, text, pressedAmount, glowScale){
             const pressed = Math.max(0, Math.min(1, pressedAmount));
             const bodyColor = getButtonBodyColor(pressed);
-            const textColor = COLOR_BLUE.clone().lerp(COLOR_GREEN, pressed);
-            const glowProgress = Math.pow(pressed, 2.2);
-            const bodyIntensity = (0.2 + (2.2 - 0.2) * glowProgress) * glowScale;
-            const textIntensity = (1.35 + (0.15 - 1.35) * pressed) * glowScale;
-            setOwnedNodeAppearance(body, bodyColor, bodyColor, bodyIntensity);
-            setOwnedNodeAppearance(text, textColor, textColor, textIntensity);
+            const strength = (glowScale - .15) / .8;
+            const faceIntensity = .76 + .24 * strength;
+            const lightInkIntensity = .9 + .10 * strength;
+            const luminance = color => .2126 * color.r + .7152 * color.g + .0722 * color.b;
+            const face = luminance(bodyColor) * faceIntensity;
+            const dark = (face + .05) / (luminance(BUTTON_INK) + .05);
+            const light = (luminance(BUTTON_LIGHT_TEXT) * lightInkIntensity + .05) / (face + .05);
+            // Choose the stronger ink through the color transition too.
+            setOwnedNodeAppearance(body, COLOR_BLACK, bodyColor, faceIntensity, true);
+            setOwnedNodeAppearance(text, COLOR_BLACK, dark >= light ? BUTTON_INK : BUTTON_LIGHT_TEXT,
+                dark >= light ? 1 : lightInkIntensity, true);
         }
 
         function matchAudioPanelBackToController(panelNode, controllerNode){
@@ -2103,18 +2218,14 @@ export function mountStartPage({ scope }) {
             const releasedY = -0.03530;
             const audioBody = controllerButtonNodes.get('audioBody');
             const visualsBody = controllerButtonNodes.get('visualsBody');
-            const modeProgress = controllerFlow.animationAllowed === false
-                ? (activeSettingsView === 'audio' ? 1 : 0)
-                : (uiAction && clip
-                    ? Math.max(0, Math.min(1, uiAction.time / Math.max(0.0001, clip.duration)))
-                    : (activeSettingsView === 'audio' ? 1 : 0));
             const now = performance.now();
             const instant = controllerFlow.animationAllowed === false || getSharedSettings().get().accessibility.reducedMotion;
+            const labelLevels = sampleModeLabelLevels(now, instant);
             const buttonAmounts = modeButtonMotion.sample(now, instant);
             if(audioVisualizationPanel){
-                if(audioVisualizationRotation && clip){
-                    const rotation = audioVisualizationRotation.evaluate(modeProgress * clip.duration);
-                    audioVisualizationPanel.quaternion.fromArray(rotation);
+                if(audioVisualizationRotation && meterMotion){
+                    if(instant) meterMotion.select(activeSettingsView, true);
+                    audioVisualizationPanel.quaternion.fromArray(audioVisualizationRotation.evaluate(meterMotion.time)).normalize();
                 }
                 audioVisualizationPanel.visible = true;
             }
@@ -2125,12 +2236,10 @@ export function mountStartPage({ scope }) {
             applyMomentaryButtonState('save', glowScale, now);
             applyMomentaryButtonState('reset', glowScale, now);
 
-            const audioLabelIntensity = (0.03 + 1.32 * modeProgress) * glowScale;
-            const visualsLabelIntensity = (0.03 + 1.32 * (1 - modeProgress)) * glowScale;
-            setOwnedNodeAppearance(controllerModeLabelNodes.get('audioSync'), COLOR_BLACK, COLOR_BLUE, audioLabelIntensity);
-            setOwnedNodeAppearance(controllerModeLabelNodes.get('volume'), COLOR_BLACK, COLOR_BLUE, audioLabelIntensity);
-            setOwnedNodeAppearance(controllerModeLabelNodes.get('contrast'), COLOR_BLACK, COLOR_BLUE, visualsLabelIntensity);
-            setOwnedNodeAppearance(controllerModeLabelNodes.get('brightness'), COLOR_BLACK, COLOR_BLUE, visualsLabelIntensity);
+            applyModeLabelAppearance('audioSync', controllerModeLabelNodes.get('audioSync'), labelLevels.audio, glowScale);
+            applyModeLabelAppearance('volume', controllerModeLabelNodes.get('volume'), labelLevels.audio, glowScale);
+            applyModeLabelAppearance('contrast', controllerModeLabelNodes.get('contrast'), labelLevels.visuals, glowScale);
+            applyModeLabelAppearance('brightness', controllerModeLabelNodes.get('brightness'), labelLevels.visuals, glowScale);
         }
 
         function pulseMomentaryButton(kind){
@@ -2193,27 +2302,24 @@ export function mountStartPage({ scope }) {
         let lastRightClickTime = 0;
         let settledDefaultTarget = null;
         let settledDefaultDirection = null;
-        let settledModelQuaternion = null;
+        let rotationReset = null;
         let pendingMiddleSingleClick = null;
         let knobDragState = null;
         let arrowPointerState = null;
         function captureSettledDefault(){
             if(!controls || !activeCamera) return;
-            settledDefaultTarget = controls.target.clone();
-            settledDefaultDirection = activeCamera.position.clone().sub(controls.target).normalize();
-            const model = settingsControllerBridge.model;
-            settledModelQuaternion = controllerEntrance && model === controllerEntrance.model
-                ? new THREE.Quaternion().setFromEuler(controllerEntrance.homeRotation)
-                : model?.quaternion.clone() || null;
+            settledDefaultTarget = getCabinetCenter();
+            settledDefaultDirection = new THREE.Vector3(...CAMERA_ANIM_POS.at(-1)).sub(settledDefaultTarget).normalize();
         }
         rememberCurrentView = (force = false) => {
             if(!cameraViewReady || introActive || !controls || !activeCamera || !settingsControllerBridge.model?.visible) return;
-            if(!force && (cameraTween || focusAnim || controllerEntrance)) return;
+            if(!force && (cameraTween || focusAnim || controllerEntrance || rotationReset)) return;
             viewMemory.record({ version: 1, position: activeCamera.position.toArray(),
                 quaternion: activeCamera.quaternion.toArray(), up: activeCamera.up.toArray(),
                 target: controls.target.toArray(), zoom: activeCamera.zoom, fov: activeCamera.fov,
                 minDistance: controls.minDistance, maxDistance: controls.maxDistance,
-                mode: activeSettingsView, presentation: document.body.classList.contains('start-entry-active') ? 'text' : '3d'
+                mode: activeSettingsView, presentation: document.body.classList.contains('start-entry-active') ? 'text' : '3d',
+                cabinetPivot: true
             }, performance.now(), force);
         };
         const CAMERA_ANIM_POS = [
@@ -2297,11 +2403,12 @@ export function mountStartPage({ scope }) {
             uiAction.time = clip && requestedTime >= clip.duration
                 ? Math.max(0, clip.duration - 1e-4)
                 : requestedTime;
-            uiMixer.setTime(uiAction.time);
             if(emissiveAction){
                 emissiveAction.paused = true;
                 emissiveAction.time = uiAction.time;
             }
+            // Evaluate the assigned action times without resetting them.
+            uiMixer.update(0);
             if(emissiveStrengthBindings.length){
                 const t = uiAction.time;
                 emissiveStrengthBindings.forEach((binding) => {
@@ -2327,12 +2434,7 @@ export function mountStartPage({ scope }) {
         function syncControlsToCamera(model){
             if(!controls || !activeCamera) return;
             logCamEvent('syncControlsToCamera()');
-            let center = new THREE.Vector3(0, 0, 0);
-            if(model){
-                const bounds = new THREE.Box3().setFromObject(model);
-                center = bounds.getCenter(new THREE.Vector3());
-            }
-            controls.target.copy(center);
+            controls.target.copy(getCabinetCenter(model));
             controls.update();
         }
 
@@ -2459,8 +2561,7 @@ export function mountStartPage({ scope }) {
             }
             const model = settingsControllerBridge.model;
             const target = controllerEntrance?.homeCenter?.clone() || (model
-                ? new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3())
-                : controls.target.clone());
+                ? getCabinetCenter(model) : controls.target.clone());
             cameraTween = {
                 frame: 0,
                 transition: createCameraTransition(activeCamera, controls, CAMERA_ANIM_POS, CAMERA_ANIM_ROT,
@@ -2535,9 +2636,7 @@ export function mountStartPage({ scope }) {
             }
             const finalPos = activeCamera.position.clone();
             const finalQuat = activeCamera.quaternion.clone();
-            const center = model
-                ? new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3())
-                : new THREE.Vector3(0, 0, 0);
+            const center = getCabinetCenter(model);
             createOrbitControls(activeCamera);
             controls.enabled = false;
             controls.enableRotate = true;
@@ -2562,9 +2661,9 @@ export function mountStartPage({ scope }) {
             const { triggerEmissive = true } = options;
             const desiredTime = frameToTime(frame);
             if(Math.abs(uiAction.time - desiredTime) <= FRAME_EPSILON){
-                if(jumpBackFrame !== null){
-                    setFrame(jumpBackFrame);
-                }
+                targetTime = null;
+                animationJumpBackFrame = null;
+                setFrame(jumpBackFrame ?? frame);
                 return;
             }
             const dir = desiredTime < uiAction.time ? -1 : 1;
@@ -2596,6 +2695,12 @@ export function mountStartPage({ scope }) {
                 stopHeldArrowKey();
                 arrowPointerState?.cancelRepeat?.();
             }
+            const animateLabels = modeChanged && !instant && !introActive && triggerEmissive
+                && controllerFlow.animationAllowed !== false && !getSharedSettings().get().accessibility.reducedMotion;
+            if(modeChanged){
+                const labelDurationMs = MODE_LABEL_TRANSITION_MS / Math.max(0.05, uiAnimTuning.speed || 1);
+                setModeLabelTransition(nextMode, labelDurationMs, animateLabels);
+            }
             if(nextMode !== activeSettingsView && !instant && !introActive
                 && controllerFlow.animationAllowed !== false && !getSharedSettings().get().accessibility.reducedMotion){
                 const constraints = settingsControllerBridge.knobConstraints;
@@ -2614,6 +2719,8 @@ export function mountStartPage({ scope }) {
             modeButtonMotion.select(nextMode, performance.now(), instant || introActive || !triggerEmissive
                 || controllerFlow.animationAllowed === false || getSharedSettings().get().accessibility.reducedMotion);
             activeSettingsView = nextMode;
+            meterMotion?.select(nextMode, instant || introActive || controllerFlow.animationAllowed === false
+                || getSharedSettings().get().accessibility.reducedMotion);
             controllerFlow.hoverHint = '';
             const targetFrame = nextMode === 'audio' ? AUDIO_FRAME : VISUALS_FRAME;
             const started = !isAtFrame(targetFrame);
@@ -2664,6 +2771,12 @@ export function mountStartPage({ scope }) {
                 controls.maxDistance = rememberedStartView.maxDistance;
                 controls.target.fromArray(rememberedStartView.target);
                 activeCamera.position.fromArray(rememberedStartView.position);
+                if(!rememberedStartView.cabinetPivot){
+                    const center = getCabinetCenter();
+                    // Migrate the old focus once, keeping its angle and distance.
+                    activeCamera.position.add(center.clone().sub(controls.target));
+                    controls.target.copy(center);
+                }
                 activeCamera.quaternion.fromArray(rememberedStartView.quaternion).normalize();
                 activeCamera.zoom = rememberedStartView.zoom;
                 activeCamera.fov = rememberedStartView.fov;
@@ -2685,6 +2798,8 @@ export function mountStartPage({ scope }) {
 
         let lastWidth = 0;
         let lastHeight = 0;
+        let authoredCameraAspect = 0;
+        const narrowStage = matchMedia('(max-width:650px)');
         function resizeScene(){
             const rect = settingsControllerScene.getBoundingClientRect();
             const maxDimension = 1200;
@@ -2719,7 +2834,7 @@ export function mountStartPage({ scope }) {
             activeCamera.near = Math.max(0.01, distance / 100);
             activeCamera.far = distance * 100;
             activeCamera.updateProjectionMatrix();
-            controls.target.copy(center);
+            controls.target.copy(getCabinetCenter(model));
             controls.update();
         }
 
@@ -2886,6 +3001,54 @@ export function mountStartPage({ scope }) {
             return texture;
         }
 
+        function placeCabinetOrbit(pivot, toY, spherical){
+            const sightline = activeCamera.position.clone().sub(pivot).negate().normalize()
+                .applyQuaternion(activeCamera.quaternion.clone().invert());
+            const sightlineHeight = Math.hypot(sightline.y, sightline.z);
+            const pitchBias = Math.atan2(sightline.y, -sightline.z);
+            const poleMargin = Math.acos(sightlineHeight * Math.cos(Math.abs(pitchBias) + .01));
+            spherical.phi = THREE.MathUtils.clamp(spherical.phi, poleMargin, Math.PI - poleMargin);
+            const offset = new THREE.Vector3().setFromSpherical(spherical);
+            // Keep the cabinet at the same point in the picture after a pan
+            // or face focus, while keeping the camera's up direction fixed.
+            const worldRay = offset.clone().negate().normalize();
+            const pitch = Math.asin(THREE.MathUtils.clamp(worldRay.y / sightlineHeight, -1, 1)) - pitchBias;
+            const pitched = sightline.applyAxisAngle(new THREE.Vector3(1, 0, 0), pitch);
+            const yaw = Math.atan2(worldRay.x, worldRay.z) - Math.atan2(pitched.x, pitched.z);
+            const distance = activeCamera.position.distanceTo(controls.target);
+            const fromY = toY.invert();
+            const forward = new THREE.Vector3(0, 0, -1)
+                .applyEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')).applyQuaternion(fromY);
+            activeCamera.position.copy(offset.applyQuaternion(fromY)).add(pivot);
+            controls.target.copy(activeCamera.position).addScaledVector(forward, distance);
+            controls.update();
+        }
+
+        function resetCabinetRotation(){
+            const from = activeCamera.position.clone().sub(getCabinetCenter()).normalize();
+            rotationReset = {
+                from, turn: new THREE.Quaternion().setFromUnitVectors(from, settledDefaultDirection),
+                startedAt: performance.now(), duration: transformResetDuration('rotation', 520),
+                easing: getSharedSettings().get().interaction.rotationResetEasing
+            };
+            stepRotationReset();
+        }
+
+        function stepRotationReset(){
+            if(!rotationReset) return;
+            const { from, turn, startedAt, duration, easing } = rotationReset;
+            const progress = duration && transformResetDuration('rotation', 520)
+                ? Math.min(1, (performance.now() - startedAt) / duration) : 1;
+            const direction = from.clone().applyQuaternion(new THREE.Quaternion().slerp(turn,
+                resolveTransformResetEasing(easing, progress)));
+            const pivot = getCabinetCenter();
+            const toY = new THREE.Quaternion().setFromUnitVectors(activeCamera.up.clone().normalize(), new THREE.Vector3(0, 1, 0));
+            const spherical = new THREE.Spherical().setFromVector3(direction.applyQuaternion(toY));
+            spherical.radius = activeCamera.position.distanceTo(pivot);
+            placeCabinetOrbit(pivot, toY, spherical);
+            if(progress === 1) rotationReset = null;
+        }
+
         function animate(){
             if(sceneDisposed || scope.signal.aborted || suspended || projectOverlayOpen){ sceneFrameId = 0; return; }
             updateReadoutEditorPosition();
@@ -2900,6 +3063,7 @@ export function mountStartPage({ scope }) {
             if(controls && controls.enabled && !cameraTween){
                 controls.update();
             }
+            stepRotationReset();
             const delta = clock.getDelta();
             if(controllerEntrance){
                 const { model, homePosition, homeScale, homeRotation, startedAt, durationMs } = controllerEntrance;
@@ -2935,7 +3099,7 @@ export function mountStartPage({ scope }) {
                             emissiveAction.setEffectiveTimeScale(1);
                         }
                         targetTime = null;
-                        uiMixer.setTime(uiAction.time);
+                        uiMixer.update(0);
                         if(animationJumpBackFrame !== null){
                             setFrame(animationJumpBackFrame);
                             animationJumpBackFrame = null;
@@ -2966,6 +3130,7 @@ export function mountStartPage({ scope }) {
                     cameraMixer.update(delta);
                 }
             }
+            meterMotion?.advance(delta, uiAnimTuning.speed);
             applyModeButtonAppearance();
             if(emissiveStrengthBindings.length){
                 const t = uiAction?.time ?? 0;
@@ -3088,40 +3253,41 @@ enabled: ${!!cameraAction?.enabled}`;
 
         function applyPanelProjection(){
             if(activeCamera.view?.enabled) activeCamera.clearViewOffset();
-            const withWorkRail = target => {
-                const space = panelViewport(target);
-                const rect = target.getBoundingClientRect();
+            const canvasAspect = lastWidth / lastHeight;
+            if(activeCamera.isPerspectiveCamera && Math.abs(activeCamera.aspect - canvasAspect) > 1e-4){
+                activeCamera.aspect = canvasAspect;
+                activeCamera.updateProjectionMatrix();
+            }
+            const rect = settingsControllerCanvas.getBoundingClientRect();
+            const space = panelViewport(settingsControllerCanvas);
+            let left = space.left;
+            if(!centerOnViewport && !narrowStage.matches){
                 const rail = startControllerOverview.getBoundingClientRect();
-                if(startControllerOverview.hidden || !rail.width || !rail.height) return space;
-                if(rail.width < rect.width * .65){
-                    const left = Math.min(space.right, Math.max(space.left, rail.right - rect.left));
-                    return { ...space, left, offsetX: (space.width - left - space.right) / 2 };
-                }
-                const coveredTop = Math.max(0, Math.min(rect.height * .5, rail.bottom - rect.top));
-                return { ...space, offsetY: -coveredTop / 2 };
-            };
-            const panelSpace = withWorkRail(settingsControllerCanvas);
-            let projectionX = panelSpace.offsetX * lastWidth / Math.max(1, panelSpace.width);
-            const projectionY = panelSpace.offsetY || 0;
-            if(centerOnViewport && settingsControllerBridge.model){
-                const rect = settingsControllerCanvas.getBoundingClientRect();
-                const pageSpace = withWorkRail(document.documentElement);
-                const modelCenter = settingsControllerBridge.model.localToWorld(modelLocalCenter.clone());
-                activeCamera.updateMatrixWorld(true);
-                const ndc = modelCenter.project(activeCamera);
-                const desiredX = THREE.MathUtils.clamp(((pageSpace.left + pageSpace.right) * 0.5 - rect.left) / Math.max(1, rect.width), 0.1, 0.9) * 2 - 1;
-                if(Number.isFinite(ndc.x)){
-                    projectionX = (ndc.x - desiredX) * lastWidth / 2;
+                if(!startControllerOverview.hidden && rail.width && rail.bottom > rect.top && rail.top < rect.bottom){
+                    left = Math.min(space.right, Math.max(left, rail.right - rect.left));
                 }
             }
-            if(projectionX || projectionY){
+            const centerX = centerOnViewport && !narrowStage.matches ? (rect.left + rect.right - innerWidth) / 2 : 0;
+            const centerY = centerOnViewport && !narrowStage.matches ? (rect.top + rect.bottom - innerHeight) / 2 : 0;
+            const projectionX = (centerX + (space.width - left - space.right) / 2) * lastWidth / Math.max(1, rect.width);
+            const projectionY = centerY * lastHeight / Math.max(1, rect.height);
+            // The mobile stage can be tall and narrow. Widen the camera crop
+            // without modifying the saved orbit, zoom or camera distance.
+            const narrowScale = narrowStage.matches ? Math.min(1, lastWidth / (lastHeight * .96)) : 1;
+            // A canvas narrower than the authored frame zooms out uniformly so the
+            // authored width still fits, instead of cropping or squashing the model.
+            const fitScale = authoredCameraAspect ? Math.min(1, canvasAspect / authoredCameraAspect) : 1;
+            const scale = Math.min(narrowScale, fitScale);
+            if(projectionX || projectionY || scale < 1){
                 // PerspectiveCamera.setViewOffset assigns aspect = fullWidth / fullHeight.
                 // Match the current camera aspect and use a full-size crop so the
                 // panels shift the projection without changing its scale or shape.
                 const fullWidth = activeCamera.isPerspectiveCamera
                     ? activeCamera.aspect * lastHeight : lastWidth;
-                const offsetX = projectionX * fullWidth / lastWidth;
-                activeCamera.setViewOffset(fullWidth, lastHeight, offsetX, projectionY, fullWidth, lastHeight);
+                const cropWidth = fullWidth / scale, cropHeight = lastHeight / scale;
+                const offsetX = (fullWidth - cropWidth) / 2 + projectionX * cropWidth / lastWidth;
+                const offsetY = (lastHeight - cropHeight) / 2 + projectionY / scale;
+                activeCamera.setViewOffset(fullWidth, lastHeight, offsetX, offsetY, cropWidth, cropHeight);
             }
         }
 
@@ -3129,6 +3295,7 @@ enabled: ${!!cameraAction?.enabled}`;
             if(lastWidth < 2 || lastHeight < 2) return;
             powerCat?.update();
             applyPanelProjection();
+            viewportFit?.update();
             stickyAdapter.update();
             renderer.setViewport(0, 0, lastWidth, lastHeight);
             renderer.setScissor(0, 0, lastWidth, lastHeight);
@@ -3151,6 +3318,10 @@ enabled: ${!!cameraAction?.enabled}`;
         bindAnimTuningControls({ animTuning, uiAnimTuning, resetCustomCameraAnimation, updateUiAnimationSpeed });
         resizeObserver = new ResizeObserver(resizeScene);
         resizeObserver.observe(settingsControllerScene);
+        // Start fits its authored 16:9 frame in applyPanelProjection; the shared
+        // fit adds stretch protection and the glide between sizes.
+        viewportFit = installViewportFit({ canvas: settingsControllerCanvas, getCamera: () => activeCamera,
+            render: () => { if(sceneDisposed || !sceneFrameId) return; resizeScene(); renderScene(); } });
         listen(window, 'resize', resizeScene);
         listen(window, 'orientationchange', resizeScene);
         let scenePauseStartedAt = null;
@@ -3165,6 +3336,7 @@ enabled: ${!!cameraAction?.enabled}`;
             if(sceneDisposed || sceneFrameId || suspended || projectOverlayOpen) return;
             if(scenePauseStartedAt !== null){
                 const pausedMs = performance.now() - scenePauseStartedAt;
+                if(rotationReset) rotationReset.startedAt += pausedMs;
                 if(controllerEntrance) controllerEntrance.startedAt += pausedMs;
                 if(focusAnim) focusAnim.startTime += pausedMs;
                 cameraTween?.transition.shiftStartTime(pausedMs);
@@ -3185,9 +3357,34 @@ enabled: ${!!cameraAction?.enabled}`;
             controllerModelLoaded = true;
             const model = gltf.scene;
             if(!model) return;
+            // The etched info labels sit on light panels. Use the controller's
+            // deep blue ink instead of the authored bright green so they stay
+            // legible as scene brightness and contrast change.
+            model.traverse((node) => {
+                if(!node.isMesh || !node.material) return;
+                const materials = Array.isArray(node.material) ? node.material : [node.material];
+                materials.forEach((material) => {
+                    if(!/^txt-info-panels(?:[._-]|$)/i.test(material?.name || '')) return;
+                    material.color?.set('#203747');
+                    material.emissive?.set('#203747');
+                    material.needsUpdate = true;
+                });
+            });
             scene.add(model);
             model.updateMatrixWorld(true);
-            model.worldToLocal(new THREE.Box3().setFromObject(model).getCenter(modelLocalCenter));
+            const cabinetBounds = new THREE.Box3();
+            const toLocal = model.matrixWorld.clone().invert();
+            // The direct case panels have no moving controls or authored helpers.
+            const cabinet = model.getObjectByName('controller-box');
+            for(const mesh of cabinet?.children || []){
+                if(!mesh.isMesh || !/^(Red wood|Black matte metal)$/i.test(mesh.material?.name)) continue;
+                mesh.geometry.computeBoundingBox();
+                const transform = toLocal.clone().multiply(mesh.matrixWorld);
+                cabinetBounds.union(mesh.geometry.boundingBox.clone().applyMatrix4(transform));
+            }
+            if(cabinetBounds.isEmpty()){
+                model.worldToLocal(new THREE.Box3().setFromObject(model).getCenter(cabinetLocalCenter));
+            }else cabinetBounds.getCenter(cabinetLocalCenter);
             // The first question is intentionally outside the controller. The
             // controller itself appears only after that choice.
             model.visible = false;
@@ -3214,6 +3411,7 @@ enabled: ${!!cameraAction?.enabled}`;
             controllerModeLabelNodes.set('volume', nodeByName('txt-volume'));
             controllerModeLabelNodes.set('contrast', nodeByName('txt-contrast'));
             controllerModeLabelNodes.set('brightness', nodeByName('txt-brightness'));
+            for(const key of ['audioSync', 'volume', 'contrast', 'brightness']) addModeLabelStrokes(key);
             loadEmissiveExclusions();
             loadEmissiveScales();
 
@@ -3361,9 +3559,11 @@ enabled: ${!!cameraAction?.enabled}`;
                 setUserCameraControlsEnabled(false);
                 usesGltfCamera = true;
                 if(activeCamera && activeCamera.isPerspectiveCamera){
-                    if(!Number.isFinite(activeCamera.aspect) || activeCamera.aspect <= 0){
-                        activeCamera.aspect = lastWidth && lastHeight ? (lastWidth / lastHeight) : 1;
-                    }
+                    // The GLB camera carries its authored frame shape (16:9). Keep it only
+                    // as the framing to fit; the projection must match the canvas so the
+                    // model is never stretched or squashed.
+                    authoredCameraAspect = Number.isFinite(activeCamera.aspect) && activeCamera.aspect > 0 ? activeCamera.aspect : 0;
+                    activeCamera.aspect = lastWidth && lastHeight ? (lastWidth / lastHeight) : 1;
                     activeCamera.updateProjectionMatrix();
                 }
                 activeCamera.updateMatrixWorld(true);
@@ -3464,6 +3664,10 @@ enabled: ${!!cameraAction?.enabled}`;
                     return name.startsWith('vol-meter-flip.') && name.endsWith('.quaternion');
                 });
                 audioVisualizationRotation = audioPanelTrack?.createInterpolant?.() || null;
+                if(audioPanelTrack) {
+                    meterMotion = createMeterMotion(uiClip.duration, audioPanelTrack.times[0]);
+                    meterMotion.select(activeSettingsView, true);
+                }
                 uiAction = uiMixer.clipAction(uiClip);
                 uiAction.clampWhenFinished = true;
                 uiAction.setLoop(THREE.LoopOnce, 1);
@@ -3858,17 +4062,14 @@ enabled: ${!!cameraAction?.enabled}`;
         function rotateCameraFromPointerDelta(deltaX, deltaY){
             if(!controls || !activeCamera) return;
             const height = Math.max(1, settingsControllerCanvas.clientHeight);
-            const offset = activeCamera.position.clone().sub(controls.target);
+            const pivot = getCabinetCenter();
+            const toY = new THREE.Quaternion().setFromUnitVectors(activeCamera.up.clone().normalize(), new THREE.Vector3(0, 1, 0));
+            const offset = activeCamera.position.clone().sub(pivot).applyQuaternion(toY);
             const spherical = new THREE.Spherical().setFromVector3(offset);
             const speed = Number.isFinite(controls.rotateSpeed) ? controls.rotateSpeed : 1;
             spherical.theta -= (2 * Math.PI * deltaX / height) * speed;
             spherical.phi -= (2 * Math.PI * deltaY / height) * speed;
-            spherical.phi = Math.max(0.01, Math.min(Math.PI - 0.01, spherical.phi));
-            offset.setFromSpherical(spherical);
-            activeCamera.position.copy(controls.target).add(offset);
-            activeCamera.lookAt(controls.target);
-            activeCamera.updateMatrixWorld(true);
-            controls.update();
+            placeCabinetOrbit(pivot, toY, spherical);
         }
 
         function applyArrowStep(action, coarse = false, repeating = false, source = 'arrow-step'){
@@ -3985,6 +4186,7 @@ enabled: ${!!cameraAction?.enabled}`;
 
         function handlePointerDown(event){
             if(event.button !== 0 && event.button !== 1 && event.button !== 2) return;
+            rotationReset = null;
             const rect = settingsControllerCanvas.getBoundingClientRect();
             if(rect.width === 0 || rect.height === 0) return;
             const hits = getPointerHits(event.clientX, event.clientY);
@@ -4008,8 +4210,11 @@ enabled: ${!!cameraAction?.enabled}`;
                 return;
             }
             if(event.button === 0 && powerCat?.busy) return;
-            if(event.button === 2 && !introActive && controls?.enabled && targetTime === null){
-                rightPointerState = { at: performance.now(), x: event.clientX, y: event.clientY, moved: 0 };
+            if(event.button === 2 && !introActive && controls?.enabled){
+                rightPointerState = { pointerId: event.pointerId, at: performance.now(), x: event.clientX, y: event.clientY, moved: 0 };
+                try{ settingsControllerCanvas.setPointerCapture(event.pointerId); }catch{}
+                event.preventDefault();
+                event.stopImmediatePropagation();
             }
             if(event.button === 1){
                 if(introActive || !controls || !controls.enabled) return;
@@ -4104,7 +4309,6 @@ enabled: ${!!cameraAction?.enabled}`;
                 event.stopPropagation();
                 return;
             }
-            // A right-button drag away from an arrow remains owned by OrbitControls.
             if(event.button === 2) return;
             if(event.button === 0 && controls){
                 // A nearby rail's generous grab area must never steal a press
@@ -4176,10 +4380,16 @@ enabled: ${!!cameraAction?.enabled}`;
         }
 
         function handlePointerMove(event){
-            if(rightPointerState){
-                rightPointerState.moved += Math.hypot(event.clientX-rightPointerState.x, event.clientY-rightPointerState.y);
+            if(rightPointerState?.pointerId === event.pointerId){
+                const dx = event.clientX - rightPointerState.x, dy = event.clientY - rightPointerState.y;
+                rightPointerState.moved += Math.hypot(dx, dy);
                 rightPointerState.x = event.clientX;
                 rightPointerState.y = event.clientY;
+                if(!arrowPointerState && (event.buttons & 2)){
+                    if(dx || dy) rotateCameraFromPointerDelta(dx, dy);
+                    event.preventDefault();
+                    return;
+                }
             }
             if(arrowPointerState && event.pointerId === arrowPointerState.pointerId){
                 arrowPointerState.moved = Math.max(
@@ -4247,7 +4457,7 @@ enabled: ${!!cameraAction?.enabled}`;
                 rightPointerState = null;
                 return;
             }
-            if(event.button === 2 && rightPointerState){
+            if(event.button === 2 && rightPointerState?.pointerId === event.pointerId){
                 const now = performance.now();
                 const state = rightPointerState;
                 rightPointerState = null;
@@ -4256,13 +4466,8 @@ enabled: ${!!cameraAction?.enabled}`;
                         const damping = controls.enableDamping;
                         controls.enableDamping = false;
                         controls.update();
-                        const distance = activeCamera.position.distanceTo(controls.target);
-                        activeCamera.position.copy(controls.target).addScaledVector(settledDefaultDirection, distance);
-                        if(settledModelQuaternion && settingsControllerBridge.model){
-                            settingsControllerBridge.model.quaternion.copy(settledModelQuaternion);
-                        }
-                        controls.update();
                         controls.enableDamping = damping;
+                        resetCabinetRotation();
                         lastRightClickTime = 0;
                         event.preventDefault();
                     }else lastRightClickTime = now;
@@ -4319,9 +4524,9 @@ enabled: ${!!cameraAction?.enabled}`;
         }
 
         function handlePointerCancel(event){
+            const capturedId = knobDragState?.pointerId ?? arrowPointerState?.pointerId ?? rightPointerState?.pointerId;
             rightPointerState = null;
             lastRightClickTime = 0;
-            const capturedId = knobDragState?.pointerId ?? arrowPointerState?.pointerId;
             if(arrowPointerState?.pointerId === event.pointerId){
                 arrowPointerState?.cancelRepeat?.();
                 arrowPointerState = null;
@@ -4345,8 +4550,12 @@ enabled: ${!!cameraAction?.enabled}`;
             listen(window, 'pointerup', handlePointerUp);
             listen(settingsControllerCanvas, 'pointercancel', handlePointerCancel);
             listen(settingsControllerCanvas, 'pointermove', handlePointerMove);
-            listen(settingsControllerCanvas, 'lostpointercapture', handlePointerCancel);
-            listen(window, 'blur', () => handlePointerCancel({ pointerId: arrowPointerState?.pointerId }));
+            listen(settingsControllerCanvas, 'wheel', () => { rotationReset = null; }, { capture: true, passive: true });
+            listen(settingsControllerCanvas, 'lostpointercapture', event => {
+                if([knobDragState, arrowPointerState, rightPointerState].some(state => state?.pointerId === event.pointerId))
+                    handlePointerCancel(event);
+            });
+            listen(window, 'blur', () => handlePointerCancel({ pointerId: arrowPointerState?.pointerId ?? rightPointerState?.pointerId }));
             listen(settingsControllerCanvas, 'pointerleave', () => {
                 settingsControllerCanvas.style.cursor = '';
                 setControllerHoverHint('');
@@ -4387,7 +4596,7 @@ enabled: ${!!cameraAction?.enabled}`;
                 const homeScale = model.scale.clone();
                 const homeRotation = model.rotation.clone();
                 model.updateMatrixWorld(true);
-                const homeCenter = new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3());
+                const homeCenter = getCabinetCenter(model);
                 model.visible = true;
                 if(!animateIn){
                     model.position.copy(homePosition);
@@ -4409,6 +4618,7 @@ enabled: ${!!cameraAction?.enabled}`;
                 onBlackout: () => { closeReadoutEditor({ commit: true }); resetSyncExercise(); },
                 onChange: state => {
                     settingsControllerScene.dataset.power = state.powered ? 'on' : 'off';
+                    if(bgOverlay) bgOverlay.dataset.power = settingsControllerScene.dataset.power;
                     settingsControllerScene.dataset.powerPhase = state.phase;
                     settingsControllerScene.style.boxShadow = state.powered ? '' : 'none';
                     settingsControllerScene.style.borderColor = state.powered ? '' : 'transparent';
@@ -4473,6 +4683,8 @@ enabled: ${!!cameraAction?.enabled}`;
     let analyser = null;
     let delayNode = null;
     let destinationGain = null;
+    let audioStartTimer = null;
+    let audioIdleTimer = null;
     let vizPeakDb = -Infinity;
     let vizPeakColor = '#28a85b';
     let vizPeakClipped = false;
@@ -4673,15 +4885,7 @@ enabled: ${!!cameraAction?.enabled}`;
     function applyAudioPermission(allowed, options = {}){
         const persist = options.persist !== false;
         if(persist) setAudioConsentAllowed(allowed);
-        if(allowed){
-            ensureAudioRouting();
-            applyVolumeAndMuted();
-            if(audioCtx){
-                audioCtx.resume().catch(()=>{});
-            }
-        }else{
-            applyVolumeAndMuted();
-        }
+        applyVolumeAndMuted();
         permModal.classList.add('hidden');
         permModal.style.display = 'none';
     }
@@ -4725,7 +4929,6 @@ enabled: ${!!cameraAction?.enabled}`;
             analyser.connect(audioCtx.destination);
             applySyncValue(storedSync);
             applyVolumeAndMuted();
-            startVisualizer();
         }catch{
             // WebAudio not supported or blocked
             audioCtx = null;
@@ -4736,9 +4939,22 @@ enabled: ${!!cameraAction?.enabled}`;
         }
     }
     function resumeAudioContext(){
+        clearTimeout(audioIdleTimer);
         if(audioCtx && audioCtx.state === 'suspended'){
             audioCtx.resume().catch(()=>{});
         }
+        startVisualizer();
+    }
+
+    function suspendIdleAudio(delayMs = 0){
+        clearTimeout(audioIdleTimer);
+        if(!audioCtx) return;
+        // A positive video sync offset can leave a short tail in the delay node.
+        audioIdleTimer = setTimeout(() => {
+            audioIdleTimer = null;
+            if(controllerFlow.syncExercise.playing || audioStartTimer !== null || (!jumpAudio.paused && !jumpAudio.ended)) return;
+            audioCtx.suspend().catch(()=>{});
+        }, delayMs);
     }
 
     function applySyncValue(ms){
@@ -4786,8 +5002,12 @@ enabled: ${!!cameraAction?.enabled}`;
             }catch{}
         }
         if(permissionMuted){
+            clearTimeout(audioStartTimer);
+            audioStartTimer = null;
             try{ jumpAudio.pause(); }catch{}
+            welcomeJingle?.pause();
             if(controllerFlow.syncExercise.active) resetSyncExercise();
+            suspendIdleAudio();
         }
         if(!isLocalReview){
             getSharedSettings().patch({ audio: { volume: storedVolume, muted: storedMuted } });
@@ -4834,7 +5054,6 @@ enabled: ${!!cameraAction?.enabled}`;
         storedVolume = clamped / 100;
         storedMuted = storedVolume === 0;
         if(!storedMuted) offerSoundOnUnmute();
-        resumeAudioContext();
         applyVolumeAndMuted();
     }
 
@@ -4852,6 +5071,7 @@ enabled: ${!!cameraAction?.enabled}`;
         syncComparison?.stop();
         cancelAnimationFrame(exercise.frame);
         paintNativeSyncNotes(null);
+        suspendIdleAudio();
     }
 
     function paintNativeSyncNotes(sample){
@@ -4921,6 +5141,7 @@ enabled: ${!!cameraAction?.enabled}`;
         exercise.playing = true;
         exercise.result = '';
         const runId = ++exercise.runId;
+        clearTimeout(audioIdleTimer);
         syncComparison ||= createSyncComparison({ context: audioCtx, output: destinationGain,
             signal: scope.signal, onEnd: () => {
                 clearSyncExerciseTimers();
@@ -4932,6 +5153,7 @@ enabled: ${!!cameraAction?.enabled}`;
             const started = await syncComparison.start(storedSync);
             if(runId !== exercise.runId || scope.signal.aborted) return;
             if(!started) throw new Error('Audio did not start');
+            startVisualizer();
             drawSyncPlayback();
         } catch {
             if(runId !== exercise.runId || scope.signal.aborted) return;
@@ -4982,13 +5204,14 @@ enabled: ${!!cameraAction?.enabled}`;
     });
     listen(jumpAudio, 'error', () => {
         if(controllerFlow.soundAllowed) setTabInfo('Video is available, but its paired audio could not be loaded.');
+        suspendIdleAudio();
     });
+    for(const event of ['pause', 'ended']) listen(jumpAudio, event, () => suspendIdleAudio(audioDelaySeconds(storedSync) * 1000));
 
 
 
     // Orchestrate playback so sync offset works both positive and negative
     let isPlaying = false;
-    let audioStartTimer = null;
     function seekAudioForVideoTime(videoTime){
         const base = Math.max(0, Number(videoTime) || 0);
         const target = storedSync < 0 ? base + Math.abs(storedSync) / 1000 : base;
@@ -5018,9 +5241,13 @@ enabled: ${!!cameraAction?.enabled}`;
         }
         if(audioStartTimer) clearTimeout(audioStartTimer);
         const nativeDelay = !delayNode && sync > 0 ? sync : 0;
-        audioStartTimer = window.setTimeout(() => jumpAudio.play().catch(() => {
-            setTabInfo('Video is playing without sound. Interact with the page and try again.');
-        }), nativeDelay);
+        audioStartTimer = window.setTimeout(() => {
+            audioStartTimer = null;
+            jumpAudio.play().catch(() => {
+                setTabInfo('Video is playing without sound. Interact with the page and try again.');
+                suspendIdleAudio();
+            });
+        }, nativeDelay);
     }
 
     // When user presses the visible video's play control, intercept and orchestrate (if supported)
@@ -5035,6 +5262,7 @@ enabled: ${!!cameraAction?.enabled}`;
             try{ jumpAudio.pause(); }catch{}
             isPlaying = false;
         }
+        suspendIdleAudio(audioDelaySeconds(storedSync) * 1000);
         syncAccessibleControllerUI();
     });
 
@@ -5046,6 +5274,7 @@ enabled: ${!!cameraAction?.enabled}`;
         if(audioStartTimer){ clearTimeout(audioStartTimer); audioStartTimer = null; }
         try{ jumpAudio.pause(); }catch{}
         isPlaying = false;
+        suspendIdleAudio(audioDelaySeconds(storedSync) * 1000);
         settingsControllerBridge.renderScreen?.();
         syncAccessibleControllerUI();
     });
@@ -5565,6 +5794,7 @@ enabled: ${!!cameraAction?.enabled}`;
         onboardingController?.abort();
         controllerFlow.resolvePrompt?.(false);
         clearSyncExerciseTimers();
+        clearTimeout(audioIdleTimer);
         stopVisualizer();
         if(audioStartTimer) window.clearTimeout(audioStartTimer);
         for(const media of [jumpVideo, jumpAudio, welcomeJingle]) {

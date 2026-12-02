@@ -337,14 +337,33 @@ export function mountPageShortcuts({ pageId, root = document, scope, getPanels =
       const textHeading = root.createElement('h2');
       textHeading.textContent = 'About text and links';
       const content = alternative.querySelector('.scene-alternative-content')?.cloneNode(true);
+      const credits = content?.querySelector('#credits');
+      credits?.removeAttribute('id');
       const textClose = root.createElement('button');
       textClose.type = 'button'; textClose.textContent = 'Close';
       textDialog.append(textHeading, content || root.createElement('p'), textClose);
       root.body.append(textDialog);
       alternative.hidden = true;
+      const view = root.defaultView;
+      const openCredits = () => {
+        if (!credits || view.location.hash !== '#credits' || hasOtherModal(textDialog)) return;
+        if (!textDialog.open) textDialog.showModal();
+        credits.focus();
+      };
       scope.listen(textButton, 'click', () => { if (!hasOtherModal(textDialog)) textDialog.showModal(); });
       scope.listen(textClose, 'click', () => textDialog.close());
-      scope.listen(textDialog, 'close', () => textButton.focus());
+      scope.listen(textDialog, 'close', () => {
+        if (view.location.hash === '#credits') {
+          const { pathname, search } = view.location;
+          view.history.replaceState(view.history.state, '', pathname + search);
+          root.querySelector('.page-summary-trigger')?.focus();
+        } else textButton.focus();
+      });
+      scope.listen(view, 'hashchange', openCredits);
+      if (root.readyState !== 'complete' && view.location.hash === '#credits') {
+        scope.listen(view, 'load', openCredits, { once: true });
+      }
+      openCredits();
       launchers.append(textButton);
       scope.defer(() => { if (textDialog.open) textDialog.close(); textDialog.remove(); alternative.hidden = false; });
     }

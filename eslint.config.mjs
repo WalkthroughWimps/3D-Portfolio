@@ -16,6 +16,9 @@ export default [
       '**/node_modules/**', 'assets/vendor/**', 'games/**', 'labs/**',
       'unused/**', 'backups/**', 'output/**', 'tmp/**',
       '_0-start/stupid.js',
+      '_1-about/faces/odd/fish-vad/{bundle.min,ort.wasm.min}.js',
+      '_3-graphics/shelf/vendor/**',
+      '_5-music/_archive/**',
       '_5-music/music-piano-controls.js',
       '_5-music/music-piano-controls.v2(1).js'
     ]

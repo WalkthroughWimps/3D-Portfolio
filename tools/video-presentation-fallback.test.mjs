@@ -39,8 +39,7 @@ function setup(sources) {
   runInNewContext(source.slice(fullListenersStart, fullListenersEnd), {
     fullVideos: [video],
     uiState: { fullscreen: false },
-    gridDisposed: false,
-    fullIndex: 0,
+    isCurrentPlayback: index => index === 0,
     startZoomOut: () => { exits++; }
   });
   return { video, get exits() { return exits; } };

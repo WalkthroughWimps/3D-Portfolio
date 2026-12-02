@@ -19,7 +19,7 @@
     "xlsx": "^0.18.5"
   },
   "scripts": {
-    "test": "node --test tools/*.test.mjs",
+    "test": "node --experimental-vm-modules --test tools/*.test.mjs",
     "lint": "eslint _0-start _1-about _2-videos _3-graphics _4-games _5-music _6-docs _7-shared-scripts debug js sw.js tools --ext .js,.mjs",
     "prepare:site-html": "node tools/prepare-site-html.mjs write",
     "check:site-html": "node tools/prepare-site-html.mjs check",

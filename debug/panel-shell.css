@@ -8,14 +8,14 @@
   z-index: 2147483646;
   pointer-events: none;
   color: #eef5ff;
-  font: 13px/1.4 system-ui, sans-serif;
+  font: calc(13px * var(--font-scale, 1))/1.4 system-ui, sans-serif;
 }
 body[data-video-presentation="active"] #review-panels .review-panel { top: 64px; }
 #review-panels .review-panel {
   position: absolute;
   top: var(--review-top, 120px);
   bottom: var(--panel-margin);
-  width: min(440px, calc(100vw - 2 * var(--panel-margin)));
+  width: min(472px, calc(100vw - 2 * var(--panel-margin)));
   display: flex;
   flex-direction: column;
   pointer-events: auto;
@@ -26,7 +26,8 @@ body[data-video-presentation="active"] #review-panels .review-panel { top: 64px;
   transition: transform var(--drawer-duration) var(--drawer-ease);
 }
 #review-panels .review-panel--left { left: var(--panel-margin); }
-#review-panels .review-panel--right { right: var(--panel-margin); }
+#review-panels .review-panel--right { right: 8px; top: 4px; }
+body:has(#review-panels .review-panel--right:not(.is-closed)) .header-gear { visibility: hidden; }
 #review-panels:not(.has-debug) .review-panel--left { display: none; }
 #review-panels .review-panel--left.is-closed { transform: translateX(calc(-100% - var(--panel-margin))); }
 #review-panels .review-panel--right.is-closed { transform: translateX(calc(100% + var(--panel-margin))); }
@@ -50,6 +51,10 @@ body[data-video-presentation="active"] #review-panels .review-panel { top: 64px;
 #review-panels .review-panel.is-closed .review-panel-toggle { visibility: hidden; pointer-events: none; }
 #review-panels .review-panel-body { display: flex; flex-direction: column; min-height: 0; flex: 1; overflow: hidden; }
 #review-panels .review-panel-head { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 7px 8px; border-bottom: 1px solid #718494; }
+#review-panels .review-panel--right .review-panel-head { display: grid; grid-template-columns: minmax(0, 1fr) 38px; grid-template-rows: auto auto; column-gap: 6px; row-gap: 4px; align-items: start; }
+#review-panels .review-settings-hint { grid-column: 1; grid-row: 1; margin: 0; font-size: calc(12px * var(--font-scale, 1)); line-height: 1.33; }
+#review-panels .review-panel--right .review-settings-tabs { grid-column: 1; grid-row: 2; width: 100%; }
+#review-panels .review-panel--right .review-panel-close { grid-column: 2; grid-row: 1 / 3; align-self: start; margin-top: 5px; }
 #review-panels .review-panel-head strong { flex: 1; }
 #review-panels .review-panel-close { flex: 0 0 auto; display: grid; place-items: center; width: 38px; height: 38px; padding: 3px; border: 1px solid var(--settings-border); border-radius: 7px; background: var(--settings-control); }
 #review-panels .review-panel-close-icon { display: block; width: 30px; height: 30px; background-color: color-mix(in srgb, var(--settings-secondary) var(--review-gear-accent-percent,70%), var(--settings-border)); mask: url('../assets/icons/icon-settings.png') center / contain no-repeat; transform: rotate(0); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--review-gear-glow-color, var(--settings-secondary)) var(--review-gear-glow-percent,35%), transparent)); transition: transform var(--drawer-duration) var(--drawer-ease), background-color var(--drawer-duration) var(--drawer-ease); }
@@ -60,6 +65,8 @@ body[data-video-presentation="active"] #review-panels .review-panel { top: 64px;
 #review-panels#review-panels .is-constructor .review-debug-opener { color: #fff4f2; border-color: rgb(187 116 123 / var(--constructor-accent-alpha,.7)); background: #58343d; }
 #review-panels .review-settings-tabs { flex: 1 1 auto; min-width: 0; display: flex; gap: 5px; overflow-x: auto; }
 #review-panels .review-settings-tab { flex: 0 0 auto; min-height: 32px; padding: 5px 10px; }
+#review-panels .review-settings-tabs.is-balanced-wrap { display: grid; grid-template-columns: repeat(var(--review-settings-tab-columns,2), minmax(0,1fr)); grid-auto-flow: row; overflow: visible; }
+#review-panels .review-settings-tabs.is-balanced-wrap .review-settings-tab { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #review-panels .review-settings-tab[aria-selected="true"] { background: #46799a; color: #fff; }
 #review-panels .review-panel-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px 20px; }
 #review-panels .review-settings-context[hidden], #review-panels [hidden], #review-panels :is(#filter-admin,#uiLeftColumn,#uiRightColumn,#startPageControls,#emissiveListPanel,#backgroundLookPanel)[hidden] { display: none !important; }
@@ -77,7 +84,7 @@ body[data-video-presentation="active"] #review-panels .review-panel { top: 64px;
 #review-panels .focused-ui-timing input[type="range"] { grid-column: 1 / -1; width: 100%; margin: 0; }
 #review-panels .focused-ui-timing output { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { #review-panels .focused-ui-options { transition: none; } }
-#review-panels .review-settings-context h2 { margin: 2px 0 12px; font-size: 16px; }
+#review-panels .review-settings-context h2 { margin: 2px 0 12px; font-size: calc(16px * var(--font-scale, 1)); }
 #review-panels .review-settings-context > label, #review-panels .settings-fold-body > label { display: flex; gap: 8px; align-items: center; min-height: 38px; }
 #review-panels :is(button, select, input, textarea) { font: inherit; }
 #review-panels button { cursor: pointer; }
@@ -101,6 +108,7 @@ body[data-video-presentation="active"] #review-panels .review-panel { top: 64px;
 #review-panels .ui-debug-panels-toggle { display: none !important; }
 #review-panels #sync-debug { white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.4 monospace; }
 #review-panels #filter-admin section { position: static; box-shadow: none; width: auto; }
+#review-panels #filter-admin :is(#filter-admin-panel,#filter-color-panel) { position: static; inset: auto; width: auto; max-width: none; margin: 0; padding: 0; }
 #review-panels :is(#uiLeftColumn, #uiRightColumn) { position: static !important; inset: auto !important; display: block !important; width: 100% !important; height: auto !important; padding: 0 !important; overflow: visible !important; pointer-events: auto !important; }
 #review-panels #uiRightColumn .ui-right-tabs { position: static; display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
 #review-panels #uiRightColumn .ui-panel { position: static; width: 100%; max-height: none; overflow: visible; }
@@ -115,6 +123,21 @@ body[data-video-presentation="active"] #review-panels .review-panel { top: 64px;
 }
 @media (prefers-reduced-motion: reduce) { #review-panels { --drawer-duration: 0ms; } }
 html.a11y-motion-reduced #review-panels { --drawer-duration: 0ms; }
+html.a11y-motion-reduced #review-panels .focused-ui-options { transition: none; }
+html.a11y-contrast-high #review-panels#review-panels .review-panel {
+  --settings-surface: var(--a11y-surface);
+  --settings-section: #14181d;
+  --settings-control: var(--a11y-control);
+  --settings-text: var(--a11y-text);
+  --settings-muted: #e0e0e0;
+  --settings-border: #fff;
+  --settings-primary: #fff;
+  --settings-secondary: var(--a11y-link);
+  --settings-accent: #ffde69;
+  --settings-brightness-mix: 0%;
+  --settings-glow-text: 0;
+  --settings-glow-detail: 0;
+}
 
 /* Debug uses the Settings palette in reverse, with the same panel construction. */
 #review-panels .review-panel--left[data-debug-primary=green] { --settings-surface:#17291e;--settings-section:#20372a;--settings-control:#2c4937;--settings-border:#86b99a; }
@@ -137,7 +160,6 @@ html.a11y-motion-reduced #review-panels { --drawer-duration: 0ms; }
 #review-panels .review-panel--left #debug-panel { --dbg-shell:var(--settings-surface);--dbg-shell-2:var(--settings-section);--dbg-pane:var(--settings-section);--dbg-pane-2:var(--settings-control);--dbg-text:var(--settings-text);--dbg-accent:var(--settings-secondary);--dbg-accent-soft:var(--settings-secondary);background:var(--settings-surface);box-shadow:none; }
 #review-panels .review-panel--left #debug-panel * { min-width:0;overflow-wrap:anywhere; }
 #review-panels .review-panel--left #sync-debug { background:var(--settings-section);border:1px solid var(--settings-border);border-radius:8px;padding:9px;color:var(--settings-text); }
-#review-panels .settings-fold { margin-block: 10px; min-width: 0; }
 #review-panels .settings-fold > :is(h2,h3,h4) { margin: 0; font-size: 17px; text-transform: none; letter-spacing: normal; border: 0; padding: 0; }
 #review-panels .settings-fold-heading { display: flex; align-items: center; gap: 9px; width: 100%; padding: 10px 8px; text-align: left; font: inherit; font-weight: 650; border: 0; border-bottom: 1px solid #526678; border-radius: 5px; background: #243446; color: #e3f2ff; }
 #review-panels .settings-fold-heading::before { content: '▾'; flex: 0 0 12px; }
@@ -145,7 +167,8 @@ html.a11y-motion-reduced #review-panels { --drawer-duration: 0ms; }
 #review-panels .settings-fold-body { padding: 8px 3px; min-width: 0; }
 #review-panels .settings-fold-tools { display: flex; justify-content: flex-end; gap: 6px; margin-block: 5px 10px; }
 #review-panels .settings-fold-tools button { font-size: 13px; padding: 5px 8px; }
-#review-panels .review-settings-context { font-size: 16px; line-height: 1.4; }
+#review-panels#review-panels .review-settings-context { font-size: calc(15px * var(--font-scale, 1)); }
+#review-panels#review-panels .review-settings-tab { font-size: calc(15px * var(--font-scale, 1)); }
 
 /* One fixed control dock for every face; face content keeps its own scrolling. */
 #review-panels#review-panels .review-settings-pinned { flex:0 0 auto; padding:3px 8px; background:var(--settings-surface); border-bottom:1px solid var(--settings-border); }
@@ -164,19 +187,84 @@ html.a11y-motion-reduced #review-panels { --drawer-duration: 0ms; }
 /* Keep common settings rhythm compact across existing and newly registered tabs. */
 #review-panels#review-panels .review-panel-scroll { padding:5px 8px 10px; }
 #review-panels#review-panels .review-panel-scroll.has-skills-context { padding:0; }
-#review-panels#review-panels .settings-fold { margin:4px 0; }
-#review-panels#review-panels .settings-fold-heading { min-height:30px; padding:5px 8px; }
-#review-panels#review-panels .settings-fold-body { padding:3px 8px 4px; }
+#review-panels#review-panels .settings-fold-body { padding:4px 12px 7px; }
 #review-panels#review-panels .settings-fold-body > label { min-height:28px; margin:2px 0; }
 #review-panels#review-panels .settings-fold-tools { margin:3px 0 5px; }
-#review-panels#review-panels details { margin:4px 0; padding:5px; }
+#review-panels#review-panels details:not([data-section-key]) { margin:2px 0; padding:5px; }
+/* Contexts retain their tab semantics without drawing an extra frame. */
+#review-panels#review-panels :is(.review-settings-context,.review-constructor-context) { margin:0; padding:0; border:0; border-radius:0; background:transparent; }
+#review-panels#review-panels :is(.review-settings-context,.review-constructor-context) section:not(.settings-fold) { margin:0; padding:0; border:0; border-radius:0; background:transparent; min-width:0; }
+#review-panels#review-panels :is(.review-settings-context,.review-constructor-context) details:not(.debug-section-fold) > :not(summary) { padding:4px 12px 7px; }
+#review-panels#review-panels .clock-settings { display:block; gap:0; margin:0; padding:0; border:0; background:transparent; color:var(--settings-text); }
 #review-panels#review-panels .control-row.control-row { margin:3px 0; min-height:29px; }
 #review-panels#review-panels :is(.panel-controls-tabs.panel-controls-tabs,.settings-preset-dock) { padding-top:4px; padding-bottom:4px; }
 
-/* About-only experimental workspace retains the shared tab strip and drawer lifecycle. */
+/* Keep the context as an accessible tabpanel, without a second visible frame. */
+#review-panels#review-panels :is(.review-panel-scroll,.panel-controls-body) {
+  scrollbar-width: auto;
+}
+@supports (-moz-appearance: none) {
+  #review-panels#review-panels :is(.review-panel-scroll,.panel-controls-body) { scrollbar-color: color-mix(in srgb, var(--settings-secondary) 40%, var(--settings-surface)) var(--settings-surface); }
+  #review-panels#review-panels :is(.review-panel-scroll,.panel-controls-body):hover { scrollbar-color: var(--settings-secondary) var(--settings-surface); }
+}
+#review-panels#review-panels :is(.review-panel-scroll,.panel-controls-body)::-webkit-scrollbar { width: 32px; height: 32px; }
+#review-panels#review-panels :is(.review-panel-scroll,.panel-controls-body)::-webkit-scrollbar-track { background: var(--settings-surface); border-left: 1px solid var(--settings-border); }
+#review-panels#review-panels :is(.review-panel-scroll,.panel-controls-body)::-webkit-scrollbar-thumb { border: 3px solid var(--settings-surface); border-radius: 9px; background: color-mix(in srgb, var(--settings-secondary) 40%, var(--settings-surface)); }
+#review-panels#review-panels :is(.review-panel-scroll,.panel-controls-body)::-webkit-scrollbar-thumb:hover { background: var(--settings-secondary); }
+
+/* The native scroller remains in charge; this track supplies a 32px handle. */
+#review-panels#review-panels .review-panel-body.has-custom-scrollbar { position:relative; }
+#review-panels#review-panels .has-custom-scrollbar :is(.review-panel-scroll,.panel-controls-body) { scrollbar-width:none; scrollbar-gutter:auto; }
+#review-panels#review-panels .has-custom-scrollbar :is(.review-panel-scroll,.panel-controls-body)::-webkit-scrollbar { display:none; }
+#review-panels#review-panels .review-panel--right .has-custom-scrollbar .review-panel-scroll:not(.has-skills-context),
+#review-panels#review-panels .review-panel--right .has-custom-scrollbar .panel-controls-body { padding-right:calc(var(--review-scrollbar-width, 32px) + 8px); }
+#review-panels#review-panels .review-panel--left .has-custom-scrollbar .review-panel-scroll { padding-left:calc(var(--review-scrollbar-width, 32px) + 8px); }
+#review-panels#review-panels .review-scrollbar { position:absolute; right:0; width:var(--review-scrollbar-width, 32px); z-index:3; background:var(--settings-surface); border-left:1px solid var(--settings-border); box-sizing:border-box; touch-action:none; cursor:default; }
+#review-panels#review-panels .review-panel--left .review-scrollbar { left:0; right:auto; border-left:0; border-right:1px solid var(--settings-border); }
+#review-panels#review-panels .review-scrollbar[hidden] { display:none; }
+#review-panels#review-panels .review-scrollbar-thumb { box-sizing:border-box; width:100%; border:3px solid var(--settings-surface); border-radius:12px; background:color-mix(in srgb,var(--settings-secondary) 40%,var(--settings-surface)); }
+#review-panels#review-panels .review-scrollbar-thumb:hover, #review-panels#review-panels .review-scrollbar-thumb:active { background:var(--settings-secondary); }
+@media (forced-colors: active) {
+  #review-panels#review-panels .has-custom-scrollbar :is(.review-panel-scroll,.panel-controls-body) { scrollbar-width:auto; }
+  #review-panels#review-panels .has-custom-scrollbar :is(.review-panel-scroll,.panel-controls-body)::-webkit-scrollbar { display:block; }
+  #review-panels#review-panels .review-scrollbar { display:none; }
+}
+
+#review-panels#review-panels .review-panel { background-color: color-mix(in srgb, var(--settings-surface), white var(--settings-brightness-mix, 4%)); }
+#review-panels#review-panels :is(.settings-fold, details:not(.debug-section-fold)) {
+  background-color: color-mix(in srgb, var(--settings-section), white var(--settings-brightness-mix, 4%));
+}
+#review-panels#review-panels :is(.settings-fold, details:not(.debug-section-fold)):hover {
+  box-shadow: -1px 0 calc(5px * var(--settings-glow-detail, .75)) color-mix(in srgb, var(--settings-secondary) 45%, transparent);
+}
+#review-panels#review-panels :is(.settings-fold-heading,summary,label):hover {
+  text-shadow: 0 0 calc(3px * var(--settings-glow-text, .35)) color-mix(in srgb, var(--settings-secondary) 35%, transparent);
+}
+#review-panels#review-panels input[type="range"]:hover {
+  filter: drop-shadow(0 0 calc(4px * var(--settings-glow-detail, .75)) color-mix(in srgb, var(--settings-secondary) 50%, transparent));
+}
+
+/* Mirror the Debug drawer and give each diagnostic one section frame. */
+#review-panels#review-panels .review-panel--left .review-panel-scroll { direction:rtl; scrollbar-gutter:stable; }
+#review-panels#review-panels .review-panel--left .review-panel-scroll > * { direction:ltr; }
+#review-panels#review-panels .review-panel--left .live-performance { margin:0; padding:0; border:0; border-radius:0; background:transparent; }
+#review-panels#review-panels .review-panel--left :is(.settings-fold,details[data-section-key],.debug-panel__column) { margin:0; border:1px solid color-mix(in srgb,var(--settings-border) 55%,transparent); border-right:3px solid var(--settings-secondary); border-radius:8px; background:var(--settings-section); }
+#review-panels#review-panels .review-panel--left .debug-panel__hooks-section > :not(summary) { padding-inline:12px; }
+#review-panels#review-panels .review-panel--left details.debug-section-fold > #sync-debug { width:auto !important; margin:0 12px 7px !important; padding:0; border:0; background:transparent; }
+#review-panels#review-panels .review-panel--left #debug-panel { background:transparent; }
+#review-panels#review-panels .review-panel--left .debug-panel__column { box-sizing:border-box; max-width:none; height:auto; padding:8px 12px; box-shadow:none; }
+#review-panels#review-panels .review-panel--left .debug-panel__column-header { color:var(--settings-text); }
+#review-panels#review-panels .review-panel--left .debug-panel__tab { text-align:center; color:var(--settings-secondary); background:var(--settings-surface); }
+#review-panels#review-panels .review-panel--left .debug-panel__tabs--left .debug-panel__tab { color:#e7d9ff; background:#122b20; border-color:#a38bb8; }
+#review-panels#review-panels .review-panel--left .debug-panel__tabs--left .debug-panel__tab[aria-selected="true"] { color:#172b20; background:#dfc2ff; border-color:#e7d9ff; font-weight:700; }
+
+/* Constructor retains the shared tab strip and drawer lifecycle. */
 #review-panels .review-panel--right.is-constructor { border-color:rgb(187 116 123 / var(--constructor-accent-alpha,.7)); background:#291e25f2; }
 #review-panels .review-panel--right.is-constructor .review-panel-head { border-color:rgb(187 116 123 / var(--constructor-accent-alpha,.7)); background:#40252b; }
-#review-panels .review-panel--right.is-constructor .review-settings-tab[aria-selected="true"] { background:color-mix(in srgb,#8d414d var(--constructor-accent-percent,70%),#40252b); }
+#review-panels#review-panels .is-constructor .review-settings-tab { color:#fff4f2; background:#58343d; border-color:#bb747b; }
+#review-panels#review-panels .is-constructor .review-settings-tab[aria-selected="true"] { background:color-mix(in srgb,#8d414d var(--constructor-accent-percent,70%),#40252b); }
+#review-panels#review-panels .is-constructor .review-settings-tab[aria-disabled="true"] { color:#b5b1b4; background:#302c30; border-color:#5f585f; cursor:default; }
+#review-panels#review-panels .is-constructor .review-settings-tab[aria-disabled="true"][aria-selected="true"] { color:#dedadd; background:#464046; border-color:#aaa1a8; }
 #review-panels .review-constructor-footer { flex:0 0 auto; padding:8px; border-top:1px solid #9d575d; background:#352027; }
 #review-panels .review-constructor-footer button { display:block; width:100%; min-height:34px; padding:6px 8px; color:#fff4f2; background:#75363e; border:1px solid #bb747b; border-radius:6px; text-align:center; }
 #review-panels .review-constructor-footer button span { display:block; font-size:11px; font-weight:400; }

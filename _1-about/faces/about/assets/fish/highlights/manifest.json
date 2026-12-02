@@ -1,0 +1,162 @@
+{
+  "title": "Fish highlight texture candidate",
+  "source_glbs": [
+    "_1-about\\faces\\about\\assets\\fish\\fish-rig.glb",
+    "_1-about\\faces\\about\\assets\\fish\\fish-mount.glb"
+  ],
+  "color_space": "Input base-color PNGs are sRGB. Emissive PNG RGB is source RGB decoded to linear light, multiplied by the listed strength, then encoded as sRGB. Alpha is copied from base color.",
+  "uv_alignment": "Each output is pixel-aligned to the exact GLB base-color image used by that material. No UV transforms or geometry are changed.",
+  "site_contrast_transform": {
+    "source": "_1-about/faces/about/fish-face.js applySettings",
+    "smoothstep": "e = c*c*(3-2*c)",
+    "gain": "(.08+2.32*e)/1.24",
+    "usage": "Multiply material emissiveIntensity by gain at runtime; these static maps do not bake contrast."
+  },
+  "profiles": {
+    "fish": {
+      "mode": "fish",
+      "linear_strength": 0.15,
+      "color_linear": "source base-color RGB scaled in linear light",
+      "asset": "fish-rig.glb",
+      "source_image": "SingingFish_Fish_BaseColor",
+      "size": [
+        1024,
+        1024
+      ],
+      "pixels": 1048576,
+      "classification_counts": {
+        "transparent": 0,
+        "bright": 0,
+        "dark": 0,
+        "green": 0,
+        "blue": 0,
+        "red": 0,
+        "other": 1048576
+      },
+      "emissive": "fish-emissive.png",
+      "strength_mask": "fish-strength-mask.png"
+    },
+    "cloud": {
+      "mode": "cloud",
+      "white_cloud_linear_strength": 0.35,
+      "blue_cloud_linear_strength": 0.3,
+      "sky_linear_strength": 0.22,
+      "sky_classifier": "blueish with sRGB red < 100 and green < 180",
+      "asset": "fish-mount.glb",
+      "material": "FishMount_Cloudy_Wallpaper",
+      "source_image": "00",
+      "size": [
+        1024,
+        1024
+      ],
+      "pixels": 1048576,
+      "classification_counts": {
+        "transparent": 0,
+        "bright": 0,
+        "dark": 0,
+        "green": 0,
+        "blue": 819060,
+        "red": 0,
+        "other": 229516,
+        "sky": 712330,
+        "cloud_blue": 106730,
+        "clouds": 229516
+      },
+      "emissive": "cloud-emissive.png",
+      "strength_mask": "cloud-strength-mask.png"
+    },
+    "wood": {
+      "mode": "wood",
+      "linear_strength": 0.15,
+      "color_linear": "source base-color RGB scaled in linear light",
+      "asset": "fish-mount.glb",
+      "material": "FishMount_Board",
+      "source_image": "12",
+      "size": [
+        1024,
+        1024
+      ],
+      "pixels": 1048576,
+      "classification_counts": {
+        "transparent": 0,
+        "bright": 0,
+        "dark": 0,
+        "green": 0,
+        "blue": 0,
+        "red": 0,
+        "other": 1048576
+      },
+      "emissive": "wood-emissive.png",
+      "strength_mask": "wood-strength-mask.png"
+    },
+    "nameplate": {
+      "mode": "nameplate",
+      "default_linear_strength": 0.2,
+      "red_region_linear_strength": 0.65,
+      "black_region_linear_strength": 0.3,
+      "asset": "fish-mount.glb",
+      "material": "FishMount_Nameplate",
+      "source_image": "16",
+      "size": [
+        1024,
+        1024
+      ],
+      "pixels": 1048576,
+      "classification_counts": {
+        "transparent": 0,
+        "bright": 0,
+        "dark": 69878,
+        "green": 0,
+        "blue": 0,
+        "red": 161311,
+        "other": 817387
+      },
+      "emissive": "nameplate-emissive.png",
+      "strength_mask": "nameplate-strength-mask.png"
+    },
+    "scales": {
+      "mode": "scales",
+      "green_scale_body_linear_strength_range": [
+        0.35,
+        0.5
+      ],
+      "green_corner_gap_linear_strength_range": [
+        0.4,
+        0.65
+      ],
+      "adjacent_green_trace_linear_strength": 0.58,
+      "trace_region": "non-dark source-green pixels 8-connected to dark contour pixels, excluding corner gaps",
+      "green_corner_gap_threshold_linear_luminance": 0.16,
+      "dark_line_threshold_linear_luminance": 0.07,
+      "asset": "fish-mount.glb",
+      "material": "FishMount_Tiles_(Green,_Fish_Tiles)",
+      "source_image": "02",
+      "size": [
+        512,
+        512
+      ],
+      "pixels": 262144,
+      "classification_counts": {
+        "transparent": 0,
+        "bright": 227960,
+        "dark": 34184,
+        "green": 0,
+        "blue": 0,
+        "red": 0,
+        "other": 0,
+        "dark_contour": 34184,
+        "dark_line_adjacent_green_trace": 14631,
+        "scale_body": 182749,
+        "green_gaps": 30580
+      },
+      "emissive": "scales-emissive.png",
+      "strength_mask": "scales-strength-mask.png"
+    }
+  },
+  "limitations": [
+    "Candidate masks classify texels from the exported base-color PNG only; they do not rasterize mesh UV coverage, so unpainted or unused atlas areas can also contain emission.",
+    "Material-to-image matching uses the exported GLB baseColorTexture references, including KHR_texture_transform on clouds and rear scales. The image is UV-aligned; the existing material transform must remain in place.",
+    "Cloud blue and nameplate red/black are heuristic RGB classifications. Fish, wood, and scale hues are preserved from the source maps. Review the PNGs in the model before integrating.",
+    "Emissive maps are standalone candidate assets and are not attached to or embedded in the live GLBs."
+  ]
+}

@@ -65,6 +65,41 @@ test('settings migrate raw legacy values and preserve canonical zero and false',
   store.dispose();
 });
 
+test('settings migrate stock Oddio pods once and preserve customized pods', async () => {
+  const { createPreferences } = await load('_7-shared-scripts/core/preferences.js');
+  const { createSettingsStore } = await load('_7-shared-scripts/core/settings.js');
+  const old = {
+    'site.settings.schemaVersion': '2',
+    'site.about.odd.addon-shuttle-flip-x': 'false',
+    'site.about.odd.addon-shuttle-flip-y': 'false',
+    'site.about.odd.pod-shuttle-config': '',
+    'site.about.odd.addon-transport-flip-x': 'false',
+    'site.about.odd.addon-transport-flip-y': 'false',
+    'site.about.odd.pod-transport-config': ''
+  };
+  const raw = storage(old);
+  const open = () => createSettingsStore({ preferences: createPreferences(() => raw) });
+  const store = open();
+  const odd = store.get().about.odd;
+  assert.equal(odd.addonShuttleFlipX, true);
+  assert.equal(odd.addonTransportFlipY, true);
+  assert.deepEqual(JSON.parse(odd.podShuttleConfig).map(slot => slot.action), ['wind:-1', 'wind:1', 'wind:-5', 'wind:5']);
+  store.patch({ 'about.odd.addonTransportFlipY': false });
+  store.dispose();
+  const reopened = open();
+  assert.equal(reopened.get().about.odd.addonTransportFlipY, false);
+  reopened.dispose();
+
+  const custom = JSON.stringify(['record', 'stop', 'play', 'reverse'].map(action => ({ action, color: '', icon: 'auto', image: '' })));
+  const customized = storage({ ...old, 'site.about.odd.pod-transport-config': custom, 'site.about.odd.addon-shuttle-flip-y': 'true' });
+  const preserved = createSettingsStore({ preferences: createPreferences(() => customized) });
+  assert.equal(preserved.get().about.odd.podTransportConfig, custom);
+  assert.equal(preserved.get().about.odd.addonTransportFlipY, false);
+  assert.equal(preserved.get().about.odd.addonShuttleFlipX, false);
+  assert.equal(preserved.get().about.odd.addonShuttleFlipY, true);
+  preserved.dispose();
+});
+
 test('settings keep failed writes in session and retry explicitly', async () => {
   const { createPreferences } = await load('_7-shared-scripts/core/preferences.js');
   const { createSettingsStore } = await load('_7-shared-scripts/core/settings.js');

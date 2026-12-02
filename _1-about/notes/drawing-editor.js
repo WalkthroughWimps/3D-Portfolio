@@ -1,7 +1,7 @@
 import {trackPerformanceBudget, isPerformanceSamplingActive} from '../../debug/performance-stats.js';
 import { SIZE, RADIUS, PALETTE, clone, clamp, rotate, add, subtract, multiply, distance, toLocal, toWorld, makePath,
   handles, RESIZE_HANDLES, onGlass, constrainPoint, shapeFromDrag, normalizePencil, resizeShapes, boundsOf, shapeAnchors,
-  isClosed, rebaseShape, overlapsRect, snapPoint, splitCurve, flattenShape, segmentDistance, anchor, restoreDocument, outsidePathSegments, dimensionShapes } from './drawing-model.js';
+  isClosed, rebaseShape, overlapsRect, snapPoint, splitCurve, flattenShape, segmentDistance, anchor, restoreDocument, outsidePathSegments, dimensionShapes, removeShapeAnchors, editableShapeAnchors } from './drawing-model.js';
 import { children, orderedObjects, leaves, layerEditable, nodeVisible, objectEditable, isolationRoot, inIsolation, selectionRoots, groupContext, groupSelection,
   ungroupSelection, pruneGroups, duplicateSelection, reorderNode, moveSelectionToLayer, recoverOffPane, placeNodes } from './drawing-document.js';
 import { ALL_TOOLS, DRAWING_TOOLS, SELECT_TOOL, ACTION_TOOLS, toolIcon, toolCursor } from './drawing-tools.js';
@@ -25,7 +25,7 @@ const STORAGE_TIME_KEY = 'site.about.notes.v2.updatedAt';
 const SELECTED_KEY = 'site.about.notes.selectedDrawing';
 const slider = (field, label, min, max, step, value) => `<label class="notes-range" data-range="${field}"><span>${label}</span><output data-output="${field}">${value}</output><input data-field="${field}" aria-label="${label}" type="range" min="${min}" max="${max}" step="${step}" value="${value}"></label>`;
 
-export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () => false, onDiscovery = () => {}, discoveriesEnabled = false } = {}) {
+export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () => false, onDiscovery = () => {}, onTemporaryShortcuts = () => {}, discoveriesEnabled = false } = {}) {
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = SIZE; canvas.className = 'notes-drawing'; canvas.tabIndex = 0;
   canvas.setAttribute('aria-label', 'Drawing glass'); const context = canvas.getContext('2d');
   const panel = document.createElement('section'); panel.className = 'notes-tools'; panel.hidden = true; panel.setAttribute('aria-label', 'Drawing tools');
@@ -33,30 +33,51 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
     <details class="notes-library" aria-label="Saved drawings"><summary>Saved drawings</summary><label>Choose drawing<select data-library="saved" aria-label="Saved drawings"><option value="">Choose saved drawing…</option></select></label><label>Name<input data-library="name" type="text" maxlength="80" aria-label="Drawing name" placeholder="Untitled drawing"></label><div class="notes-library-actions"><button type="button" data-library-action="save" disabled title="Update the selected saved drawing">Save</button><button type="button" data-library-action="save-as" title="Create a separate saved drawing">Save as new</button><button type="button" data-library-action="reload" disabled title="Reload the selected saved drawing, keeping a recovery copy of canvas changes">Reload saved</button><button type="button" data-library-action="import">Load drawing file</button><button type="button" data-library-action="backup">Download editable file</button><button type="button" data-library-action="png">Export PNG</button></div><div class="notes-export-options"><label>Background<select data-export="background"><option value="color">Color</option><option value="none">No background</option></select></label><label>Color<input type="color" data-export="color" value="#46657f" aria-label="PNG background color"></label><label class="notes-export-clipped"><input type="checkbox" data-export="clipped"> Include clipped art</label></div><input data-library="file" type="file" accept=".notes.json,application/json" hidden><output data-library="status" role="status" aria-live="polite">Checking saved drawings…</output></details>
     <label class="notes-clipped-toggle"><input type="checkbox" data-field="clipped" checked aria-keyshortcuts="Shift+C"><span>Show clipped art</span><kbd aria-hidden="true">Shift+C</kbd></label>
     <div class="notes-top-row"><label class="notes-scale"><input type="checkbox" data-field="scale" checked>Scale strokes</label><div class="notes-align" role="group" aria-label="Align selection">${ALIGNMENTS.map(([id, label, path]) => `<button type="button" data-action="align-${id}" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></button>`).join('')}</div></div>
-    <fieldset class="notes-snaps"><legend><label><input type="checkbox" data-snap="enabled" checked aria-keyshortcuts="Shift+Q">Snaps</label><button type="button" class="notes-snaps-disclosure" aria-label="Toggle snap options" aria-controls="notes-snap-options"></button></legend><div id="notes-snap-options">${[['pane', 'Pane'], ['anchors', 'Anchors'], ['centers', 'Centers'], ['intersects', 'Intersects']].map(([id, label]) => `<label><input type="checkbox" data-snap="${id}" checked>${label}</label>`).join('')}</div></fieldset>
+    <div class="notes-snaps" role="group" aria-label="Snaps">${[['enabled','All snaps','✥'],['pane','Pane','◌'],['anchors','Anchors','⌖'],['centers','Centers','⊙'],['intersects','Intersects','✕']].map(([id,label,icon])=>`<label class="notes-snap-button" data-snap-kind="${id}" title="${label}"><input type="checkbox" data-snap="${id}" checked ${id==='enabled'?'aria-keyshortcuts="Shift+Q"':''}><span class="notes-snap-icon" aria-hidden="true">${id==='pane'?'<span class="notes-pane-points"></span>':id==='centers'?'<span class="notes-center-square"></span>':id==='intersects'?'<span class="notes-crossing"></span>':icon}</span><span>${label}</span></label>`).join('')}</div>
     <div class="notes-select-row"><button class="notes-select-tool" type="button" data-tool="select" title="Select (V)" aria-keyshortcuts="V" aria-pressed="false">${toolIcon(SELECT_TOOL)}<span>Select</span><kbd>V</kbd></button></div>
     <div class="notes-tool-grid" id="notes-drawing-tool-grid" role="group" aria-label="Drawing mode">${DRAWING_TOOLS.map(t => `<button type="button" data-tool="${t.id}" title="${t.label} (${t.key})" aria-keyshortcuts="${t.key}" aria-pressed="${t.id === 'pencil'}">${toolIcon(t)}<span>${t.label}</span><kbd>${t.key}</kbd></button>`).join('')}</div>
     ${slider('weight', 'Stroke weight', .5, 100, .1, 6)}
     <div class="notes-color-target" role="group" aria-label="Apply color to"><button type="button" data-color-target="fill" data-sample="fill" aria-label="Fill color" title="Fill (F)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="notes-color-outline" d="M3 3H21V21H3Z"/><path class="notes-color-slash" d="M3 21L21 3"/></svg></button><button type="button" data-color-target="stroke" data-sample="stroke" aria-label="Stroke color" title="Stroke (X)" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="notes-color-outline" d="M3 3H21V21H3Z"/><path class="notes-color-slash" d="M3 21L21 3"/></svg></button></div>
     <div class="notes-palette" role="group" aria-label="Color palette"><button type="button" class="notes-no-color" data-color="none" aria-label="No color" title="No color" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20L20 4"/></svg></button>${PALETTE.map(([name, color]) => `<button type="button" data-color="${color}" title="${name}" aria-label="${name}" aria-pressed="false" style="--swatch:${color}"></button>`).join('')}</div>
     ${slider('sides', 'Sides', 3, 24, 1, 3)}${slider('depth', 'Depth', 0, 100, 1, 50)}${slider('smoothing', 'Smoothing', 0, 100, 1, 45)}
-    <section class="notes-object-controls" data-context-special="pacman" aria-label="Pacman controls" hidden><h3>Pacman</h3><div class="notes-special-fields"><label><span>Opening angle</span><div><input data-field="opening" aria-label="Pacman opening angle" type="number" min="0" max="360" step="1"><span>°</span></div></label><label><span>Slice angle</span><div><input data-field="slice" aria-label="Pacman slice angle" type="number" min="0" max="360" step="1"><span>°</span></div></label></div><div class="notes-slice-presets" role="group" aria-label="Slice angle presets">${[45,90,180,270].map(angle=>`<button type="button" data-slice="${angle}" title="Set filled slice to ${angle} degrees">${angle}°</button>`).join('')}</div></section>
+    <section class="notes-object-controls" data-context-special="pacman" aria-label="Pie controls" hidden><h3>Pie</h3><div class="notes-special-fields"><label><span>Opening angle</span><div><input data-field="opening" aria-label="Pie opening angle" type="number" min="0" max="360" step="1"><span>°</span></div></label><label><span>Slice angle</span><div><input data-field="slice" aria-label="Pie slice angle" type="number" min="0" max="360" step="1"><span>°</span></div></label></div><div class="notes-slice-presets" role="group" aria-label="Slice angle presets">${[45,90,180,270].map(angle=>`<button type="button" data-slice="${angle}" title="Set filled slice to ${angle} degrees">${angle}°</button>`).join('')}</div></section>
     <section class="notes-object-controls notes-gear-recipe-controls" data-gear-recipe-controls aria-label="Selected gear art" hidden><h3>Gear art</h3>${[['largeTeeth','Large teeth'],['smallTeeth','Small teeth'],['hole','Pen hole']].map(([field,label])=>`<div class="notes-gear-recipe-row" data-gear-recipe-row="${field}"><label for="notes-gear-recipe-${field}">${label}</label><div><button type="button" data-gear-recipe-step="${field}" data-step="-1" aria-label="Decrease ${label.toLowerCase()}" title="Decrease ${label.toLowerCase()}">‹</button><input id="notes-gear-recipe-${field}" data-gear-recipe-field="${field}" type="number" inputmode="numeric" step="1" aria-label="${label}"><button type="button" data-gear-recipe-step="${field}" data-step="1" aria-label="Increase ${label.toLowerCase()}" title="Increase ${label.toLowerCase()}">›</button></div></div>`).join('')}</section>
-    <div class="notes-dimensions"><label><span>Width</span><input data-field="width" aria-label="Object width" type="number" min="4" max="3000" step="1" value="0" disabled></label><label><span>Height</span><input data-field="height" aria-label="Object height" type="number" min="4" max="3000" step="1" value="0" disabled></label></div>
+    <div class="notes-position"><label><span>X</span><input data-field="x" aria-label="Origin X position" type="number" min="-6000" max="6000" step="1" disabled></label><label><span>Y</span><input data-field="y" aria-label="Origin Y position" type="number" min="-6000" max="6000" step="1" disabled></label></div>
+    <div class="notes-dimensions"><label><span>Width</span><input data-field="width" aria-label="Object width" type="number" min="0" max="3000" step="1" value="0" disabled></label><label><span>Height</span><input data-field="height" aria-label="Object height" type="number" min="0" max="3000" step="1" value="0" disabled></label></div>
+    <div class="notes-transform-options"><button type="button" data-action="aspect-lock" aria-label="Lock aspect ratio" aria-pressed="false" title="Lock aspect ratio"><svg viewBox="0 0 24 24" aria-hidden="true"><path data-lock-body d="M7 10h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z"/><path d="M8 10V7a4 4 0 0 1 8 0"/><path d="M12 14v3"/></svg></button><fieldset class="notes-origin"><legend>Origin</legend>${Array.from({length:9},(_,i)=>`<button type="button" data-origin="${i}" aria-label="${['Top left','Top center','Top right','Middle left','Center','Middle right','Bottom left','Bottom center','Bottom right'][i]} origin" aria-pressed="${i===4}"></button>`).join('')}</fieldset></div>
     <div class="notes-rotation-row"><label class="notes-rotation"><span>Rotation</span><div><input data-field="angle" aria-label="Rotation degrees" type="number" min="-360" max="360" step="5" value="0"><span aria-hidden="true">°</span></div></label><button type="button" data-action="smart-rotate" aria-pressed="false" aria-keyshortcuts="Shift+T" title="Smart rotate (Shift+T). Click to place a pivot; drag to rotate. Shift locks angles when enabled.">${toolIcon(ACTION_TOOLS.rotate)}<span>Smart rotate</span></button></div>
     <div class="notes-mode-actions"><button type="button" data-action="shape-edit" title="Shape edit mode (A). Double-click an edge to add an anchor; double-click an anchor to toggle its curve handles." aria-keyshortcuts="A" aria-pressed="false">Shape edit mode</button></div>
     <button type="button" class="notes-gear-toggle" data-action="gears" aria-pressed="false">Gear art<kbd>G</kbd></button><button type="button" class="notes-repeat" data-action="repeat" aria-keyshortcuts="Control+D Meta+D Shift+F4" title="Repeat action (Ctrl/Cmd+D or Shift+F4)">Repeat action<kbd>Ctrl+D</kbd></button><div class="notes-edit-actions"><button type="button" data-action="undo" title="Undo (Ctrl/Cmd+Z)">↶ Undo</button><button type="button" data-action="redo" title="Redo (Ctrl/Cmd+Shift+Z)">↷ Redo</button><button type="button" data-action="duplicate" title="Duplicate (Shift+D or Ctrl/Cmd+J)">Duplicate</button><button type="button" data-action="delete" title="Delete selection">Delete</button></div>
 <output class="notes-status" role="status" aria-live="polite"></output>`;
+  installShortcutLabels(panel);
   const toolStrip = document.createElement('div'); toolStrip.className = 'notes-tool-strip'; toolStrip.setAttribute('aria-label', 'Select and draw tools');
   const properties = document.createElement('div'); properties.className = 'notes-tool-properties';
   toolStrip.append(panel.querySelector('.notes-select-row'), panel.querySelector('.notes-tool-grid'));
   properties.append(...panel.children);
-  properties.insertBefore(properties.querySelector('.notes-library'), properties.querySelector('.notes-status'));
-  panel.append(toolStrip, properties);
+  const libraryPanel = properties.querySelector('.notes-library');
+  const documentActions = document.createElement('div'); documentActions.className = 'notes-document-actions';
+  documentActions.setAttribute('role', 'group'); documentActions.setAttribute('aria-label', 'Document actions');
+  documentActions.append(properties.querySelector('.notes-repeat'), ...properties.querySelector('.notes-edit-actions').children);
+  properties.querySelector('.notes-edit-actions').remove();
+  properties.querySelector('.notes-context-heading').append(documentActions);
+  const clippedToggle = properties.querySelector('.notes-clipped-toggle');
+  properties.querySelector('[data-range="weight"] > span').append(properties.querySelector('.notes-scale'));
+  const transformLayout = document.createElement('div'); transformLayout.className = 'notes-transform-layout';
+  const transformFields = document.createElement('div'); transformFields.className = 'notes-transform-fields';
+  const transformOptions = properties.querySelector('.notes-transform-options');
+  const originChooser = transformOptions.querySelector('.notes-origin');
+  const dimensions = properties.querySelector('.notes-dimensions');
+  dimensions.insertBefore(transformOptions.querySelector('[data-action="aspect-lock"]'), dimensions.children[1]);
+  transformFields.append(properties.querySelector('.notes-position'), dimensions, properties.querySelector('.notes-rotation-row'));
+  transformLayout.append(originChooser, transformFields);
+  transformOptions.remove();
+  properties.insertBefore(transformLayout, properties.querySelector('[data-range="weight"]'));
+  const toolPreview = document.createElement('section'); toolPreview.className = 'notes-tool-preview'; toolPreview.setAttribute('aria-label', 'Drawing tool preview');
+  toolPreview.innerHTML = '<div class="notes-tool-preview-heading"><strong>Shape preview</strong></div><div class="notes-tool-preview-art" aria-hidden="true"><canvas width="112" height="96"></canvas><span></span></div>';
+  panel.append(toolStrip, properties, toolPreview);
   let drawingFolds;
-  const query = selector => panel.querySelector(selector) || toolStrip.querySelector(selector);
-  const queryAll = selector => [...new Set([...panel.querySelectorAll(selector), ...toolStrip.querySelectorAll(selector)])];
-  installShortcutLabels(panel);
+  const query = selector => panel.querySelector(selector) || toolStrip.querySelector(selector) || documentActions.querySelector(selector) || libraryPanel.querySelector(selector) || clippedToggle.querySelector(selector);
+  const queryAll = selector => [...new Set([...panel.querySelectorAll(selector), ...toolStrip.querySelectorAll(selector), ...documentActions.querySelectorAll(selector), ...libraryPanel.querySelectorAll(selector)])];
   let doc, storageFailed = false, localUpdatedAt = 0, latestUpdatedAt = 0;
   try { doc = restoreDocument(JSON.parse(localStorage.getItem(STORAGE_KEY) || localStorage.getItem('site.about.notes.v1'))); }
   catch { doc = restoreDocument(null); storageFailed = true; }
@@ -141,7 +162,10 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
   let smart = null, lastDrawn = doc.objects.at(-1)?.id;
   const snaps = { enabled: true, pane: true, centers: true, anchors: true, intersects: true };
   try { const saved = JSON.parse(localStorage.getItem('site.about.notes.snaps')); for (const key of Object.keys(snaps)) if (typeof saved?.[key] === 'boolean') snaps[key] = saved[key]; } catch { /* Session defaults remain available. */ }
-  let selection = new Set(), tool = 'pencil', colorTarget = 'stroke', scaleStrokes = true, shapeEdit = false, selectedAnchor = null;
+  let selection = new Set(), autoCopyIds = null, tool = 'pencil', colorTarget = 'stroke', scaleStrokes = true, shapeEdit = false, selectedAnchor = null, selectedAnchors = new Set();
+  let originIndex = 4, aspectLocked = false;
+  const originOffset = (frame, index = originIndex) => ({ x: ((index % 3) - 1) * frame.width / 2, y: (Math.floor(index / 3) - 1) * frame.height / 2 });
+  const originPoint = (frame, index = originIndex) => frame.rotation ? toWorld(originOffset(frame, index), frame) : add(frame, originOffset(frame, index));
   let showClippedArt = getSharedSettings().get().about?.notes?.showClippedArt !== false;
   query('[data-field="clipped"]').checked = showClippedArt;
   query('[data-field="clipped"]').closest('label').title = 'Show clipped art (Shift+C)';
@@ -197,6 +221,7 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
   let smartVisualCache = null;
   let paintFrame = 0, panelDirty = false, layersDirty = false;
   const layers = createLayersPanel({ getDocument: () => doc, getSelection: () => selection, getIsolation: () => isolation, onSelect: selectFromLayers, onAction: layerAction });
+  layers.panel.querySelector('header').after(clippedToggle);
   const gears = createGearPanel({ getDocument: () => doc, editable: () => layerEditable(doc, doc.activeLayer), getStyle: () => defaults,
     getSnaps: () => snaps, onActivate() { onPanelRequest('gears'); finishPath(); smart = null; gearCanvasArmed = true; changed(); },
     mutate(fn) { remember(); fn(); changed(true); }, repaint: () => changed(false, { panel: false, layers: false }),
@@ -226,6 +251,24 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
   const rootFor = s => isolationRoot(doc,s,isolation);
   const chosen = () => doc.objects.filter(s => selection.has(s.id) && editable(s));
   const single = () => chosen().length === 1 ? chosen()[0] : null;
+  const anchorKey = (id, index) => JSON.stringify([id, index]);
+  const anchorTargets = () => chosen().length ? chosen() : orderedObjects(doc).filter(editable);
+  function nearestAnchor(point, radius) {
+    let nearest = null, best = radius;
+    for (const shape of anchorTargets()) {
+      if (distance(point, shape) > Math.hypot(shape.width, shape.height) / 2 + best + unit * 2) continue;
+      const points = editableShapeAnchors(shape);
+      points.forEach((anchorPoint, index) => {
+        const at = toWorld(anchorPoint, shape), d = distance(point, at);
+        if (d < best) { best = d; nearest = { shape, index, which: null }; }
+        for (const which of ['in', 'out']) if (Math.hypot(anchorPoint[which].x, anchorPoint[which].y) > .5) {
+          const handleDistance = distance(point, toWorld(add(anchorPoint, anchorPoint[which]), shape));
+          if (handleDistance < best) { best = handleDistance; nearest = { shape, index, which }; }
+        }
+      });
+    }
+    return nearest;
+  }
   const snapshot = () => history.capture(doc, { selection: [...selection], repeatAction: clone(repeatAction), selectedDrawingId, savedBaseline, drawingName: libraryName.value });
   const comparable = state => JSON.stringify(state.doc);
   function remember(before = snapshot()) {
@@ -367,17 +410,18 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
     if(isolation && !doc.groups.some(g=>g.id===isolation))isolation=null;
     selection = new Set([...selection].filter(id => doc.objects.some(s => s.id === id && editable(s))));
     if (smart && !chosen().length) smart = null;
-    if (selection.size !== 1 || single()?.type === 'pencil') shapeEdit = false;
+    if (shapeEdit) selectedAnchors = new Set([...selectedAnchors].filter(key => { const [id, index] = JSON.parse(key), shape = doc.objects.find(item => item.id === id); return shape && editable(shape) && index < editableShapeAnchors(shape).length; }));
     if (persist) save();
     panelDirty ||= updatePanel; layersDirty ||= updateLayers;
     if (!paintFrame) paintFrame = requestAnimationFrame(flush);
   }
   function selectIds(ids, toggle = false) {
+    autoCopyIds = null;
     if (!toggle) selection = new Set(ids); else ids.forEach(id => selection.has(id) ? selection.delete(id) : selection.add(id));
-    selectedAnchor = null; const s = single(); if (s) defaults = { ...defaults, stroke: s.stroke, fill: s.fill, strokeWidth: s.strokeWidth };
+    selectedAnchor = null; selectedAnchors.clear(); const s = single(); originIndex = s?.pendingSize ? 0 : 4; if (s) defaults = { ...defaults, stroke: s.stroke, fill: s.fill, strokeWidth: s.strokeWidth };
   }
   function selectFromLayers(ids, toggle) { if(isolation && ids.some(id=>!inIsolation(doc,doc.objects.find(s=>s.id===id),isolation))) { isolation=null; } finishGesture(); finishPath(); smart = null; gearCanvasArmed = false; const layer = doc.objects.find(s => ids.includes(s.id))?.layerId; if (layer && !toggle) doc.activeLayer = layer; tool = 'select'; selectIds(ids, toggle); changed(true); }
-  function setTool(value, clearSelection = false) { finishGesture(); finishPath(); smart = null; tool = value; gearCanvasArmed = false; if (value !== 'select' || clearSelection) selectIds([]); shapeEdit = false; selectedAnchor = null; changed(); }
+  function setTool(value, clearSelection = false) { finishGesture(); finishPath(); autoCopyIds = null; smart = null; tool = value; gearCanvasArmed = false; if (value !== 'select' || clearSelection) selectIds([]); shapeEdit = false; selectedAnchor = null; changed(); }
   function commitField(cancel = false) {
     if (!fieldEdit) return; const before = fieldEdit; fieldEdit = null;
     if (cancel) { doc = clone(before.doc); selection = new Set(before.selection); }
@@ -388,7 +432,7 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
         if (originals.length && now.length && ['width', 'height', 'angle'].includes(before.field)) {
           const original = originals.length === 1 ? originals[0] : boundsOf(originals), next = selectionFrame();
           if (before.field === 'angle') repeatAction = { kind: 'rotate', angle: now[0].rotation - originals[0].rotation, pivot: { x: (smart?.pivot || original).x, y: (smart?.pivot || original).y }, copy: false };
-          else repeatAction = { kind: 'resize', handle: before.field === 'width' ? 5 : 6, sx: next.width / original.width, sy: next.height / original.height, proportional: originals.length > 1, opposite: false, scaleStrokes, copy: false };
+          else if (original.width && original.height) repeatAction = { kind: 'resize', handle: before.field === 'width' ? 5 : 6, sx: next.width / original.width, sy: next.height / original.height, proportional: originals.length > 1, opposite: false, scaleStrokes, copy: false };
         }
         remember(before); save();
         if (['width','height','angle','sides','smoothing'].includes(before.field)) for (const shape of now.slice(0,32)) inspectCompletedDrawing(shape.id);
@@ -398,10 +442,26 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
   function applyProperty(field, value) {
     if(field==='opening'||field==='slice'){value=clamp(value,0,360);return applyProperty('depth',field==='opening'?value/3.6:100-value/3.6);}
     const shapes = chosen();
+    if (field === 'x' || field === 'y') {
+      if (!shapes.length) return;
+      const originals = fieldEdit.doc.objects.filter(s => selection.has(s.id));
+      const frame = originals.length === 1 ? originals[0] : boundsOf(originals), anchorPoint = originPoint(frame);
+      const delta = { x: field === 'x' ? clamp(value, -6000, 6000) - anchorPoint.x : 0, y: field === 'y' ? clamp(value, -6000, 6000) - anchorPoint.y : 0 };
+      originals.forEach(base => { const shape = shapes.find(s => s.id === base.id); artwork.invalidate(shape); Object.assign(shape, add(base, delta)); });
+      return;
+    }
     if (field === 'width' || field === 'height') {
       if (!shapes.length) return;
       const originals = fieldEdit.doc.objects.filter(s => selection.has(s.id));
-      dimensionShapes(originals, field, value, scaleStrokes).forEach(next => { const s = shapes.find(s => s.id === next.id); artwork.invalidate(s); Object.assign(s, next); });
+      const originalFrame = originals.length === 1 ? originals[0] : boundsOf(originals);
+      let nextShapes = dimensionShapes(originals, field, value, scaleStrokes);
+      if (aspectLocked) {
+        const other = field === 'width' ? 'height' : 'width', ratio = originalFrame[field] && originalFrame[other] ? originalFrame[other] / originalFrame[field] : 1;
+        nextShapes = dimensionShapes(nextShapes, other, clamp(value * ratio, 0, 3000), scaleStrokes);
+      }
+      const nextFrame = nextShapes.length === 1 ? nextShapes[0] : boundsOf(nextShapes);
+      const offset = subtract(originPoint(originalFrame), originPoint(nextFrame));
+      nextShapes.forEach(next => { const shape = shapes.find(s => s.id === next.id); artwork.invalidate(shape); Object.assign(shape, next, add(next, offset)); });
       return;
     }
     if (field === 'angle') {
@@ -414,7 +474,7 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
     if (field === 'sides') { if (tool === 'star') starSides = amount; else polygonSides = amount; }
     shapes.forEach(s => {
       if (field === 'sides' && !['polygon', 'star'].includes(s.type) || field === 'depth' && !['star', 'heart', 'arc', 'torus', 'pacman'].includes(s.type) || field === 'smoothing' && s.type !== 'pencil') return;
-      artwork.invalidate(s); if (field === 'smoothing') delete s.gearRecipe; s[key] = amount; if (field === 'sides') { if (s.type === 'star') starSides = amount; else polygonSides = amount; } if (['sides', 'depth'].includes(field)) delete s.anchors;
+      artwork.invalidate(s); if (field === 'smoothing' && validateGearRecipe(s.gearRecipe, s)?.kind !== 'trace') delete s.gearRecipe; s[key] = amount; if (field === 'sides') { if (s.type === 'star') starSides = amount; else polygonSides = amount; } if (['sides', 'depth'].includes(field)) delete s.anchors;
     });
   }
   function commitGearRecipe(field, value) {
@@ -478,12 +538,17 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
   function applyObjects(next, geometry = false) {
     next.forEach(value => { const current = doc.objects.find(s => s.id === value.id); if (geometry) artwork.invalidate(current); if (!value.anchors) delete current.anchors; Object.assign(current, value); });
   }
+  function copySelected(offset = { x: 0, y: 0 }) {
+    const continueSeries = Boolean(autoCopyIds && selection.size === autoCopyIds.size && [...selection].every(id => autoCopyIds.has(id)));
+    selection = duplicateSelection(doc, selection, offset, isolation, { continueSeries });
+    autoCopyIds = new Set(selection);
+  }
   function copyGesture(g, event) {
     g.copyRequested ||= Boolean(event.altKey);
     if (!g.copyRequested || g.copyStarted) return true;
     if (doc.objects.length + g.originals.length > 300) { notice = 'Copy unavailable: 300 object limit.'; changed(); return false; }
     applyObjects(g.originals, true);
-    selection = duplicateSelection(doc, selection, { x: 0, y: 0 }, isolation);
+    copySelected();
     g.originals = clone(chosen()); g.id = g.originals.length === 1 ? g.originals[0].id : undefined; g.copyStarted = true;
     return true;
   }
@@ -512,6 +577,23 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
     const targets = gesture?.kind === 'smart-rotate' ? gesture.targets : (smart.targets ||= rotationTargets(doc, snaps));
     const result = rotationPaths(chosen(), smart.pivot, unit, hover, targets, gesture?.kind === 'smart-rotate' && gesture.moved ? gesture : null);
     return smartVisualCache = { ...result, paths: [...chosen().map(s => ({ color: '#baf9f2', points: flattenShape(s) })), ...result.paths] };
+  }
+  function renderToolPreview() {
+    const preview = DRAWING_TOOLS.find(item => item.id === tool), previewCanvas = toolPreview.querySelector('canvas');
+    if (!preview) return;
+    const image = previewCanvas.getContext('2d'); image.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+    const start = tool === 'line' ? { x: 16, y: 77 } : { x: 25, y: 17 };
+    const end = tool === 'line' ? { x: 96, y: 17 } : { x: 87, y: 79 };
+    const shape = shapeFromDrag(tool, start, end, { ...defaults, sides: tool === 'star' ? starSides : polygonSides });
+    if (tool === 'pencil') normalizePencil(shape, [{ x: 16, y: 75 }, { x: 36, y: 34 }, { x: 56, y: 59 }, { x: 77, y: 25 }, { x: 96, y: 41 }]);
+    if (tool === 'path') shape.anchors = [anchor(-34, 23, { x: 0, y: 0 }, { x: 20, y: -25 }), anchor(0, -20, { x: -16, y: 0 }, { x: 14, y: 0 }), anchor(34, 20)];
+    image.save(); image.translate(shape.x, shape.y); image.lineCap = image.lineJoin = 'round';
+    const path = makePath(shape), eased = contrast * contrast * (3 - 2 * contrast);
+    if (shape.fill && isClosed(shape)) { image.globalAlpha = .45 + .2 * brightness; image.fillStyle = shape.fill; image.fill(path); image.globalAlpha = 1; }
+    if (shape.stroke) { image.strokeStyle = `rgba(235,250,255,${.45 + eased * .35})`; image.lineWidth = shape.strokeWidth + 1 + eased * 1.5; image.stroke(path); image.strokeStyle = shape.stroke; image.lineWidth = shape.strokeWidth; image.stroke(path); }
+    else if (!shape.fill) { image.strokeStyle = '#75939a'; image.lineWidth = 1; image.setLineDash([3, 3]); image.stroke(path); }
+    image.restore();
+    toolPreview.querySelector('.notes-tool-preview-art span').textContent = `${preview.label} · ${Math.round(defaults.strokeWidth * 10) / 10} px`;
   }
   function syncPanel() {
     const shapes = chosen(), shape = single(), current = shapes[0] || defaults, editable = layerEditable(doc, doc.activeLayer);
@@ -543,14 +625,21 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
     const angle = query('[data-field="angle"]'); angle.disabled = !shapes.length; if (document.activeElement !== angle) angle.value = shape ? Math.round(shape.rotation * 180 / Math.PI) : 0;
     angle.closest('label').classList.toggle('is-disabled', !shapes.length);
     const frame = shapes.length ? selectionFrame() : null;
-    for (const field of ['width', 'height']) {
+    for (const field of ['width', 'height', 'x', 'y']) {
       const el = query(`[data-field="${field}"]`); el.disabled = !frame;
-      if (document.activeElement !== el) el.value = frame ? Math.round(frame[field] * 10) / 10 : '';
+      if (document.activeElement !== el) el.value = frame ? Math.round((field === 'x' || field === 'y' ? originPoint(frame)[field] : frame[field]) * 10) / 10 : '';
       el.closest('label').classList.toggle('is-disabled', !frame);
     }
-    const edit = query('[data-action="shape-edit"]'); edit.disabled = !shape || shape.type === 'pencil'; edit.setAttribute('aria-pressed', String(shapeEdit && !edit.disabled));
+    query('[data-action="aspect-lock"]').setAttribute('aria-pressed', String(aspectLocked));
+    query('[data-action="aspect-lock"]').setAttribute('aria-label', aspectLocked ? 'Unlock aspect ratio' : 'Lock aspect ratio');
+    query('[data-action="aspect-lock"] svg path:nth-child(2)').setAttribute('d', aspectLocked ? 'M8 10V7a4 4 0 0 1 8 0v3' : 'M8 10V7a4 4 0 0 1 8 0');
+    queryAll('[data-origin]').forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.origin) === originIndex)));
+    toolPreview.hidden = !DRAWING_TOOLS.some(item => item.id === tool) || gearCanvasArmed || gears.open;
+    if (!toolPreview.hidden) renderToolPreview();
+    const edit = query('[data-action="shape-edit"]'); edit.disabled = false; edit.setAttribute('aria-pressed', String(shapeEdit));
     query('[data-action="gears"]').setAttribute('aria-pressed', String(gears.open));
     for (const name of ['duplicate', 'delete']) query(`[data-action="${name}"]`).disabled = !shapes.length;
+    if (shapeEdit) query('[data-action="delete"]').disabled = !selectedAnchors.size;
     query('[data-action="duplicate"]').disabled ||= doc.objects.length + shapes.length > 300;
     query('[data-action="repeat"]').disabled = !repeatAction || !shapes.length || repeatAction.copy && doc.objects.length + shapes.length > 300;
     queryAll('.notes-align button').forEach(button => { button.disabled = !shapes.length; });
@@ -567,9 +656,12 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
     text('[data-context-title]',title||'Selection');text('[data-context-detail]',detail);
     hide('.notes-align',!selected);
     hide('.notes-dimensions',!selected);
+    hide('.notes-position',!selected);
+    hide('.notes-origin',!selected);
+    hide('.notes-transform-layout',!selected&&!lastTarget());
     hide('.notes-rotation',!selected);
     hide('.notes-rotation-row',!selected&&!lastTarget());
-    hide('[data-action="shape-edit"]',!shape||shape.type==='pencil');
+    hide('[data-action="shape-edit"]', false);
     hide('[data-action="repeat"]',!selected);
     hide('.notes-color-target',!selected&&!drawing&&!gears.open);
     hide('.notes-palette',!selected&&!drawing&&!gears.open);
@@ -617,8 +709,8 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
       const before = snapshot(), operation = name === 'repeat' ? clone(repeatAction) : { kind: 'align', mode: name.slice(6), copy: false };
       if (operation.copy) {
         if (doc.objects.length + chosen().length > 300) return;
-        selection = duplicateSelection(doc, selection, { x: 0, y: 0 }, isolation);
-      }
+        copySelected();
+      } else autoCopyIds = null;
       const originals = clone(chosen()), frame = selectionFrame();
       applyObjects(operation.kind === 'align' ? alignedObjects(doc, selection, operation.mode) : repeatedTransform(originals, frame, operation), operation.kind === 'resize');
       recoverOffPane(doc, originals, selection).forEach(s => artwork.invalidate(s));
@@ -632,20 +724,25 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
       gears.close(); gearCanvasArmed = false; tool = 'select'; shapeEdit = false; const frame = selectionFrame(); smart = { pivot: { x: frame.x, y: frame.y } }; changed(); return;
     }
     if (name === 'gears') { onPanelRequest('gears'); smart = null; gears.toggle(); gearCanvasArmed = false; changed(); return; }
-    if (name === 'shape-edit') { smart = null; if (single()?.type !== 'pencil' && single()) { tool = 'select'; shapeEdit = !shapeEdit; selectedAnchor = null; changed(); } return; }
+    if (name === 'shape-edit') { smart = null; gears.close(); gearCanvasArmed = false; tool = 'select'; shapeEdit = !shapeEdit; selectedAnchor = null; selectedAnchors.clear(); changed(); return; }
     if (name === 'undo' || name === 'redo') {
-      penDraft = null; gears.reset(); if (name === 'undo' && !history.canUndo || name === 'redo' && !history.canRedo) return;
-      const state = history.travel(name, snapshot()); doc = state.doc; repeatAction = state.repeatAction || null; selection = new Set(state.selection); selectedAnchor = null;
+      penDraft = null; autoCopyIds = null; gears.reset(); if (name === 'undo' && !history.canUndo || name === 'redo' && !history.canRedo) return;
+      const state = history.travel(name, snapshot()); doc = state.doc; repeatAction = state.repeatAction || null; selection = new Set(state.selection); selectedAnchor = null; selectedAnchors.clear();
       selectedDrawingId = state.selectedDrawingId || null; savedBaseline = state.savedBaseline || JSON.stringify(doc); libraryName.value = state.drawingName || ''; librarySelect.value = selectedDrawingId || ''; persistDrawingIdentity(); changed(true); return;
     }
     if (name === 'group' || name === 'ungroup') { layerAction(name); return; }
-    if (name === 'delete' && shapeEdit && single() && selectedAnchor !== null && single().type !== 'line') {
-      const s = single(), points = shapeAnchors(s); if (points.filter(p=>(p.contour||0)===(points[selectedAnchor]?.contour||0)).length <= (isClosed(s) ? 3 : 2)) return;
-      remember(); artwork.invalidate(s); delete s.gearRecipe; points.splice(selectedAnchor, 1); s.anchors = points; if (s.type === 'polygon') s.sides = points.length; rebaseShape(s); selectedAnchor = null; changed(true); return;
+    if (name === 'delete' && shapeEdit) {
+      if (!selectedAnchors.size) return;
+      const byShape = new Map();
+      for (const key of selectedAnchors) { const [id, index] = JSON.parse(key); if (!byShape.has(id)) byShape.set(id, []); byShape.get(id).push(index); }
+      const updates = [...byShape].map(([id, indices]) => { const shape = doc.objects.find(item => item.id === id); return shape && editable(shape) ? [shape, removeShapeAnchors(shape, indices)] : null; }).filter(pair => pair?.[1]);
+      if (!updates.length) return;
+      remember(); for (const [shape, next] of updates) { artwork.invalidate(shape); Object.assign(shape, next); delete shape.gearRecipe; }
+      selectedAnchors.clear(); selectedAnchor = null; changed(true); return;
     }
-    if (name === 'duplicate' && chosen().length && doc.objects.length + chosen().length <= 300) { remember(); selection = duplicateSelection(doc, selection, undefined, isolation); repeatAction = { kind: 'move', delta: { x: 20, y: 20 }, copy: true }; tool = 'select'; }
-    else if (name === 'delete' && chosen().length) { remember(); doc.objects = doc.objects.filter(s => !selection.has(s.id)); selection.clear(); pruneGroups(doc); }
-    else if (name === 'clear' && layerEditable(doc, doc.activeLayer)) { remember(); doc.objects = doc.objects.filter(s => s.layerId !== doc.activeLayer); selection.clear(); pruneGroups(doc); }
+    if (name === 'duplicate' && chosen().length && doc.objects.length + chosen().length <= 300) { remember(); copySelected({ x: 20, y: 20 }); repeatAction = { kind: 'move', delta: { x: 20, y: 20 }, copy: true }; tool = 'select'; }
+    else if (name === 'delete' && chosen().length) { remember(); autoCopyIds = null; doc.objects = doc.objects.filter(s => !selection.has(s.id)); selection.clear(); pruneGroups(doc); }
+    else if (name === 'clear' && layerEditable(doc, doc.activeLayer)) { remember(); autoCopyIds = null; doc.objects = doc.objects.filter(s => s.layerId !== doc.activeLayer); selection.clear(); pruneGroups(doc); }
     else return;
     changed(true);
   }
@@ -699,6 +796,8 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
       });
     }
     else if (b.dataset.tool) setTool(b.dataset.tool);
+    else if (b.dataset.origin !== undefined) { originIndex = Number(b.dataset.origin); changed(); }
+    else if (b.dataset.action === 'aspect-lock') { aspectLocked = !aspectLocked; changed(); }
     else if (b.dataset.gearRecipeStep) {
       const recipe = single()?.gearRecipe;
       if (recipe) commitGearRecipe(b.dataset.gearRecipeStep, recipe[b.dataset.gearRecipeStep] + Number(b.dataset.step));
@@ -708,8 +807,9 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
     else if (b.dataset.color) colorTo(b.dataset.color === 'none' ? null : b.dataset.color);
     else if (b.dataset.action) action(b.dataset.action);
   };
-  panel.addEventListener('click', event => { if (!toolStrip.contains(event.target)) clickControl(event); }, { signal: input.signal });
-  toolStrip.addEventListener('click', clickControl, { signal: input.signal });
+  panel.addEventListener('click', event => { if (!documentActions.contains(event.target)) clickControl(event); }, { signal: input.signal });
+  documentActions.addEventListener('click', clickControl, { signal: input.signal });
+  libraryPanel.addEventListener('click', event => { if (!panel.contains(libraryPanel)) clickControl(event); }, { signal: input.signal });
   panel.addEventListener('input', event => {
     const field = event.target.dataset.field; if (!field || ['scale', 'clipped'].includes(field)) return;
     if (!fieldEdit) { finishGesture(); fieldEdit = { ...snapshot(), field }; }
@@ -717,7 +817,7 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
     if(['opening','slice'].includes(field)){value=clamp(value,0,360);if(Number(event.target.value)!==value)event.target.value=value;}
     applyProperty(field, value); changed();
   }, { signal: input.signal });
-  panel.addEventListener('change', event => {
+  const changeControl = event => {
     if (event.target.dataset.gearRecipeField) { commitGearRecipe(event.target.dataset.gearRecipeField, Number(event.target.value)); return; }
     if (event.target.dataset.export) {
       if (event.target.dataset.export === 'background') query('[data-export="color"]').disabled = event.target.value === 'none';
@@ -731,7 +831,10 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
     }
     if (event.target.dataset.library === 'name') return;
     if (event.target.dataset.snap) toggleSnap(event.target.dataset.snap, event.target.checked); else if (event.target.dataset.field === 'scale') scaleStrokes = event.target.checked; else if (event.target.dataset.field === 'clipped') toggleClipped(event.target.checked); else { commitField(); changed(); }
-  }, { signal: input.signal });
+  };
+  panel.addEventListener('change', changeControl, { signal: input.signal });
+  clippedToggle.addEventListener('change', changeControl, { signal: input.signal });
+  libraryPanel.addEventListener('change', event => { if (!panel.contains(libraryPanel)) changeControl(event); }, { signal: input.signal });
   panel.addEventListener('focusout', event => { if (event.target.dataset.gearRecipeField) commitGearRecipe(event.target.dataset.gearRecipeField, Number(event.target.value)); else commitField(); }, { signal: input.signal });
   panel.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.dataset.gearRecipeField) { commitGearRecipe(event.target.dataset.gearRecipeField, Number(event.target.value)); event.preventDefault(); } }, { signal: input.signal });
   registerNumericInputOwner(panel, {
@@ -745,6 +848,7 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
   function hitTest(point) {
     for (const shape of orderedObjects(doc).reverse()) {
       if (!editable(shape)) continue;
+      if (shape.pendingSize && distance(point, shape) <= unit * 1.5) return shape;
       const p = toLocal(point, shape), path = makePath(shape); context.lineWidth = Math.max(shape.strokeWidth, unit * 2.2); context.lineCap = context.lineJoin = 'round';
       if (shape.stroke && context.isPointInStroke(path, p.x, p.y) || isClosed(shape) && context.isPointInPath(path, p.x, p.y)) return shape;
     }
@@ -756,12 +860,15 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
     context.fillStyle = '#14242d'; context.fill(); context.stroke();
   }
   function drawAnchors(shape) {
-    shapeAnchors(shape).forEach((a, index) => {
+    if (shapeEdit && ![...selectedAnchors].some(key => JSON.parse(key)[0] === shape.id) && (!hover || distance(hover, shape) > Math.hypot(shape.width, shape.height) / 2 + unit * 5)) return;
+    editableShapeAnchors(shape).forEach((a, index) => {
       const p = toWorld(a, shape);
+      const marked = selectedAnchors.has(anchorKey(shape.id, index));
+      if (shapeEdit && !marked && (!hover || distance(hover, p) > unit * 4)) return;
       for (const which of ['in', 'out']) if (Math.hypot(a[which].x, a[which].y) > .5) {
         const end = toWorld(add(a, a[which]), shape); context.beginPath(); context.moveTo(p.x, p.y); context.lineTo(end.x, end.y); context.stroke(); drawHandle(end, true, .38);
       }
-      context.strokeStyle = index === selectedAnchor ? '#ffcba2' : '#e6f8ff'; drawHandle(p); context.strokeStyle = '#e6f8ff';
+      context.strokeStyle = marked || shape.id === single()?.id && index === selectedAnchor ? '#ffcba2' : '#e6f8ff'; drawHandle(p); context.strokeStyle = '#e6f8ff';
     });
   }
   function render() {
@@ -769,19 +876,24 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
     const visible = orderedObjects(doc).filter(s => nodeVisible(doc, s) && !(gesture?.kind === 'draw' && !gesture.started && gesture.id === s.id));
     artwork.compose(context, visible, contrast, brightness, isolation ? s=>inIsolation(doc,s,isolation) : null);
     const easedContrast = contrast * contrast * (3 - 2 * contrast);
+    context.save(); context.globalAlpha = .4 + .6 * easedContrast; context.strokeStyle = '#b9f4ee'; context.lineWidth = Math.max(1, unit * .15);
+    for (const pending of visible.filter(item => item.pendingSize)) {
+      const radius = Math.max(3, unit * .45); context.beginPath(); context.arc(pending.x, pending.y, radius, 0, Math.PI * 2); context.stroke();
+      context.beginPath(); context.moveTo(pending.x - radius * .5, pending.y); context.lineTo(pending.x + radius * .5, pending.y);
+      context.moveTo(pending.x, pending.y - radius * .5); context.lineTo(pending.x, pending.y + radius * .5); context.stroke();
+    }
+    context.restore();
     context.save(); context.globalAlpha = .65 + .35 * easedContrast;
     gears.render(context, unit);
-    context.strokeStyle = '#e6f8ff'; context.lineWidth = unit * .14; const shape = single(), selected = chosen();
-    if (!gearCanvasArmed && !smart && tool === 'select' && selected.length && gesture?.kind !== 'endpoint') {
-      if (shapeEdit && shape && shape.type !== 'pencil' && shape.type !== 'line') {
-        context.save(); context.translate(shape.x, shape.y); context.rotate(shape.rotation); context.setLineDash([unit * .4, unit * .4]); context.stroke(makePath(shape)); context.restore(); drawAnchors(shape);
-      } else {
+    context.strokeStyle = '#e6f8ff'; context.lineWidth = unit * .14; const selected = chosen();
+    if (!gearCanvasArmed && !smart && tool === 'select' && shapeEdit) {
+      anchorTargets().forEach(candidate => drawAnchors(candidate));
+    } else if (!gearCanvasArmed && !smart && tool === 'select' && selected.length && gesture?.kind !== 'endpoint') {
         const frame = selectionFrame(), points = handles(frame, unit), isLine = frame.type === 'line'; context.setLineDash([unit * .6, unit * .4]); context.beginPath();
         if (isLine) { context.moveTo(points[0].x, points[0].y); context.lineTo(points[1].x, points[1].y); }
         else { context.moveTo(points[0].x, points[0].y); for (let i = 1; i < 4; i++) context.lineTo(points[i].x, points[i].y); context.closePath(); }
         context.stroke(); context.setLineDash([]); const stem = multiply(add(points[0], points[1]), .5), last = points.at(-1);
         context.beginPath(); context.moveTo(stem.x, stem.y); context.lineTo(last.x, last.y); context.stroke(); points.forEach((p, i) => drawHandle(p, i === points.length - 1));
-      }
     } else if (selected.length && !smart) {
       const frame = selectionFrame(); context.save(); context.setLineDash([unit * .6, unit * .4]);
       if (selected.length === 1) { context.translate(frame.x, frame.y); context.rotate(frame.rotation); context.strokeRect(-frame.width / 2, -frame.height / 2, frame.width, frame.height); }
@@ -805,7 +917,7 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
         drawAnchors(path); if (hover) { const last = toWorld(path.anchors.at(-1), path); context.setLineDash([unit * .5, unit * .5]); context.beginPath(); context.moveTo(last.x, last.y); context.lineTo(hover.x, hover.y); context.stroke(); context.setLineDash([]); }
       }
     }
-    if (gesture?.kind === 'marquee') {
+    if (gesture?.kind === 'marquee' || gesture?.kind === 'anchor-marquee') {
       const a = gesture.start, b = gesture.current; context.fillStyle = '#8be9ef18'; context.setLineDash([unit * .6, unit * .4]); context.fillRect(a.x, a.y, b.x - a.x, b.y - a.y); context.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y); context.setLineDash([]);
     }
     context.restore(); context.restore();
@@ -842,7 +954,8 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
   }
   function pointerDown(point, event = {}) {
     commitField(); if (gesture || !point || !onGlass(point) && !gearCanvasArmed && !smart && (tool !== 'select' || !showClippedArt)) return false; hover = point; notice = '';
-    if (smart) { const targets = smart.targets ||= rotationTargets(doc, snaps); const candidate = nearestRotationTarget(point, targets, unit * (event.pointerType === 'touch' ? 2.5 : 1.4)); gesture = { kind: 'smart-rotate', before: snapshot(), originals: clone(chosen()), start: point, targets, previousAngle: Math.atan2(point.y - smart.pivot.y, point.x - smart.pivot.x), pivot: { ...smart.pivot }, candidate, moved: false, delta: 0, copyRequested: Boolean(event.altKey) }; changed(); event.preventDefault?.(); return true; }
+    if (!event.altKey) autoCopyIds = null;
+    if (smart) { const targets = smart.targets ||= rotationTargets(doc, snaps); const candidate = nearestRotationTarget(point, targets, unit * (event.pointerType === 'touch' ? 2.5 : 1.4)); gesture = { kind: 'smart-rotate', before: snapshot(), originals: clone(chosen()), start: point, targets, previousAngle: Math.atan2(point.y - smart.pivot.y, point.x - smart.pivot.x), pivot: { ...smart.pivot }, candidate, moved: false, delta: 0, copyRequested: Boolean(event.altKey) }; onTemporaryShortcuts('rotate'); changed(); event.preventDefault?.(); return true; }
     if (gears.open && gearCanvasArmed) { event.preventDefault?.(); return gears.pointerDown(point); }
     if (tool === 'path') { event.preventDefault?.(); return startPen(point); }
     const before = snapshot(), shapes = chosen(), shape = single(), tolerance = unit * (event.pointerType === 'touch' ? 2.5 : 1.4);
@@ -851,14 +964,17 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
       const created = newShape(tool, point, point); if (tool === 'pencil') normalizePencil(created, [point]); doc.objects.push(created); selectIds([created.id]);
       gesture = { kind: 'draw', before, start: point, id: created.id, points: [point], original: clone(created), started: false, clientStart: Number.isFinite(event.clientX) ? { x: event.clientX, y: event.clientY } : null };
     } else {
-      if (!event.shiftKey && shape && shapeEdit && !['pencil', 'line'].includes(shape.type)) {
-        const anchors = shapeAnchors(shape); let hit = null;
-        for (let i = 0; i < anchors.length; i++) {
-          const a = anchors[i];
-          for (const which of ['in', 'out']) if (Math.hypot(a[which].x, a[which].y) > .5 && distance(point, toWorld(add(a, a[which]), shape)) < tolerance) hit = { index: i, which };
-          if (distance(point, toWorld(a, shape)) < tolerance) hit = { index: i, which: null };
+      if (shapeEdit) {
+        const hit = nearestAnchor(point, tolerance);
+        if (hit) {
+          const key = anchorKey(hit.shape.id, hit.index);
+          if (event.shiftKey) selectedAnchors.has(key) ? selectedAnchors.delete(key) : selectedAnchors.add(key);
+          else { selectedAnchors = new Set([key]); selectedAnchor = hit.index; gesture = { kind: hit.which ? 'control' : 'anchor', before, original: clone(hit.shape), id: hit.shape.id, index: hit.index, which: hit.which, start: point, moved: false }; }
+        } else {
+          gesture = { kind: 'anchor-marquee', start: point, current: point, base: event.shiftKey ? [...selectedAnchors] : [], toggle: Boolean(event.shiftKey), targetIds: anchorTargets().map(item => item.id) };
+          if (!event.shiftKey) selectedAnchors.clear();
         }
-        if (hit) { shape.anchors = anchors; selectedAnchor = hit.index; gesture = { kind: hit.which ? 'control' : 'anchor', before, original: clone(shape), id: shape.id, ...hit, start: point }; }
+        changed(); event.preventDefault?.(); return true;
       }
       if (!gesture && shapes.length && (!shapeEdit || shape?.type === 'line')) {
         const frame = selectionFrame(), points = handles(frame, unit); let index = -1, nearest = tolerance;
@@ -884,11 +1000,12 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
       if (gesture.kind === 'move') { gesture.snapFrame = clone(selectionFrame()); gesture.sourceIds = gesture.originals.map(s => s.id); gesture.snapIndex = moveSnapIndex(doc, gesture.originals, gesture.snapFrame, snaps); }
     }
     if (gesture && ['anchor', 'endpoint'].includes(gesture.kind)) gesture.targets = dragSnapTargets(gesture);
+    onTemporaryShortcuts(gesture?.kind === 'rotate' || gesture?.kind === 'smart-rotate' ? 'rotate' : null);
     changed(); event.preventDefault?.(); return true;
   }
   function pointerMove(point, event = {}) {
     if (!point) return; hover = point; if (gears.open && gearCanvasArmed) gears.setHover(point); if (gears.active) { gears.pointerMove(point); return; }
-    if (!gesture) { if (penDraft || smart) changed(false, { panel: false, layers: false }); return; }
+    if (!gesture) { if (penDraft || smart || shapeEdit) changed(false, { panel: false, layers: false }); return; }
     const g = gesture, p = constrainPoint(point), shape = doc.objects.find(s => s.id === (g.id || single()?.id));
     if (g.kind === 'smart-rotate') {
       if (!g.moved && distance(g.start, point) <= unit * .75) return;
@@ -896,7 +1013,7 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
       if (!g.moved && distance(g.start, g.pivot) < unit) { g.previousAngle = angle; g.moved = true; return; }
       g.delta += angleStep(g.previousAngle, angle); g.previousAngle = angle; g.moved = true;
       if (!copyGesture(g, event)) return;
-      const base = g.originals.length === 1 ? g.originals[0].rotation : 0, delta = lockAngles(event) ? Math.round((base + g.delta) / (Math.PI / 12)) * Math.PI / 12 - base : g.delta;
+      const base = g.originals.length === 1 ? g.originals[0].rotation : 0, step = event.ctrlKey || event.metaKey ? Math.PI / 180 : Math.PI / 36, delta = event.ctrlKey || event.metaKey || event.shiftKey ? Math.round((base + g.delta) / step) * step - base : g.delta;
       g.appliedDelta = delta; rotateShapesAround(g.originals, g.pivot, delta).forEach(next => Object.assign(doc.objects.find(s => s.id === next.id), next));
       changed(false, { layers: false }); return;
     }
@@ -904,7 +1021,15 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
       const moved = g.clientStart && Number.isFinite(event.clientX) ? distance(g.clientStart, { x: event.clientX, y: event.clientY }) > 5 : distance(g.start, point) > unit * .75;
       if (!moved) return; g.started = true;
     }
-    if (g.kind === 'marquee') {
+    if (g.kind === 'anchor-marquee') {
+      g.current = point;
+      const rect = { left: Math.min(g.start.x, point.x), right: Math.max(g.start.x, point.x), top: Math.min(g.start.y, point.y), bottom: Math.max(g.start.y, point.y) };
+      const hits = new Set();
+      g.targetIds.forEach(id => { const candidate = doc.objects.find(item => item.id === id); if (!candidate || !editable(candidate)) return;
+        editableShapeAnchors(candidate).forEach((anchorPoint, index) => { const world = toWorld(anchorPoint, candidate); if (world.x >= rect.left && world.x <= rect.right && world.y >= rect.top && world.y <= rect.bottom) hits.add(anchorKey(id, index)); });
+      });
+      selectedAnchors = new Set(g.base); hits.forEach(key => { if (g.toggle && selectedAnchors.has(key)) selectedAnchors.delete(key); else selectedAnchors.add(key); });
+    } else if (g.kind === 'marquee') {
       g.current = point; const rect = { left: Math.min(g.start.x, point.x), right: Math.max(g.start.x, point.x), top: Math.min(g.start.y, point.y), bottom: Math.max(g.start.y, point.y) };
       const hits = new Set(); doc.objects.filter(s => editable(s) && overlapsRect(s, rect)).forEach(s => leaves(doc, rootFor(s)).forEach(member => hits.add(member.id)));
       selection = new Set(g.base); hits.forEach(id => { if (g.toggle && selection.has(id)) selection.delete(id); else selection.add(id); });
@@ -914,6 +1039,8 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
     } else if (g.kind === 'pen-anchor') {
       const a = shape.anchors[g.index], delta = subtract(toLocal(p, shape), a); a.out = delta; a.in = multiply(delta, -1);
     } else if (g.kind === 'anchor' || g.kind === 'control') {
+      if (!g.moved && distance(g.start, point) <= unit * .3) return;
+      if (!g.moved) { shape.anchors = editableShapeAnchors(shape); if (shape.type === 'pencil') { shape.type = 'path'; shape.closed = false; shape.editedPencil = true; delete shape.points; } g.moved = true; }
       const a = shape.anchors[g.index], q = toLocal(p, shape);
       if (g.kind === 'control' || event.altKey) { const which = g.which || 'out', d = subtract(q, a); a[which] = d; if (!event.altKey || g.kind === 'anchor') a[which === 'in' ? 'out' : 'in'] = multiply(d, -1); }
       else { const snapped = toLocal(dragSnap(g, p), shape); a.x = snapped.x; a.y = snapped.y; }
@@ -940,19 +1067,25 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
       if (!g.transformMoved && distance(point, g.start) <= unit * .75) return;
       g.transformMoved = true; if (!copyGesture(g, event)) return;
       let delta = Math.atan2(point.y - g.original.y, point.x - g.original.x) - Math.atan2(g.start.y - g.original.y, g.start.x - g.original.x);
-      if (lockAngles(event)) delta = Math.round((g.original.rotation + delta) / (Math.PI / 12)) * Math.PI / 12 - g.original.rotation;
+      if (event.ctrlKey || event.metaKey || event.shiftKey) { const step = event.ctrlKey || event.metaKey ? Math.PI / 180 : Math.PI / 36; delta = Math.round((g.original.rotation + delta) / step) * step - g.original.rotation; }
       g.originals.forEach(base => { const s = doc.objects.find(s => s.id === base.id); s.rotation = base.rotation + delta; Object.assign(s, add(g.original, rotate(subtract(base, g.original), delta))); });
     }
-    if (shape && !['move', 'rotate', 'marquee'].includes(g.kind)) artwork.invalidate(shape);
+    if (shape && !['move', 'rotate', 'marquee', 'anchor-marquee'].includes(g.kind)) artwork.invalidate(shape);
     if (g.kind === 'resize') g.originals.forEach(base => artwork.invalidate(doc.objects.find(s => s.id === base.id)));
-    changed(false, { panel: ['rotate', 'resize', 'marquee'].includes(g.kind), layers: g.kind === 'marquee' });
+    changed(false, { panel: ['rotate', 'resize', 'marquee', 'anchor-marquee'].includes(g.kind), layers: g.kind === 'marquee' });
   }
   function finishGesture(cancel = false) {
-    commitField(cancel); if (gears.active) gears.finishGesture(cancel); if (!gesture) return; const g = gesture; gesture = null;
-    if (cancel || g.kind === 'draw' && !g.started) { doc = clone(g.before.doc); selection = new Set(g.before.selection); if (!doc.objects.some(s => s.id === penDraft)) penDraft = null; }
+    commitField(cancel); if (gears.active) gears.finishGesture(cancel); if (!gesture) return; const g = gesture; gesture = null; onTemporaryShortcuts(null);
+    if (cancel) { doc = clone(g.before.doc); selection = new Set(g.before.selection); autoCopyIds = null; if (!doc.objects.some(s => s.id === penDraft)) penDraft = null; }
+    else if (g.kind === 'draw' && !g.started) {
+      const shape = doc.objects.find(item => item.id === g.id);
+      if (shape) { shape.width = 0; shape.height = 0; shape.pendingSize = true; if (shape.type === 'line') shape.points = [{ x: 0, y: 0 }, { x: 0, y: 0 }]; }
+      originIndex = 0; lastDrawn = g.id; selectIds([g.id]); remember(g.before); save(); changed();
+    }
     else if (g.kind === 'smart-rotate' && !g.moved) { const candidate = snaps.enabled ? g.candidate || nearestRotationTarget(g.start, g.targets || [], unit * 1.4) : null; smart.pivot = { x: candidate?.x ?? g.start.x, y: candidate?.y ?? g.start.y }; }
-    else if (g.kind !== 'marquee') {
-      const shape = doc.objects.find(s => s.id === g.id); if (shape && ['anchor', 'control', 'endpoint', 'pen-anchor'].includes(g.kind)) { artwork.invalidate(shape); if (['anchor','control','pen-anchor'].includes(g.kind)) delete shape.gearRecipe; rebaseShape(shape); }
+    else if ((g.kind === 'anchor' || g.kind === 'control') && !g.moved) { /* Selection only. */ }
+    else if (g.kind !== 'marquee' && g.kind !== 'anchor-marquee') {
+      const shape = doc.objects.find(s => s.id === g.id); if (shape && ['anchor', 'control', 'endpoint', 'pen-anchor'].includes(g.kind)) { artwork.invalidate(shape); if (['anchor','control','pen-anchor'].includes(g.kind)) { if (shape.gearRecipe) shape.editedGear = true; delete shape.gearRecipe; } rebaseShape(shape); }
       if (g.originals) recoverOffPane(doc, g.originals, new Set(g.originals.map(s => s.id))).forEach(s => artwork.invalidate(s));
       if (g.kind === 'draw') { lastDrawn = g.id; selectIds([g.id]); }
       if (comparable(g.before) !== JSON.stringify(doc)) {
@@ -1017,12 +1150,12 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
     else if (command && key === 'a') { finishPath(); tool = 'select'; selectIds(doc.objects.filter(s => editable(s)).map(s => s.id)); changed(); }
     else if (!command && !event.altKey && (event.key === 'Delete' || event.key === 'Backspace')) action('delete');
     else if (event.key === 'Enter' && penDraft) { finishGesture(); finishPath(command); }
-    else if (event.key === 'Escape') { finishGesture(true); finishPath(); selectIds([]); shapeEdit = false; if(isolation)isolation=doc.groups.find(g=>g.id===isolation)?.parentId||null; changed(); }
+    else if (event.key === 'Escape') { finishGesture(true); finishPath(); selectIds([]); selectedAnchors.clear(); shapeEdit = false; if(isolation)isolation=doc.groups.find(g=>g.id===isolation)?.parentId||null; changed(); }
     else if (!command && !event.altKey && key === 'a') action('shape-edit');
     else if (!command && !event.altKey && ALL_TOOLS.some(t => t.key.toLowerCase() === key)) setTool(ALL_TOOLS.find(t => t.key.toLowerCase() === key).id);
     else if (!command && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key) && chosen().length) {
       finishGesture(); if (event.altKey && doc.objects.length + chosen().length > 300) return false;
-      remember(); if (event.altKey) selection = duplicateSelection(doc, selection, { x: 0, y: 0 }, isolation);
+      remember(); if (event.altKey) copySelected(); else autoCopyIds = null;
       const step = event.shiftKey ? 10 : 2, d = { x: key === 'arrowleft' ? -step : key === 'arrowright' ? step : 0, y: key === 'arrowup' ? -step : key === 'arrowdown' ? step : 0 };
       const originals = clone(chosen()); chosen().forEach(s => Object.assign(s, add(s, d)));
       recoverOffPane(doc, originals, selection); repeatAction = { kind: 'move', delta: d, copy: Boolean(event.altKey) }; changed(true);
@@ -1032,15 +1165,10 @@ export function createDrawingEditor({ onChange = () => {}, onPanelRequest = () =
   drawingFolds = mountCollapsibleSections(panel, {
     scope: 'about:notes:drawing', group: 'drawing', headingLevels: [3], reorder: false,
     detailsSelector: '.notes-library',
-    disclosures: [
-      {
-        id: 'snaps', heading: query('.notes-snaps-disclosure'), body: query('#notes-snap-options'),
-        defaultExpanded: true
-      }
-    ]
+    disclosures: []
   });
   changed();
-  return { canvas, panel, toolStrip, selectTool(clearSelection = false) { setTool('select', clearSelection); }, setGearView(open) { if (gears.open !== open) { onPanelRequest('gears'); gears.toggle(); gearCanvasArmed = false; changed(); } }, layersPanel: layers.panel, gearsPanel: gears.panel, dropGear: gears.drop, tick: gears.tick, pointerDown, pointerMove, pointerLeave() { hover = null; gears.setHover(null); if (smart) changed(false, { panel: false, layers: false }); }, doubleClick, finishGesture, finishPath, keydown, action, flush,
+  return { canvas, panel, toolStrip, documentActions, libraryPanel, selectTool(clearSelection = false) { setTool('select', clearSelection); }, setGearView(open) { if (gears.open !== open) { onPanelRequest('gears'); gears.toggle(); gearCanvasArmed = false; changed(); } }, layersPanel: layers.panel, gearsPanel: gears.panel, dropGear: gears.drop, tick: gears.tick, pointerDown, pointerMove, updateGestureModifiers(event) { if (hover && (gesture?.kind === 'rotate' || gesture?.kind === 'smart-rotate')) pointerMove(hover, event); }, pointerLeave() { hover = null; gears.setHover(null); if (smart) changed(false, { panel: false, layers: false }); }, doubleClick, finishGesture, finishPath, keydown, action, flush,
     libraryReady: libraryInitialization, saveDrawing, loadDrawing, importDrawing, exportPngBlob, flushAutosave,
     get isolation() { return isolation; }, get drawing() { return clone(doc.objects); }, get document() { return clone(doc); }, get tool() { return tool; }, get cursor() { return cursor(); },
     setClippedArt(value) { if (showClippedArt !== value) { showClippedArt = value; query('[data-field="clipped"]').checked = value; changed(); } },

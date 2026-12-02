@@ -10,6 +10,8 @@ import { mountCollapsibleSections } from '../panel-assembly/CollapsibleSections.
 import { mountNumericInputs } from './numeric-input.js';
 import { mountStickyNotes } from '../sticky-notes/index.js';
 import { createGeneralConstructor, mountGeneralConstructorTransfer } from '../constructor/general.js';
+import { mountSettingsControls } from './settings-controls.js';
+import { mountSiteColorPicker } from './site-color-picker.js';
 
 const instances = new WeakMap();
 function applyA11y(snapshot, root) {
@@ -43,6 +45,7 @@ export function bootstrapPage({ pageId, root = document, mount = () => {}, diagn
       scope.defer(enhanceHeader(root, settings, { signal: scope.signal }));
       scope.defer(mountPageSummary({ pageId, root, scope }));
       scope.defer(mountNumericInputs(root));
+      scope.defer(mountSiteColorPicker(root));
       let panels;
       const shortcuts = mountPageShortcuts({ pageId, root, scope, getPanels: () => panels });
       const informationFolds = mountCollapsibleSections(root.body, { scope: `page:${pageId}:information`, group: 'information', headings: false, reorder: false, detailsSelector: '.scene-alternative' });
@@ -52,12 +55,19 @@ export function bootstrapPage({ pageId, root = document, mount = () => {}, diagn
         scope.defer(() => controlFolds.dispose());
       }
       panels = initPanelShell({ scope });
+      const generalConstructor = createGeneralConstructor({ root });
+      scope.defer(panels.registerConstructorContext('general', 'General', generalConstructor));
+      const constructorControls = mountSettingsControls(generalConstructor, { store: settings, afterRefresh(snapshot) {
+        generalConstructor.querySelector('[data-scrollbar-thickness]').textContent = `${snapshot.interface.scrollbarThickness} px`;
+      } });
+      scope.defer(() => constructorControls.dispose());
       // Sticky notes are available on Graphics and Docs; saved notes on other pages remain intact.
       if (pageId === 'graphics' || pageId === 'docs') void mountStickyNotes({ pageId, root, settings, signal: scope.signal }).then(stickyNotes => {
         if (scope.disposed) { stickyNotes.dispose(); return; }
         scope.defer(() => stickyNotes.dispose());
-        const generalConstructor = createGeneralConstructor({ root, stickyNotes });
-        scope.defer(panels.registerConstructorContext('general', 'General', generalConstructor));
+        stickyNotes.constructorElement.dataset.panel = 'sticky-notes';
+        generalConstructor.append(stickyNotes.constructorElement);
+        stickyNotes.constructorElement.dispatchEvent(new Event('settings-sections-refresh', { bubbles: true }));
         const transfer = mountGeneralConstructorTransfer(generalConstructor, stickyNotes);
         scope.defer(() => transfer.dispose());
       }).catch(error => {

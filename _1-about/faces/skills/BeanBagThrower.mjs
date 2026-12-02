@@ -28,7 +28,7 @@ export function createBeanBagThrower({assembly:a,poseCube=a.model,findNode=name=
   const ownsVisuals=!providedVisuals,visuals=providedVisuals||createBeanBagVisuals();
   const m=a.motion,scene=(()=>{let n=poseCube;while(n.parent)n=n.parent;return n;})(),root=new THREE.Group();
   root.name='Skills thrown bean bags';scene.add(root);
-  const slingGroup=new THREE.Group();slingGroup.name='Ground-planted beanbag slingshot';root.add(slingGroup);
+  const slingGroup=new THREE.Group();slingGroup.name='Ground-planted beanbag slingshot';slingGroup.visible=false;root.add(slingGroup);
   const slingMaterial=new THREE.MeshStandardMaterial({color:'#b99a5d',metalness:.55,roughness:.38,emissive:'#6a3f16',emissiveIntensity:.6});
   const slingDark=new THREE.MeshStandardMaterial({color:'#382b1b',metalness:.3,roughness:.5});
   const slingRod=new THREE.CylinderGeometry(.009,.012,1,10);
@@ -40,7 +40,7 @@ export function createBeanBagThrower({assembly:a,poseCube=a.model,findNode=name=
   const bands=[new THREE.Mesh(bandGeometry,bandMaterial),new THREE.Mesh(bandGeometry,bandMaterial)];
   for(const band of bands)slingGroup.add(band);
   const glowTexture=puffTexture(),groundGlow=new THREE.Mesh(new THREE.PlaneGeometry(.32,.24),new THREE.MeshBasicMaterial({map:glowTexture,color:'#f5d188',transparent:true,opacity:.24,depthWrite:false,blending:THREE.AdditiveBlending}));
-  groundGlow.name='Beanbag slingshot floor glow';groundGlow.rotation.x=-Math.PI/2;groundGlow.position.y=.004;root.add(groundGlow);
+  groundGlow.name='Beanbag slingshot floor glow';groundGlow.rotation.x=-Math.PI/2;groundGlow.position.y=.004;groundGlow.visible=false;root.add(groundGlow);
   const floorShadowMaterial=new THREE.LineBasicMaterial({color:'#f5d188',transparent:true,opacity:.58,depthWrite:false});
   const floorArcLine=new THREE.Line(new THREE.BufferGeometry(),floorShadowMaterial);floorArcLine.name='Beanbag arc glow shadow on floor';root.add(floorArcLine);floorArcLine.visible=false;
   // The corrected cube shell supplies the physical scale of the slingshot lane.

@@ -77,6 +77,12 @@ export function mountNumericInputs(root = document) {
     const input = event.target.closest?.('input[type="number"]');
     if (!input || !root.contains(input) || input.disabled || input.readOnly) return;
     if (event.defaultPrevented) return;
+    // Once focused, leave the browser in charge of caret placement, selection,
+    // and the native spinner. Also let an initial press on the spinner through.
+    if (doc.activeElement === input) return;
+    const rect = input.getBoundingClientRect();
+    const direction = win.getComputedStyle(input).direction;
+    if (direction === 'rtl' ? event.clientX < rect.left + 24 : event.clientX > rect.right - 24) return;
     const original = input.value;
     const parsed = Number(original);
     const initial = original !== '' && Number.isFinite(parsed) ? parsed : bound(input, 'min', 0);

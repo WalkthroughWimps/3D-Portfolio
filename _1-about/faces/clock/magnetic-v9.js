@@ -21,9 +21,11 @@ export function addSpiralMagneticInput(root, drive, manifest) {
   mount.updateWorldMatrix(true, true);
   const toCube = value => value.applyMatrix4(mount.matrix);
   const normal = new THREE.Vector3(0, 1, 0).transformDirection(mount.matrix);
+  const quaternion = mount.getWorldQuaternion(new THREE.Quaternion());
   const magneticInput = {center: toCube(new THREE.Vector3(0, wheelY, 0)), normal, radius,
-    receiver, halfThickness: .008, get phase() {return drive.rotation.y;}};
+    quaternion, receiver, halfThickness: .008, get phase() {return drive.rotation.y;}};
   const magneticDriveTarget = {center: toCube(new THREE.Vector3(0, innerY, 0)), normal: normal.clone(),
+    quaternion: quaternion.clone(),
     radius, halfThickness: .008, minimumSkinGap: .02, receiverSeparation: innerY - wheelY,
     get phase() {return drive.rotation.y;}};
   return {magneticInput, magneticDriveTarget};

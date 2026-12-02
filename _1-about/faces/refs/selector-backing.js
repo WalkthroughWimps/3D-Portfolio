@@ -2,20 +2,31 @@
 import {createRefsIrisPocketGeometry, refsIrisPocketRim} from './spherical-iris.js';
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const WALLPAPER_URL = new URL('./assets/vintage-floral-wallpaper-v1.png', import.meta.url).href;
+const inertGeometry = THREE => {
+  const geometry = new THREE.BufferGeometry();
+  // One unindexed vertex draws no primitive, but keeps bound computation finite
+  // while a face-owned replacement geometry is being prepared.
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));
+  return geometry;
+};
 
 export function createRefsSelectorBacking(THREE, parent, options, metrics, contrast = .5,
   initialPocket = null) {
   const root = new THREE.Group(); root.name = 'refs.selector-backing'; parent.add(root);
   const material = new THREE.MeshBasicMaterial({color: '#a9a17e', side: THREE.DoubleSide,
     toneMapped: false});
-  const panel = new THREE.Mesh(new THREE.BufferGeometry(), material);
+  const panel = new THREE.Mesh(inertGeometry(THREE), material);
   panel.name = 'refs.selector-backing.floral-panel';
+  panel.geometry.name = panel.name;
   root.add(panel);
-  const liner = new THREE.Mesh(new THREE.BufferGeometry(), material);
+  const liner = new THREE.Mesh(inertGeometry(THREE), material);
   liner.name = 'refs.selector-backing.iris-mound-liner'; liner.userData.refsIrisPocket = true;
+  liner.geometry.name = liner.name;
   root.add(liner);
   let texture = null, disposed = false, geometryKey = '', currentMetrics = null;
   let gain = contrast;
+  let resolveReady;
+  const ready = new Promise(resolve => { resolveReady = resolve; });
 
   function setContrast(value) {
     gain = Number.isFinite(value) ? clamp(value, .08, 2.4) : .5;
@@ -51,10 +62,12 @@ export function createRefsSelectorBacking(THREE, parent, options, metrics, contr
     geometry.setIndex(THREE.ShapeUtils.triangulateShape(
       contour.map(p => new THREE.Vector2(p.x, p.z)), hole.length ? [hole] : []).flat());
     geometry.computeVertexNormals();
+    geometry.name = panel.name;
     panel.geometry.dispose(); panel.geometry = geometry;
     liner.geometry.dispose();
     liner.geometry = hole.length ? createRefsIrisPocketGeometry(THREE, pocket, .001,
-      {minX, minZ, width, height}) : new THREE.BufferGeometry();
+      {minX, minZ, width, height}) : inertGeometry(THREE);
+    liner.geometry.name = liner.name;
     liner.visible = Boolean(hole.length);
     currentMetrics = {contour, minX, maxX, minZ, maxZ, frontY: y};
   }
@@ -62,7 +75,7 @@ export function createRefsSelectorBacking(THREE, parent, options, metrics, contr
   setContrast(contrast);
   const loader = new THREE.TextureLoader();
   loader.load(WALLPAPER_URL, loaded => {
-    if (disposed) { loaded.dispose(); return; }
+    if (disposed) { loaded.dispose(); resolveReady(); return; }
     loaded.colorSpace = THREE.SRGBColorSpace;
     loaded.wrapS = THREE.ClampToEdgeWrapping;
     loaded.wrapT = THREE.ClampToEdgeWrapping;
@@ -75,8 +88,12 @@ export function createRefsSelectorBacking(THREE, parent, options, metrics, contr
     material.map = loaded;
     material.needsUpdate = true;
     setContrast(gain);
+    resolveReady();
+  }, undefined, error => {
+    console.warn('[refs] floral cabinet wallpaper unavailable; keeping the paper-color fallback.', error);
+    resolveReady();
   });
-  return {root, configure, setContrast, getMetrics: () => currentMetrics,
+  return {root, configure, setContrast, ready, getMetrics: () => currentMetrics,
     getWallpaperTexture: () => texture,
     dispose() {
       if (disposed) return;

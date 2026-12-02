@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { installItemViewControls } from './item-view-controls.mjs';
 import { panelViewport } from '../../_7-shared-scripts/core/panel-viewport.js';
+import { installViewportFit } from '../../_7-shared-scripts/scene/viewport-fit.js';
+import { createProjectedOverlapUi, projectObjectBounds } from '../../_7-shared-scripts/core/projected-overlap-ui.js';
 import { transformResetDuration } from '../../_7-shared-scripts/shared-glb-mouse-controls.js';
 import { resolveTransformResetEasing } from '../../_7-shared-scripts/core/transform-easing.js';
 import { createGroovyNavigation, groovyArtwork } from './groovy-navigation.mjs';
@@ -31,13 +33,30 @@ import { roomRetreat, FRONT_SHELF_POLICY } from './room-retreat.mjs';
 import { rotationPolicy, shelfRotationPolicy } from './view-policy.mjs';
 import { sampleWorldTrack } from './world-track.mjs';
 import { createGraphicsStickyAdapter } from './sticky-notes-adapter.mjs';
-let gradeRig, pageRig, easelPlayer, resetting = false, lastViewReset = null, defaultView = { position: [0, 0, 15], target: [0, 0, 0], up: [0, 1, 0] }, mouseControls, gameViewControls, groovy, skipRequested = false, skipCount = 0, lastSkipSource = null; let projectionEnabled = getSharedSettings().get().graphics?.centerOnViewport || false;
+let gradeRig, pageRig, easelPlayer, resetting = false, lastViewReset = null, defaultView = { position: [0, 0, 15], target: [0, 0, 0], up: [0, 1, 0] }, mouseControls, gameViewControls, groovy, skipRequested = false, skipCount = 0, lastSkipSource = null, projectionEnabled = !!getSharedSettings().get().graphics?.centerOnViewport;
 const videoConsent = createConsent(), viewingEasel = () => selected === 'easel';
 const viewCenter = new THREE.Vector3();
+const overlapTargets = '.page-summary-trigger, .header-mouse-controls, .header-gear, .header-beta-label';
+let overlapUi, overlapAt = 0, overlapTimer = 0;
+function horizontalViewCenter() {
+  camera.updateMatrixWorld(true);
+  return viewCenter.clone().project(camera).setY(0).unproject(camera);
+}
 const focusContactCache = new Map(), focusWorkers = new Set();
-const turnInput = new PageTurnInput(), savedPages = Array(6).fill(0), gridPages = new GridPages(), bookOrigin = closedShape().center;
+const turnInput = new PageTurnInput(), savedPages = Array(6).fill(-1), gridPages = new GridPages(), bookOrigin = closedShape().center;
 let layout = 'spread', pageDrag = null, focusAmount = 0, focusEnd = null, focusTargets = null, focusContacts = null, focusPrepMs = 0, focusWaitMs = 0, shotName = 'shelf', gridWasOpen = false;
-const $ = id => document.getElementById(id), mount = $('shelf-preview'), systemReduced = matchMedia('(prefers-reduced-motion: reduce)'), reduced = { get matches() { return systemReduced.matches || getSharedSettings().get().accessibility.reducedMotion; } };
+  const $ = id => document.getElementById(id), mount = $('shelf-preview'), systemReduced = matchMedia('(prefers-reduced-motion: reduce)'), reduced = { get matches() { return systemReduced.matches || getSharedSettings().get().accessibility.reducedMotion; } };
+  const letterTilesDialog = $('letter-tiles-dialog'), letterTilesFrame = $('letter-tiles-frame');
+  function openLetterTiles() {
+    if (!letterTilesFrame.src) letterTilesFrame.src = new URL('./letter-tiles.html', import.meta.url).href;
+    if (!letterTilesDialog.open) letterTilesDialog.showModal();
+  }
+  function closeLetterTiles() { if (letterTilesDialog.open) letterTilesDialog.close(); }
+  $('close-letter-tiles').addEventListener('click', closeLetterTiles);
+  letterTilesDialog.addEventListener('cancel', event => { event.preventDefault(); closeLetterTiles(); });
+  window.addEventListener('message', event => {
+    if (event.origin === location.origin && event.source === letterTilesFrame.contentWindow && event.data?.type === 'graphics:close-letter-tiles') closeLetterTiles();
+  });
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; mount.append(renderer.domElement);
 renderer.autoClear = false; renderer.info.autoReset = false;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, .08, 2500), roomCamera3D = new THREE.PerspectiveCamera(35, 1, .08, 2500), orbit = new OrbitControls(camera, renderer.domElement), upTweenRotation = new THREE.Quaternion();
@@ -124,7 +143,17 @@ function setNoteEditing(value) {
   updateSceneActionAvailability(); updateViewInput(); invalidate();
 }
 function setBusy(value) { if (value) { gameViewControls?.cancel(); mouseControls?.cancelFocusAnimation(); stopPageDrag(null, true); turnInput.release(); } busy = value; document.body.classList.toggle('busy', value); updateSceneActionAvailability(); updateViewInput(); }
-function policy(item) { const game = selected.startsWith('game-'); Object.assign(orbit, item ? { ...rotationPolicy(true), minPolarAngle: game ? 0 : .001, maxPolarAngle: game ? Math.PI : Math.PI - .001, minDistance: .6, maxDistance: 100 } : { ...FRONT_SHELF_POLICY, ...shelfRotationPolicy(getSharedSettings().get().graphics?.shelfRotation), minDistance: state === 'shelf' ? 5 : .6 }); }
+function policy(item) {
+  const game = selected.startsWith('game-');
+  const books = !game && (item || selected.startsWith('book-') || state === 'grid' || state === 'spread');
+  const viewPolicy = game ? rotationPolicy(true) : books ? {
+    minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity,
+    // Let users inspect every side while keeping the camera on the front half
+    // of the orbit, where OrbitControls cannot roll over the books.
+    minPolarAngle: Math.PI / 3, maxPolarAngle: Math.PI * 2 / 3, enablePan: false
+  } : null;
+  Object.assign(orbit, viewPolicy ? { ...viewPolicy, minDistance: .6, maxDistance: 100 } : { ...FRONT_SHELF_POLICY, ...shelfRotationPolicy(getSharedSettings().get().graphics?.shelfRotation), minDistance: state === 'shelf' ? 5 : .6 });
+}
 function settleControls() {
   if (!selected.startsWith('game-')) { orbit.update(); return; }
   // OrbitControls r159 measures polar angle in the up frame captured at
@@ -239,7 +268,7 @@ async function selectBook(grade) {
     await bookClip(...clips[0], 'Taking the coursebooks off the shelf...'); await bookBridge(clips[1][0], 160);
     await bookClip(...clips[1], layout === 'grid' ? 'Arranging the coursebooks in the grid...' : 'Spreading the coursebooks...');
     if (layout === 'grid') { await bookBridge(2713, 100); await settleGridHome(); turnInput.reset(gridPages.progress); page = -1; } else { turnInput.reset(-1); page = -1; }
-    state = layout; $('actions').open = false; if (layout === 'grid') fitBookLayout('grid'); status(`Choose a coursebook from the ${layout}, or switch layouts.`); refreshActions(); focusKey = ''; await promoteArt(); return;
+    state = layout; policy(false); $('actions').open = false; if (layout === 'grid') fitBookLayout('grid'); status(`Choose a coursebook from the ${layout}, or switch layouts.`); refreshActions(); focusKey = ''; await promoteArt(); return;
   }
   const swapping = selected.startsWith('book-'); if (swapping) await backToLayout(false); if (state !== layout) return;
   if (layout === 'grid') { gridPages.follow(page); turnInput.reset(page); }
@@ -270,7 +299,7 @@ async function switchLayout() {
   const a = toGrid ? 2443 : 177, b = toGrid ? 2713 : 314;
   await frameBookAnimation(toGrid ? 'spread-to-grid' : 'grid-to-spread', [[a, b]], toGrid ? 'grid' : 'spread');
   await bookBridge(a, 180); await bookClip(a, b, toGrid ? 'Gathering and arranging the original grid...' : 'Gathering and spreading the coursebooks...');
-  if (toGrid) await settleGridHome(); layout = toGrid ? 'grid' : 'spread'; state = layout; $('actions').open = false;
+  if (toGrid) await settleGridHome(); layout = toGrid ? 'grid' : 'spread'; state = layout; policy(false); $('actions').open = false;
   if (toGrid) { turnInput.reset(gridPages.progress); page = -1; fitBookLayout('grid'); } else { turnInput.reset(-1); page = -1; }
   status(toGrid ? 'Grid pages turn together · Shift+scroll over a book or use the page controls · click a book to inspect.' : 'Choose a coursebook from the spread.'); focusKey = ''; promoteArt().catch(console.error); refreshActions();
 }
@@ -351,7 +380,7 @@ async function putAway() {
   selected = ''; state = 'shelf'; page = turnInput.target = -1; roomTarget(1); policy(false); roomCamera(true); mouseControls?.captureDefaultPose(); status('Choose a coursebook or board game.'); refreshActions();
 }
 function choose(id, poiMotion = null) {
-  if (noteEditing) return; if (id === 'letter-tiles') { location.assign(new URL('./letter-tiles.html', import.meta.url).href); return; } if (id === 'easel' && viewingEasel()) return; return work(async () => {
+  if (noteEditing) return; if (id === 'letter-tiles') { openLetterTiles(); return; } if (id === 'easel' && viewingEasel()) return; return work(async () => {
     if (poiMotion && state !== 'shelf' && (id === 'easel' || id.startsWith('game-') || !selected.startsWith('book-'))) await putAway();
     if (id === 'easel') await selectEasel();
     else if (id.startsWith('book-')) { await selectBook(Number(id.split('-')[1])); if (poiMotion && state === layout && !selected) await selectBook(Number(id.split('-')[1])); }
@@ -414,7 +443,18 @@ function render(now) {
   if (Math.abs(turnInput.target - page) > .0001 && !tween) { page = reduced.matches ? turnInput.target : THREE.MathUtils.damp(page, turnInput.target, 12, dt); if (Math.abs(turnInput.target - page) < .001) page = turnInput.target; moving = true; promoteArt().catch(console.error); }
   if (layout === 'grid' && (state === 'grid' || focusEnd)) gridPages.follow(page);
   if (contextTween) { const t = contextTween; if (t.start === null) t.start = now; const u = Math.min(1, (now - t.start) / t.duration); contextOpacity = mix(t.from, t.target, ease(u)); moving = true; if (u === 1) { contextOpacity = t.target; contextTween = null; t.resolve(); } }
-  warmReturnPath(); applyScene(); updateNavigation(); moving = updateGradeNavigation(dt) || moving; if (state === 'shelf' || viewingEasel()) { roomCamera3D.position.copy(camera.position); roomCamera3D.quaternion.copy(camera.quaternion); } mouseControls?.projection.update({ enabled: projectionEnabled && state !== 'shelf' && !viewingEasel() && !busy, panned: mouseControls.isPanned(), width: mount.clientWidth, height: mount.clientHeight, getCenter: () => viewCenter.clone() }); const panelX = panelViewport(renderer.domElement).offsetX; if (panelX) roomCamera3D.setViewOffset(mount.clientWidth, mount.clientHeight, panelX, 0, mount.clientWidth, mount.clientHeight); else if (roomCamera3D.view?.enabled) roomCamera3D.clearViewOffset(); stickyNotes?.update({ state }); renderer.info.reset(); renderer.setClearColor(0x000000, 0); renderer.clear(); if (contextOpacity > 0) renderer.render(scene, roomCamera3D); if (state !== 'shelf') { renderer.clearDepth(); renderer.render(scene, camera); } renderCount++; scene.updateMatrixWorld(true);
+  warmReturnPath(); applyScene(); updateNavigation(); moving = updateGradeNavigation(dt) || moving; if (state === 'shelf' || viewingEasel()) { roomCamera3D.position.copy(camera.position); roomCamera3D.quaternion.copy(camera.quaternion); } mouseControls?.projection.update({ enabled: state !== 'shelf' && !viewingEasel() && !busy, panned: mouseControls.isPanned(), width: mount.clientWidth, height: mount.clientHeight, getCenter: () => projectionEnabled ? viewCenter.clone() : horizontalViewCenter() }); const panelX = panelViewport(renderer.domElement, { includeNavigation: true }).offsetX; if (panelX) roomCamera3D.setViewOffset(mount.clientWidth, mount.clientHeight, panelX, 0, mount.clientWidth, mount.clientHeight); else if (roomCamera3D.view?.enabled) roomCamera3D.clearViewOffset(); itemFit.setReferenceAspect(state === 'shelf' || viewingEasel() ? GRAPHICS_WALL_ASPECT : null, { glide: true }); moving = roomFit.update() || moving; moving = itemFit.update() || moving; stickyNotes?.update({ state }); renderer.info.reset(); renderer.setClearColor(0x000000, 0); renderer.clear(); if (contextOpacity > 0) renderer.render(scene, roomCamera3D); if (state !== 'shelf') { renderer.clearDepth(); renderer.render(scene, camera); } renderCount++; scene.updateMatrixWorld(true);
+  if (now >= overlapAt) {
+    overlapAt = now + 100;
+    const overlapObject = state === 'shelf' ? shelf?.root : selected.startsWith('game-') ? games?.root : selected.startsWith('book-') || state === 'spread' || state === 'grid' ? bookRoot : null;
+    overlapUi ||= createProjectedOverlapUi({ targets: overlapTargets });
+    overlapUi.setTargets(overlapTargets);
+    const overlapCamera = state === 'shelf' ? roomCamera3D : camera;
+    overlapCamera.updateMatrixWorld(true);
+    overlapUi.update(overlapObject ? projectObjectBounds(overlapObject, overlapCamera, renderer.domElement.getBoundingClientRect()) : null);
+  } else if (!overlapTimer) {
+    overlapTimer = setTimeout(() => { overlapTimer = 0; if (!disposed) invalidate(); }, overlapAt - now);
+  }
   const project = obj => { const box = visibleBox(obj), p = box.getCenter(new THREE.Vector3()).project(camera), r = mount.getBoundingClientRect(); return [r.left + (p.x + 1) * r.width / 2, r.top + (1 - p.y) * r.height / 2]; };
   $('graphics-diagnostics').textContent = JSON.stringify({ ready, state, layout, selected, busy, easelVideo: easelPlayer?.diagnostics(), videoViewPolicy: easelVideoPolicy(getSharedSettings().get().graphics), resetting, lastViewReset, defaultView, shelfFraming: 'vertical fill after load', gradePendants: gradeRig?.diagnostics(camera, [bookRoot, games.root]) || [], skipCount, lastSkipSource, bookFrame, gameFrame, page, pageTarget: turnInput.target, inputOwner: turnInput.owner, bookFraming: 'stationary grid / enlarged centered spread reader', gridContextPage: gridPages.progress, middleMouse: 'click focus / drag pan / double-click center', shotName, gridPage: gridPages.progress, focusAmount, focusPrepMs, focusWaitMs, alignment: 'neat source; spine offsets at most .0015 scene units', cameraTracksAnimatedBounds: false, pageWheel: 'Shift+scroll', liningResolution: selected.startsWith('book-') ? ['inside-front.jpg', 'inside-back.jpg'].map(file => ({ file, width: getTexture(`assets/grade-${selected.split('-')[1]}/${file}`)?.image?.width || 128 })) : [], contextOpacity, backingVisible: false, background: 'fixed CSS pattern', patternInScene: false, boundedWall: true, roomRetreat: roomRetreat(contextOpacity), wallBounds: shelfContext.bounds.min.toArray().concat(shelfContext.bounds.max.toArray()), sideWall: false, purpleFloor: false, context3D: true, artworkPendingReview: false, viewResetOnPutAway: true, renderCount, moving, failed: [...failed], camera: { position: camera.position.toArray(), target: orbit.target.toArray(), limits: { azimuth: [orbit.minAzimuthAngle, orbit.maxAzimuthAngle], polar: [orbit.minPolarAngle, orbit.maxPolarAngle] } }, books: books.map(b => ({ grade: b.grade, visible: b.group.visible, screen: project(b.group), position: b.group.position.toArray(), scale: b.group.scale.toArray(), quaternion: b.group.quaternion.toArray(), progress: b.group.userData.progress })), games: gameData.games.map((g, i) => { const box = gameBox(gameFrame, i), p = box.getCenter(new THREE.Vector3()).project(camera), r = mount.getBoundingClientRect(); return { name: g.name, screen: [r.left + (p.x + 1) * r.width / 2, r.top + (1 - p.y) * r.height / 2] }; }), triangles: renderer.info.render.triangles, draws: renderer.info.render.calls });
   if (moving || tween || cameraTween || easelPlayer?.needsFrames || now < panelTransitionUntil) invalidate();
@@ -482,7 +522,7 @@ document.addEventListener('keydown', e => { if (noteEditing || e.key !== 'Escape
 let tabletopReturnFocus = null;
 $('play-game').addEventListener('click', () => { const game = selected === 'game-1' ? 'manor-mayhem' : 'global-conquest', url = new URL(`./tabletop.html?game=${game}`, import.meta.url).href; if ($('tabletop-frame').src !== url) $('tabletop-frame').src = url; $('tabletop-dialog').setAttribute('aria-label', `${game} tabletop`); $('tabletop-frame').title = `${game} tabletop`; tabletopReturnFocus = document.activeElement; $('tabletop-dialog').show(); $('leave-tabletop').focus(); updateGraphicsPresentation(); }); $('leave-tabletop').addEventListener('click', () => $('tabletop-dialog').close()); $('tabletop-dialog').addEventListener('close', () => { updateGraphicsPresentation(); if (tabletopReturnFocus?.isConnected) tabletopReturnFocus.focus(); tabletopReturnFocus = null; });
 mouseControls = installItemViewControls({
-  controls: orbit, camera, domElement: renderer.domElement,
+  controls: orbit, camera, domElement: renderer.domElement, includeNavigation: true,
   focusDurationMs: () => reduced.matches ? 1 : 320, pivotOnRightDown: false, handleRightButton: false, interruptFocusOnMiddleDown: true,
   canInteract: () => ready && !busy && !noteEditing && !pageDrag && (!viewingEasel() || easelVideoPolicy(getSharedSettings().get().graphics).rotate), getDefaultView: () => defaultView, onResetView: mode => work(async () => { }, { reset: mode }),
   getHitPoint: e => { const hit = pick(e); if (hit) return hit.point; if (state !== 'shelf') return null; const objects = []; for (const root of [shelf.root, environment.root, shelfContext.root]) root.traverseVisible(o => { if (o.isMesh) objects.push(o); }); return ray.intersectObjects(objects, false)[0]?.point || null; },
@@ -490,10 +530,20 @@ mouseControls = installItemViewControls({
 });
 renderer.domElement.addEventListener('auxclick', e => { if (e.button === 1) e.preventDefault(); });
 gameViewControls = installGameViewControls({ camera, controls: orbit, domElement: renderer.domElement, active: () => selected.startsWith('game-') && !busy && !noteEditing, invalidate, onStart: () => { cameraTween = null; mouseControls?.cancelFocusAnimation(); } });
-function resizeView() { renderer.setSize(mount.clientWidth, mount.clientHeight, false); camera.aspect = mount.clientWidth / mount.clientHeight; camera.updateProjectionMatrix(); if (ready) { updateRoomView(); if (state === 'shelf') roomCamera(true); else if (viewingEasel()) { const v = currentEaselFrame(); camera.up.copy(v.up); cameraTo(v.position, v.target, 1); } else if (selected.startsWith('book-') && focusTargets) { if (layout === 'grid') { focusTargets = focusPoses(Number(selected.split('-')[1]), readingBounds, 'grid', focusEnd, gridHome(), mount.clientWidth / mount.clientHeight); focusContacts = null; fitBookLayout('grid'); } else fitFocused(); } else if (state === 'spread' || state === 'grid') fitBookLayout(layout); else if (selected.startsWith('game-')) frameGameArtwork(Number(selected.split('-')[1]), gameFrame, state === 'game-open'); } invalidate(); }
+function resizeView() { renderer.setSize(mount.clientWidth, mount.clientHeight, false); camera.aspect = mount.clientWidth / mount.clientHeight; camera.updateProjectionMatrix(); if (ready) { updateRoomView(); if (state === 'shelf') roomCamera(true); else if (viewingEasel()) { const v = currentEaselFrame(); camera.up.copy(v.up); cameraTo(v.position, v.target, 1); } else if (selected.startsWith('book-') && focusTargets) { if (layout === 'grid') { focusTargets = focusPoses(Number(selected.split('-')[1]), readingBounds, 'grid', focusEnd, gridHome(), mount.clientWidth / mount.clientHeight); focusContacts = null; fitBookLayout('grid'); } else fitFocused(); } else if (state === 'spread' || state === 'grid') fitBookLayout(layout); else if (selected.startsWith('game-')) frameGameArtwork(Number(selected.split('-')[1]), gameFrame, state === 'game-open'); } renderNow(); }
+// Draw in the same frame as a resize so the browser never paints a cleared canvas.
+function renderNow() { if (disposed || document.hidden || !ready) { invalidate(); return; } if (raf) cancelAnimationFrame(raf); raf = 0; render(performance.now()); }
+// The hexagon window in the wall stays whole in the strip the nav rail and drawers
+// leave visible; the outer wall may still crop. Item views (books, games) keep
+// their own framing and only gain anti-stretch and resize glides.
+const GRAPHICS_WALL_ASPECT = .7;
+const roomFit = installViewportFit({ canvas: renderer.domElement, getCamera: () => roomCamera3D, referenceAspect: GRAPHICS_WALL_ASPECT, includeNavigation: true });
+const itemFit = installViewportFit({ canvas: renderer.domElement, getCamera: () => camera, referenceAspect: GRAPHICS_WALL_ASPECT, includeNavigation: true });
+window.addEventListener('pagehide', event => { if (!event.persisted) { roomFit.dispose(); itemFit.dispose(); } });
 const resize = new ResizeObserver(resizeView); resize.observe(mount);
 for (const selector of ['.head-pic-container', '.header .title']) { const element = document.querySelector(selector); if (element) resize.observe(element); }
 window.addEventListener('site:header-layout-change', resizeView);
+window.addEventListener('pagehide', event => { clearTimeout(overlapTimer); overlapTimer = 0; if (event.persisted) overlapUi?.update(null); else overlapUi?.dispose(); });
 document.addEventListener('visibilitychange', () => { last = 0; if (document.hidden) { easelPlayer?.suspend(); stopPageDrag(null, true); turnInput.release(); hiddenAt = performance.now(); if (raf) cancelAnimationFrame(raf); raf = 0; } else { easelPlayer?.resume(); const pause = performance.now() - hiddenAt; if (tween?.start !== null && tween) tween.start += pause; if (cameraTween?.start !== null && cameraTween) cameraTween.start += pause; if (contextTween?.start !== null && contextTween) contextTween.start += pause; invalidate(); } });
 window.addEventListener('pagehide', e => { updateGraphicsPresentation(true); gameViewControls?.cancel(); if (raf) cancelAnimationFrame(raf); if (e.persisted) return; disposed = true; panelMotionAbort.abort(); panelClassObserver.disconnect(); resize.disconnect(); window.removeEventListener('site:header-layout-change', resizeView); systemReduced.removeEventListener('change', finishReducedMotion); stickyNotes?.dispose(); gradeRig?.dispose(); pageRig?.dispose(); easelPlayer?.dispose(); videoConsent.dispose(); window.removeEventListener('audioConsentChanged', syncVideoAudio); groovy?.dispose(); stopSettings(); gameViewControls?.dispose(); mouseControls?.dispose(); orbit.dispose(); books.forEach(b => b.dispose()); contactProbe?.dispose(); for (const worker of focusWorkers) worker.terminate(); focusWorkers.clear(); shelf?.dispose(); environment?.dispose(); games?.dispose(); pageSurface.dispose(); coverSurface.dispose(); for (const t of textures.values()) if (t.isTexture) t.dispose(); shelfContext?.dispose(); renderer.dispose(); }); window.addEventListener('pageshow', () => { updateGraphicsPresentation(); invalidate(); });
 async function init() {
@@ -523,7 +573,7 @@ window.addEventListener('audioConsentChanged', syncVideoAudio);
 const stopSettings = getSharedSettings().subscribe((snapshot, change) => { projectionEnabled = !!snapshot.graphics?.centerOnViewport; syncVideoAudio(); updateViewInput(); if (change.changed.some(path => path.startsWith('graphics.pageSurface'))) pageSurface.setAppearance({ type: snapshot.graphics.pageSurfaceType, strength: snapshot.graphics.pageSurfaceStrength, scale: snapshot.graphics.pageSurfaceScale, ink: snapshot.graphics.pageSurfaceInk }); if (reduced.matches) finishReducedMotion(); if (state === 'shelf' && change.changed.includes('graphics.shelfRotation')) { if (!snapshot.graphics.shelfRotation && !busy) void work(async () => { policy(false); orbit.update(); }); else policy(false); } if (viewingEasel() && !busy && change.changed.some(p => p === 'graphics.videoRotation' || p === 'graphics.videoZoom') && !snapshot.graphics.videoRotation && !snapshot.graphics.videoZoom) void work(async () => { }); invalidate(); }, { immediate: false });
 groovy = createGroovyNavigation({ reduced: () => reduced.matches, onAction: (action, grade) => { if (noteEditing) return; if (action === 'previous-book' || action === 'next-book') choose(`book-${grade}`); else $(action)?.click(); } });
 function updateGradeNavigation(dt) {
-  if (!gradeRig) return false; return gradeRig.update({ context: { state, selected, layout, page, busy: busy && !resetting, turning: !!pageDrag || Math.abs(page - turnInput.target) > .001 }, book: selected.startsWith('book-') ? books[Number(selected.split('-')[1]) - 1] : null, readingBounds, dt, reduced: reduced.matches });
+  if (!gradeRig) return false; return gradeRig.update({ context: { state, selected, layout, page, focusAmount, busy: busy && !resetting, turning: !!pageDrag || Math.abs(page - turnInput.target) > .001 }, book: selected.startsWith('book-') ? books[Number(selected.split('-')[1]) - 1] : null, readingBounds, dt, reduced: reduced.matches });
 }
 function skipAnimation(source = 'button') {
   if (!(busy || tween || cameraTween || contextTween)) return; skipRequested = busy; skipCount++; lastSkipSource = source;

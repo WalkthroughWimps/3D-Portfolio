@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
 const music = readFileSync(new URL('../_5-music/music-piano-controls.v2.js', import.meta.url), 'utf8');
-const view = readFileSync(new URL('../_7-shared-scripts/media/controls-view.js', import.meta.url), 'utf8');
+const view = readFileSync(new URL('../_7-shared-scripts/media/controls-view.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const input = readFileSync(new URL('../_7-shared-scripts/media/controls-input.js', import.meta.url), 'utf8');
 function extract(name) {
   const start = music.indexOf(`function ${name}(`);
@@ -16,6 +16,25 @@ function extract(name) {
   }
   throw Error(`Unclosed ${name}`);
 }
+
+test('Music header reserves space for its sync label and keeps the controls interactive', () => {
+  const source = view.replace(/^import .*;\r?\n/gm, '').replace(/\bexport /g, '')
+    .replace('return {\n    setViewportRectProvider,', 'return {\n    getLayout,\n    setViewportRectProvider,');
+  const create = runInNewContext(`${input.replace('export function', 'function')}\n${source}\ncreateVideoControlsUI`, {
+    performance: { now: () => 0 }, snapSyncMs: x => x, createVideoShortcutGuide: () => ({})
+  });
+  const ui = create({compact:true,solidBars:true,syncLabelLeft:true,speedMode:'cycle'});
+  ui.setState({canPlay:true,canSeek:true,controls:{sync:true,speed:true}});
+  for (const width of [500, 853, 1400]) {
+    const layout = ui.getLayout(width, 510);
+    assert(layout.titleRect.x + layout.titleRect.w <= layout.syncLabel.x);
+    assert(layout.syncLabel.x + layout.syncLabel.w < layout.syncDecrease.x);
+    assert(layout.syncDecrease.x + layout.syncDecrease.w < layout.syncSlider.x);
+    const hit = ui.inspectPointerEvent({canvasX:layout.syncSlider.x + layout.syncSlider.w / 2,
+      canvasY:layout.syncSlider.y + layout.syncSlider.h / 2}, {canvasWidth:width,canvasHeight:510});
+    assert.equal(hit.control, 'sync');
+  }
+});
 
 test('Music speed press cycles once without opening a list or accepting the trailing click', () => {
   const source = view.replace(/^import .*;\r?\n/gm, '').replace(/\bexport /g, '')

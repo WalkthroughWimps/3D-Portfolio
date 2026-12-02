@@ -5,10 +5,13 @@ const DEFAULT_MUTED_REASON = "Audio muted for copyright reasons.";
 try {
     document.documentElement.dataset.initialHeaderLayout =
         localStorage.getItem('site.header.useLegacy') === 'true' ? 'legacy' : 'modern';
+    document.documentElement.dataset.headerFull =
+        localStorage.getItem('site.header.showFull') === 'true' ? 'true' : 'false';
     document.documentElement.dataset.initialNavbarLayout =
         localStorage.getItem('site.header.useLegacyNavbar') === 'true' ? 'legacy' : 'modern';
 } catch {
     document.documentElement.dataset.initialHeaderLayout = 'modern';
+    document.documentElement.dataset.headerFull = 'false';
     document.documentElement.dataset.initialNavbarLayout = 'modern';
 }
 

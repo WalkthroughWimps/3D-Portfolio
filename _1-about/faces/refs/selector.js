@@ -1,4 +1,4 @@
-// Portrait plates belong to the Refs face. X/Z describe the Illustrator face;
+// Portrait plates belong to the About face. X/Z describe the Illustrator face;
 // negative Y faces the viewer. The outer placement group owns global transforms.
 import {createRefsPlateArtwork, normalizeRefsPlate} from './plate-art.js';
 import {getRefsSelectorGeometry} from './selector-geometry.js';
@@ -59,11 +59,13 @@ export function createRefsSelector(THREE, parent, options, metrics, contrast = .
   const bronze = new THREE.MeshStandardMaterial({color: '#9a7752', metalness: .72,
     roughness: .32, side: THREE.DoubleSide, emissive: '#a46b38', emissiveIntensity: 0});
   const owned = [], textures = [], artworks = [], labelMaterials = [], plateMaterials = [], listeners = new Set();
-  let plates = [], leftArm, rightArm, grabber, rail, slider, bridge;
+  let plates = [], labels = [], leftArm, rightArm, grabber, rail, slider, bridge;
   let config = options, cabinet = metrics, geometryKey = '', geometry = null;
   let currentIndex = options.plateIndex, targetIndex = options.plateIndex;
-  let queuedIndex = null, phase = 'idle', elapsed = 0, reduced = false;
+  let queuedIndex = null, phase = 'idle', elapsed = 0, direction = 1, reverseTo = 'seek', reduced = false;
   let suspended = false, disposed = false, gain = contrast;
+  const bridgeUp = new THREE.Vector3(0, 1, 0), bridgeDirection = new THREE.Vector3();
+  const stackCenter = {x: 0, z: 0}, selectorCenter = {x: 0, z: 0}, grabCenter = {x: 0, z: 0};
 
   function add(name, shape, material, parentNode = root) {
     const mesh = new THREE.Mesh(shape, material); mesh.name = name;
@@ -81,16 +83,18 @@ export function createRefsSelector(THREE, parent, options, metrics, contrast = .
     for (const pair of plateMaterials) { pair.body.dispose(); pair.rim.dispose(); }
     plateMaterials.length = 0;
     root.clear();
-    plates = []; leftArm = rightArm = grabber = rail = slider = bridge = null;
+    plates = []; labels = []; leftArm = rightArm = grabber = rail = slider = bridge = null;
   }
   function state() {
     return {currentIndex, targetIndex: config.plateIndex, queuedIndex,
+      visibleIndex: visibleIndex(),
       phase, busy: phase !== 'idle', plateCount: config.plateCount,
       requestedSpacing: config.plateSpacing,
       appliedSpacing: geometry?.spacing ?? 0,
       plateThickness: geometry?.thickness ?? 0,
       plateEnvelope: geometry?.envelope ?? 0,
-      requestedAngle: config.selectorAngle, appliedAngle: config.selectorAngle,
+      requestedAngle: config.selectorAngle,
+      appliedAngle: geometry ? geometry.angle * 180 / Math.PI : config.selectorAngle,
       armReach: geometry?.armReach ?? 0,
       withdrawTravel: geometry?.withdrawTravel ?? 0,
       openClearance: geometry?.openClearance ?? 0,
@@ -98,10 +102,16 @@ export function createRefsSelector(THREE, parent, options, metrics, contrast = .
       storageY: geometry?.storageY?.slice() ?? []};
   }
   function notify() { const snapshot = state(); for (const listener of listeners) listener(snapshot); }
-  function armCenter(theta) {
+  function visibleIndex() {
+    if (phase === 'idle') return currentIndex;
+    if (direction > 0 && (phase === 'present' || phase === 'close') &&
+        targetIndex === config.plateIndex) return targetIndex;
+    return null;
+  }
+  function armCenter(theta, result) {
     const {cx, cz, armReach} = geometry;
-    return {x: cx + armReach * Math.sin(theta),
-      z: cz - armReach + armReach * Math.cos(theta)};
+    result.x = cx + armReach * Math.sin(theta);
+    result.z = cz - armReach + armReach * Math.cos(theta);
   }
   // Every numbered plate owns a stable berth. The current plate leaves an
   // empty berth while it occupies the permanent, separate front station.
@@ -112,8 +122,11 @@ export function createRefsSelector(THREE, parent, options, metrics, contrast = .
   }
   function redraw() {
     if (!geometry) return;
-    const full = config.selectorAngle * Math.PI / 180;
-    const phaseIndex = PHASES.findIndex(([name]) => name === phase);
+    const full = geometry.angle;
+    let phaseIndex = -1;
+    for (let index = 0; index < PHASES.length; index++) {
+      if (PHASES[index][0] === phase) { phaseIndex = index; break; }
+    }
     const duration = PHASES[phaseIndex]?.[1] ?? 1;
     const t = ease(clamp(elapsed / duration, 0, 1));
     const openAmount = phase === 'idle' ? 0 : phase === 'open' ? t : phase === 'close' ? 1 - t : 1;
@@ -122,18 +135,18 @@ export function createRefsSelector(THREE, parent, options, metrics, contrast = .
       mix(full, -full, t) : phase === 'withdraw' || phase === 'fetch' ?
         mix(-full, full, t) : full * openAmount;
     const selectorAngle = full * openAmount;
-    const stackCenter = armCenter(stackAngle);
-    const selectorCenter = armCenter(selectorAngle);
-    const grabCenter = armCenter(grabAngle);
+    armCenter(stackAngle, stackCenter);
+    armCenter(selectorAngle, selectorCenter);
+    armCenter(grabAngle, grabCenter);
     leftArm.rotation.y = stackAngle;
     rightArm.rotation.y = selectorAngle;
     grabber.rotation.y = grabAngle;
     const returnY = layer(currentIndex);
     const selectedY = layer(targetIndex);
     rail.position.y = phase === 'retract' ? mix(geometry.frontY, returnY, t) :
-      ['return', 'withdraw'].includes(phase) ? returnY :
+      (phase === 'return' || phase === 'withdraw') ? returnY :
       phase === 'seek' ? mix(returnY, selectedY, t) :
-      ['approach', 'fetch'].includes(phase) ? selectedY :
+      (phase === 'approach' || phase === 'fetch') ? selectedY :
       phase === 'present' ? mix(selectedY, geometry.frontY, t) :
       phase === 'close' ? geometry.frontY : geometry.frontY;
     // The bearing remains in the selector's depth groove. A visible swivel
@@ -147,10 +160,15 @@ export function createRefsSelector(THREE, parent, options, metrics, contrast = .
     const length = Math.hypot(gx - sx, gz - sz);
     bridge.position.set((sx + gx) / 2, geometry.cradleOffset, (sz + gz) / 2);
     bridge.scale.y = Math.max(length, .001);
-    bridge.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0),
-      new THREE.Vector3(gx - sx, 0, gz - sz).normalize());
+    if (length > .001) {
+      bridge.quaternion.setFromUnitVectors(bridgeUp,
+        bridgeDirection.set(gx - sx, 0, gz - sz).normalize());
+    }
     bridge.visible = length > .001;
-    for (const [index, plate] of plates.entries()) {
+    for (let index = 0; index < plates.length; index++) {
+      const plate = plates[index];
+      // Every plate retains its artwork in storage; depth occludes the stack.
+      labels[index].visible = true;
       let point = stackCenter, y = layer(index), angle = stackAngle;
       if (index === currentIndex) {
         point = selectorCenter; angle = selectorAngle;
@@ -159,7 +177,8 @@ export function createRefsSelector(THREE, parent, options, metrics, contrast = .
           y = mix(geometry.frontY, layer(index), t);
         } else if (phase === 'return') {
           y = layer(index);
-        } else if (['withdraw', 'seek', 'approach', 'fetch', 'present', 'close'].includes(phase)) {
+        } else if (phase === 'withdraw' || phase === 'seek' || phase === 'approach' ||
+            phase === 'fetch' || phase === 'present' || phase === 'close') {
           point = stackCenter; angle = stackAngle; y = layer(index);
         }
         if (phase === 'return') { point = grabCenter; angle = grabAngle; }
@@ -301,6 +320,7 @@ export function createRefsSelector(THREE, parent, options, metrics, contrast = .
       labelMaterials.push(labelMaterial);
       const label = add(`refs.selector.plate-${index + 1}.number`,
         new THREE.PlaneGeometry(rx * 1.72, rz * 1.72), labelMaterial, group);
+      labels.push(label);
       label.rotation.x = Math.PI / 2;
       label.position.y = -thickness / 2 - labelOffset;
     }
@@ -309,17 +329,30 @@ export function createRefsSelector(THREE, parent, options, metrics, contrast = .
   }
   function settle(index) {
     currentIndex = index; targetIndex = index; queuedIndex = null;
-    phase = 'idle'; elapsed = 0; redraw(); notify();
+    phase = 'idle'; elapsed = 0; direction = 1; redraw(); notify();
   }
   function begin(index) {
     if (index === currentIndex) { settle(index); return; }
-    targetIndex = index; phase = 'open'; elapsed = 0; redraw(); notify();
+    targetIndex = index; queuedIndex = null; direction = 1;
+    phase = 'open'; elapsed = 0; redraw(); notify();
   }
   function select(index) {
     if (disposed) return state();
     const next = clamp(Math.round(Number(index) || 0), 0, config.plateCount - 1);
     if (reduced || !config.mechanismEnabled || !config.cabinetEnabled) settle(next);
-    else if (phase !== 'idle') { queuedIndex = next; notify(); }
+    else if (phase !== 'idle') {
+      if (next === targetIndex && next !== currentIndex) {
+        queuedIndex = null; direction = 1;
+      } else if (['open', 'retract', 'return', 'withdraw'].includes(phase) &&
+          next !== currentIndex) {
+        targetIndex = next; queuedIndex = null; direction = 1;
+      } else {
+        queuedIndex = next;
+        direction = -1;
+        reverseTo = next === currentIndex ? 'idle' : 'seek';
+      }
+      redraw(); notify();
+    }
     else begin(next);
     return state();
   }
@@ -334,9 +367,16 @@ export function createRefsSelector(THREE, parent, options, metrics, contrast = .
     if (changed) {
       const requested = clamp(next.plateIndex, 0, next.plateCount - 1);
       currentIndex = clamp(currentIndex, 0, next.plateCount - 1);
-      targetIndex = requested; queuedIndex = null; phase = 'idle'; elapsed = 0;
+      const targetRemoved = targetIndex >= next.plateCount;
+      targetIndex = clamp(targetIndex, 0, next.plateCount - 1);
+      if (queuedIndex !== null) queuedIndex = clamp(queuedIndex, 0, next.plateCount - 1);
+      if (targetRemoved) {
+        phase = 'idle'; elapsed = 0; direction = 1;
+        currentIndex = requested; targetIndex = requested; queuedIndex = null;
+      }
       build();
-      if (requested !== currentIndex) select(requested);
+      if (phase === 'idle' && requested !== currentIndex) select(requested);
+      else if (phase !== 'idle' && requested !== targetIndex) select(requested);
       else notify();
     } else {
       for (let index = 0; index < next.plateCount; index++) {
@@ -366,18 +406,23 @@ export function createRefsSelector(THREE, parent, options, metrics, contrast = .
     if (disposed || suspended || reduced || phase === 'idle' || !root.visible) return;
     let remaining = clamp(Number(dt) || 0, 0, .1) * config.selectorSpeed;
     while (remaining > 0 && phase !== 'idle') {
-      const index = PHASES.findIndex(([name]) => name === phase);
+      let index = 0;
+      while (PHASES[index][0] !== phase) index++;
       const duration = PHASES[index][1];
-      const advance = Math.min(remaining, duration - elapsed);
-      elapsed += advance; remaining -= advance;
-      if (elapsed >= duration - 1e-8) {
-        if (index === PHASES.length - 1) {
-          const next = queuedIndex;
-          currentIndex = targetIndex; queuedIndex = null;
-          phase = 'idle'; elapsed = 0;
-          redraw(); notify();
-          if (next !== null && next !== currentIndex) begin(next);
-        } else { phase = PHASES[index + 1][0]; elapsed = 0; notify(); }
+      const advance = Math.min(remaining, direction > 0 ? duration - elapsed : elapsed);
+      elapsed += advance * direction; remaining -= advance;
+      if (direction > 0 && elapsed >= duration - 1e-8) {
+        if (index === PHASES.length - 1) { settle(targetIndex); }
+        else { phase = PHASES[index + 1][0]; elapsed = 0; notify(); }
+      } else if (direction < 0 && elapsed <= 1e-8) {
+        if (phase === reverseTo) {
+          if (reverseTo === 'idle') { settle(currentIndex); }
+          else {
+            targetIndex = queuedIndex ?? config.plateIndex;
+            queuedIndex = null; direction = 1; elapsed = 0; notify();
+          }
+        } else if (index === 0) settle(currentIndex);
+        else { phase = PHASES[index - 1][0]; elapsed = PHASES[index - 1][1]; notify(); }
       }
       redraw();
     }
@@ -394,6 +439,7 @@ export function createRefsSelector(THREE, parent, options, metrics, contrast = .
   }
   configure(options, metrics); setContrast(contrast);
   return {root, configure, update, select, getState: state, setContrast,
+    settleToSelected() { settle(config.plateIndex); },
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     setReducedMotion(value) {
       reduced = Boolean(value);

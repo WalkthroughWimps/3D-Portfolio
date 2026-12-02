@@ -421,7 +421,7 @@ export function createPictureFace({focusFace = () => {}} = {}) {
         triangles.push({radius, z: Math.max(a.z, b.z, c.z)});
       }
     });
-    if (!triangles.length) throw new Error('About backing clearance could not be measured');
+    if (!triangles.length) throw new Error('Fish backing clearance could not be measured');
     triangles.sort((a, b) => a.radius - b.radius);
     let maximum = -Infinity;
     for (const entry of triangles) {maximum = Math.max(maximum, entry.z); entry.z = maximum;}
@@ -432,7 +432,7 @@ export function createPictureFace({focusFace = () => {}} = {}) {
     const profile = clearanceProfile;
     let lo = 0, hi = profile.length;
     while (lo < hi) {const mid = (lo + hi) >> 1; if (profile[mid].radius <= radius) lo = mid + 1; else hi = mid;}
-    if (lo === 0) throw new Error('No source surface beneath About disc');
+    if (lo === 0) throw new Error('No source surface beneath Fish disc');
     return profile[lo - 1].z;
   }
 
@@ -491,7 +491,7 @@ export function createPictureFace({focusFace = () => {}} = {}) {
     nextButton.disabled = select.disabled = blocked || library.list().length === 0;
     section.querySelector('[data-picture-add]').disabled = false;
     section.querySelector('[data-about-status]').textContent = state.phase === 'idle'
-      ? library.get(state.sample)?.name || 'Waiting for artwork in the About folder' : state.waiting ? 'Waiting for a clear view to finish picture change'
+      ? library.get(state.sample)?.name || 'Waiting for artwork in the Fish folder' : state.waiting ? 'Waiting for a clear view to finish picture change'
         : `Turning to ${library.get(state.target)?.name || state.target}`;
   }
   function paintSlot(slot, snapshot, photo) {

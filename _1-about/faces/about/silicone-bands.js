@@ -79,8 +79,8 @@ function sideGeometry(inner, outer) {
 
 export function createSiliconeBands(frontCanvases, rearCanvas, shape) {
   const frontTextures = frontCanvases.map(canvasTexture), rearTexture = canvasTexture(rearCanvas);
-  const group = new THREE.Group(); group.name = 'About rigid picture rings';
-  const carrier = new THREE.Group(); carrier.name = 'Upright About display'; group.add(carrier);
+  const group = new THREE.Group(); group.name = 'Fish rigid picture rings';
+  const carrier = new THREE.Group(); carrier.name = 'Upright Fish display'; group.add(carrier);
   const rotor = new THREE.Group(); rotor.name = 'Centered ring carrier'; carrier.add(rotor);
   const rings = [], geometries = [], materials = [];
   const wallMaterial = new THREE.MeshStandardMaterial({color: '#304450', roughness: .8, side: THREE.DoubleSide});

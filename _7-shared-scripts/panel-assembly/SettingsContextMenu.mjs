@@ -26,7 +26,13 @@ export function mountSettingsContextMenu(root,resolve){
     if(event.button!==1)return;
     const found=resolve(event.target);if(!found)return;
     event.preventDefault();event.stopPropagation();
-    open(event,found);
+    const heading=event.target.closest('h2,h3,h4,summary');
+    const onHeading=heading?.parentElement?.matches('.settings-fold,details');
+    const onTab=Boolean(event.target.closest('.review-settings-tab,.panel-controls-tabs [data-tab]'));
+    if(onHeading||onTab){
+      try{downloadSettings(found.read(),found.filename||'settings.json');}
+      catch(error){root.dispatchEvent(new CustomEvent('settings-transfer-status',{bubbles:true,detail:`Export failed: ${error.message}`}));}
+    }else open(event,found);
   }
   // The review panel stops pointer events in bubble phase; capture reaches its controls first.
   root.addEventListener('pointerdown',middleClick,{capture:true,signal:abort.signal});

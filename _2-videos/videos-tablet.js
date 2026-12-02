@@ -4,10 +4,13 @@ import * as THREE from 'three';
 import { computeScreenUvBounds } from '../_7-shared-scripts/scene/screen-surface.js';
 export { computeScreenUvBounds, createMaskTextureForPlane, createTabletRaycaster, applyScreenCanvasTexture, createScreenOverlay, createScreenOverlayPlane, createPlanarOverlay } from '../_7-shared-scripts/scene/screen-surface.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { withDraco } from '../_7-shared-scripts/scene/gltf-loader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { assetUrl } from '../_7-shared-scripts/assets-config.js';
 import { applyStandardGlbMouseControlMode, installStandardGlbMouseControls } from '../_7-shared-scripts/shared-glb-mouse-controls.js';
+import {installGlbLoadNotice} from '../js/glb-load-notice.js';
 
+installGlbLoadNotice(GLTFLoader);
 THREE.DefaultLoadingManager.setURLModifier((url) => assetUrl(url));
 
 /* eslint-disable no-unused-vars */
@@ -241,7 +244,7 @@ export function applyBlenderAlignment({tabletGroupRef, camera, controls, rendere
 
 export function loadTabletGlb(path, onLoaded, onProgress, onError) {
   try {
-    const loader = new GLTFLoader();
+    const loader = withDraco(new GLTFLoader());
     loader.setCrossOrigin('anonymous');
     const enc = (p) => encodeURI(assetUrl(p));
     const resolved = enc(path);

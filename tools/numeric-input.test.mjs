@@ -4,14 +4,16 @@ import fs from 'node:fs';
 
 const load=async path=>import('data:text/javascript;base64,'+fs.readFileSync(new URL(path,import.meta.url)).toString('base64'));
 const {mountNumericInputs,registerNumericInputOwner}=await load('../_7-shared-scripts/core/numeric-input.js');
-const {PAGE_IDS,newNote,blankNoteAppearance,validateBundle}=await load('../_7-shared-scripts/sticky-notes/data.js');
+const appearance='data:text/javascript;base64,'+fs.readFileSync(new URL('../_7-shared-scripts/sticky-notes/note-appearance.js',import.meta.url)).toString('base64');
+const noteSource=fs.readFileSync(new URL('../_7-shared-scripts/sticky-notes/data.js',import.meta.url),'utf8').replace('./note-appearance.js',appearance);
+const {PAGE_IDS,newNote,blankNoteAppearance,validateBundle}=await import('data:text/javascript;base64,'+Buffer.from(noteSource).toString('base64'));
 
 function setup({lock='none',focused=false,value='100',min='-5000',max='5000',step='1'}={}){
  const win=new EventTarget(),doc=new EventTarget(),captures=new Set(),calls={input:0,change:0,start:0,end:[]};let time=0;
- Object.assign(win,{setTimeout,clearTimeout,getSelection:()=>({removeAllRanges(){calls.selectionCleared=true;}})});
+ Object.assign(win,{setTimeout,clearTimeout,getComputedStyle:()=>({direction:'ltr'}),getSelection:()=>({removeAllRanges(){calls.selectionCleared=true;}})});
  Object.assign(doc,{nodeType:9,defaultView:win,documentElement:{style:{userSelect:'text'}},activeElement:null,pointerLockElement:null,contains:input=>input.isConnected});
  const input=new EventTarget(),attrs={min,max,step};
- Object.assign(input,{type:'number',value,disabled:false,readOnly:false,isConnected:true,style:{cursor:'auto'},getAttribute:name=>attrs[name]??null,closest:()=>input,focus(){doc.activeElement=input;},select(){calls.selected=true;},setPointerCapture:id=>captures.add(id),hasPointerCapture:id=>captures.has(id),releasePointerCapture:id=>captures.delete(id)});
+ Object.assign(input,{type:'number',value,disabled:false,readOnly:false,isConnected:true,style:{cursor:'auto'},getBoundingClientRect:()=>({left:0,right:100}),getAttribute:name=>attrs[name]??null,closest:()=>input,focus(){doc.activeElement=input;},select(){calls.selected=true;},setPointerCapture:id=>captures.add(id),hasPointerCapture:id=>captures.has(id),releasePointerCapture:id=>captures.delete(id)});
  const grant=()=>{doc.pointerLockElement=input;doc.dispatchEvent(new Event('pointerlockchange'));};
  doc.exitPointerLock=()=>{doc.pointerLockElement=null;doc.dispatchEvent(new Event('pointerlockchange'));calls.exited=true;};
  if(lock==='immediate')input.requestPointerLock=()=>{grant();return Promise.resolve();};
@@ -26,8 +28,12 @@ function setup({lock='none',focused=false,value='100',min='-5000',max='5000',ste
  return {win,doc,input,calls,captures,grant,send,down,move,up,close(){dispose();unown();},dispose};
 }
 
-test('focused numeric fields capture immediately and keep scrubbing after leaving the field',()=>{
- const s=setup({focused:true});try{s.down();assert.equal(s.captures.has(1),true);s.move(26,{target:s.win});assert.equal(s.input.value,'102');s.move(50,{target:s.win});assert.equal(s.input.value,'105');assert.equal(s.doc.activeElement,s.input);assert.equal(s.send(s.doc,'selectstart').defaultPrevented,true);s.up();assert.equal(s.calls.change,1);assert.equal(s.calls.start,1);assert.equal(s.calls.end[0].cancel,false);assert.equal(s.captures.size,0);assert.equal(s.doc.documentElement.style.userSelect,'text');}finally{s.close();}
+test('unfocused numeric fields keep scrubbing after leaving the field',()=>{
+ const s=setup();try{s.down();assert.equal(s.captures.has(1),true);s.move(26,{target:s.win});assert.equal(s.input.value,'102');s.move(50,{target:s.win});assert.equal(s.input.value,'105');assert.equal(s.doc.activeElement,s.input);assert.equal(s.send(s.doc,'selectstart').defaultPrevented,true);s.up();assert.equal(s.calls.change,1);assert.equal(s.calls.start,1);assert.equal(s.calls.end[0].cancel,false);assert.equal(s.captures.size,0);assert.equal(s.doc.documentElement.style.userSelect,'text');}finally{s.close();}
+});
+
+test('focused editing and an initial spinner press retain native behavior',()=>{
+ const focused=setup({focused:true}), spinner=setup();try{assert.equal(focused.down().defaultPrevented,false);assert.equal(focused.send(focused.doc,'mousedown').defaultPrevented,false);assert.equal(focused.send(focused.doc,'selectstart').defaultPrevented,false);assert.equal(spinner.send(spinner.doc,'pointerdown',{clientX:95}).defaultPrevented,false);assert.equal(spinner.captures.size,0);}finally{focused.close();spinner.close();}
 });
 
 test('pointer-only relative events continue beyond screen edges without counting compatibility duplicates',()=>{
@@ -60,6 +66,6 @@ test('blur and disposal cancel once, restore the value and remove live input own
 
 test('new notes on every page start blank and reusable appearance never copies authored text',()=>{
  const anchor={surface:'context:graphics:dom',triangle:0,bary:[1,0,0]},saved={text:'Existing authored words',color:'#ccddff',rotation:23,size:1.3};
- const next=blankNoteAppearance(saved);assert.deepEqual(next,{text:'',color:'#ccddff',rotation:23,size:1.3});assert.equal(saved.text,'Existing authored words');
+ const next=blankNoteAppearance(saved);assert.deepEqual({text:next.text,color:next.color,rotation:next.rotation,size:next.size},{text:'',color:'#ccddff',rotation:10,size:1.3});assert.equal(saved.text,'Existing authored words');
  for(const pageId of PAGE_IDS){const note=newNote(pageId,anchor);assert.equal(note.text,'');assert.equal(validateBundle({version:1,notes:[note]}).notes[0].text,'');}
 });

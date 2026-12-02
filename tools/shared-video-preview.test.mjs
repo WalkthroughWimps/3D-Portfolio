@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
 const inputSource = readFileSync(new URL('../_7-shared-scripts/media/controls-input.js', import.meta.url), 'utf8');
-const viewSource = readFileSync(new URL('../_7-shared-scripts/media/controls-view.js', import.meta.url), 'utf8');
+const viewSource = readFileSync(new URL('../_7-shared-scripts/media/controls-view.js', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 
 function sourceFunction(source, name) {
   const start = source.indexOf(`function ${name}(`);
