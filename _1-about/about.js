@@ -194,6 +194,10 @@ const input = new AbortController();
 const ALIGN_DELAY_MS = 350;
 const ALIGN_SPEED = 2.2;
 let rotationEnvelope = 0;
+// Closest zoom as a fraction of the default framing distance, so close-ups stop
+// before compressed and low-poly detail reads as soft.
+const CLOSEST_ZOOM_FRACTION = .42;
+let closestZoomDistance = 0;
 let launchClearance = 0, orbitRestoreDistance = null, orbitPushedDistance = null;
 const faces = createFaceRegistry({stage: canvas.parentElement,
   focusFace, rotateBy,
@@ -818,7 +822,7 @@ function updateZoomLimit() {
   const tangent = Math.tan(THREE.MathUtils.degToRad(camera.fov * .5)) / camera.zoom;
   // Keep the entire near-plane rectangle outside the rotation envelope.
   const nearCorner = camera.near * Math.sqrt(1 + tangent * tangent * (1 + camera.aspect * camera.aspect));
-  controls.minDistance = rotationEnvelope + nearCorner + .025 + launchClearance;
+  controls.minDistance = Math.max(closestZoomDistance, rotationEnvelope + nearCorner + .025) + launchClearance;
   controls.update();
 }
 function frameModel(model) {
@@ -845,6 +849,7 @@ function frameModel(model) {
   controls.target.copy(center);
   camera.position.copy(center).add(new THREE.Vector3(0.88, 0.48, 1).normalize().multiplyScalar(distance));
   controls.maxDistance = distance * 1.85;
+  closestZoomDistance = distance * CLOSEST_ZOOM_FRACTION;
   updateZoomLimit();
   controls.update();
 }
