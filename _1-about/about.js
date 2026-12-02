@@ -896,7 +896,7 @@ async function loadCube() {
     if (disposed) return;
     gltf = await withDraco(new GLTFLoader()).loadAsync(modelUrl.href);
     if (disposed) { disposeModel(gltf.scene); return; }
-    cube = deinterleaveGeometry(gltf.scene);
+    cube = deinterleaveGeometry(gltf.scene); faceCulling = null;
     apertureCorrection = circularizeCubeApertures(cube);
     collectCubeShellMeshes(cube);
     document.body.dataset.hasGlb = 'true';
@@ -967,13 +967,52 @@ window.addEventListener('site:header-layout-change', resize, { signal: input.sig
 const headerObserver = new ResizeObserver(resize);
 headerObserver.observe(document.querySelector('.about-header'));
 renderer.domElement.addEventListener('contextmenu', (event) => event.preventDefault(), { signal: input.signal });
+// A face pointing away from the camera is hidden behind the cube body and its
+// own backing, so its whole authored space is skipped (about half the draw calls).
+const CULLED_FACE_IDS = ['about', 'skills', 'notes', 'odd', 'clock', 'refs'];
+let faceCulling = null;
+const cullNormal = new THREE.Vector3(), cullPoint = new THREE.Vector3(), cullEye = new THREE.Vector3(), cullView = new THREE.Vector3();
+function cullTurnedAwayFaces() {
+  if (!cube) return;
+  if (!faceCulling) {
+    // Each authored space sits on one side of the cube; its centre gives that
+    // side. The test plane is its outermost point (plus room for deployed
+    // parts), so anything protruding past the face is never hidden while it
+    // could still show beyond the cube's silhouette.
+    cube.updateMatrixWorld(true);
+    const toCube = cube.matrixWorld.clone().invert(), list = [];
+    for (const id of CULLED_FACE_IDS) {
+      const space = cube.getObjectByName(`About ${id} authored space`);
+      if (!space) return;
+      const box = new THREE.Box3(), part = new THREE.Box3(), matrix = new THREE.Matrix4();
+      space.traverse(object => {
+        if (!object.geometry) return;
+        if (!object.geometry.boundingBox) object.geometry.computeBoundingBox();
+        box.union(part.copy(object.geometry.boundingBox).applyMatrix4(matrix.multiplyMatrices(toCube, object.matrixWorld)));
+      });
+      if (box.isEmpty()) return;
+      const center = box.getCenter(new THREE.Vector3());
+      const axis = ['x', 'y', 'z'].reduce((best, key) => Math.abs(center[key]) > Math.abs(center[best]) ? key : best);
+      const sign = Math.sign(center[axis]) || 1, normal = new THREE.Vector3(); normal[axis] = sign;
+      list.push({space, normal, offset: (sign > 0 ? box.max[axis] : -box.min[axis]) + .08});
+    }
+    faceCulling = list;
+  }
+  camera.getWorldPosition(cullEye);
+  for (const face of faceCulling) {
+    cullNormal.copy(face.normal).transformDirection(cube.matrixWorld);
+    cullPoint.copy(face.normal).multiplyScalar(face.offset).applyMatrix4(cube.matrixWorld);
+    cullView.subVectors(cullEye, cullPoint).normalize();
+    face.space.visible = cullNormal.dot(cullView) > 0;
+  }
+}
 resize();
 // frameModel fits the cube for the canvas shape at load (never wider than square);
 // narrower canvases after that zoom out uniformly and every size change glides.
 const viewportFit = installViewportFit({ canvas, getCamera: () => camera, includeNavigation: true,
   render: () => {
     if (disposed || suspended || failed3D || !renderer) return;
-    resize(); frameBesideSettings(); viewportFit.update(); renderer.render(scene, camera);
+    resize(); frameBesideSettings(); viewportFit.update(); cullTurnedAwayFaces(); renderer.render(scene, camera);
   } });
 function render() {
   frameId = 0;
@@ -1037,6 +1076,7 @@ function render() {
   }
   updateFaceArrows();
   viewportFit.update();
+  cullTurnedAwayFaces();
   renderer.info.reset();
   renderer.render(scene, camera);
   faces.afterRender({drawer: settingsDrawer});

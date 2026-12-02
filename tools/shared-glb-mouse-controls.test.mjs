@@ -26,7 +26,9 @@ function harness() {
   };
   const source = readFileSync(new URL('../_7-shared-scripts/shared-glb-mouse-controls.js', import.meta.url), 'utf8')
     .replace(/^import .*\r?\n/gm, '').replaceAll('export function', 'function');
-  const context = {THREE, resolveTransformResetEasing, panelViewport, performance: {now: () => now}, getSharedSettings: () => ({get: () => settings}),
+  // Mirrors scene/viewport-fit.js: cameras without a fit keep their own NDC.
+  const toPageNdc = (camera, ndc) => { const fit = camera?.userData?.viewportFit; if (fit) { ndc.x = (ndc.x - fit.bx) / fit.ax; ndc.y = (ndc.y - fit.by) / fit.ay; } return ndc; };
+  const context = {THREE, resolveTransformResetEasing, panelViewport, toPageNdc, performance: {now: () => now}, getSharedSettings: () => ({get: () => settings}),
     matchMedia: () => ({matches: motionOff}), queueMicrotask, setTimeout, clearTimeout,
     requestAnimationFrame: fn => { frames.set(++frameId, fn); return frameId; },
     cancelAnimationFrame: id => { frames.delete(id); }};

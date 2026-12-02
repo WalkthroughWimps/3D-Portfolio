@@ -344,8 +344,6 @@ export class PanelMotion {
       pending.target=this._pendingHoverRestTarget(panelId,pending);
     }else if(this._physicalSide(panel)!==side){
       this.queue.set(panelId,{direction:'N',target:HALF_TURN,landingSide:side,sourceSide:this._physicalSide(panel)});
-    }else{
-      this._scheduleRighting(panel);
     }
   }
   normalizeAllClicked(value){
@@ -434,22 +432,8 @@ export class PanelMotion {
     recovery.panel.baseQuaternion.copy(recovery.start);this._applyPose(recovery.panel);
     this.righting.delete(id);this.rig.updateTransforms();
   }
-  _scheduleRighting(panel){
-    if(!panel.record.axes||!this.focused||this.active.has(panel.record.panelId)||this.queue.has(panel.record.panelId)||!this._safeOptions(this.rig.options))return;
-    // A horizontal turn can invert the pivot's local Y while the visible print
-    // is upright. Test the actual printed side before moving the physical card.
-    const score=this.visibleUpScore?.(panel.record.panelId,panel.baseQuaternion);
-    if(score===undefined||score>.92)return;
-    let best=null;
-    for(const first of Object.keys(COMPASS))for(const second of Object.keys(COMPASS)){
-      const a=this._axis(panel,first),b=this._axis(panel,second);
-      const end=new THREE.Quaternion().setFromAxisAngle(b,HALF_TURN)
-        .multiply(new THREE.Quaternion().setFromAxisAngle(a,HALF_TURN)).multiply(panel.baseQuaternion);
-      const score=this.visibleUpScore(panel.record.panelId,end);
-      if(!best||score>best.score+EPS)best={first,second,score};
-    }
-    if(best?.score>.98)this.righting.set(panel.record.panelId,{panel,start:panel.baseQuaternion.clone(),axes:best,age:0});
-  }
+  /** Pose the turn will rest in if its current target and exit axis hold. */
+  predictLanding(turn,result=new THREE.Quaternion()){return this._turnQuaternion(turn,turn.target,result);}
   _setTurnTarget(turn,target){
     turn.target=target;
     this._turnQuaternion(turn,target,turn.end);
@@ -538,7 +522,6 @@ export class PanelMotion {
         else if(turn.hover&&turn.hovered)this.queue.set(id,{direction:turn.reentryDirection||turn.direction,target:HALF_TURN,hover:true,hovered:true});
         if(turn.panel.pendingFlip){const direction=turn.panel.pendingFlip;turn.panel.pendingFlip=null;this.flip(id,direction);}
         else if(turn.panel.pendingHover){const direction=turn.panel.pendingHover;turn.panel.pendingHover=null;this.hoverEnter(id,direction);}
-        if(!turn.righting&&!this.queue.has(id))this._scheduleRighting(turn.panel);
       }
       changed = true;pivotChanged = true;
     }

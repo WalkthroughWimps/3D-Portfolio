@@ -54,6 +54,11 @@ export class PanelGraphicOrientation{
     }
   }
   _orient(record,pose){
+    const best=this._bestAngle(record,pose);
+    this.setAngle(record,best);record.fixedAngle=best;
+  }
+  /** Quarter-turn of the print's UVs that reads upright in the given pivot pose. */
+  _bestAngle(record,pose){
     let best=0,score=-Infinity;
     for(let quarter=0;quarter<4;quarter++){
       const angle=quarter*Math.PI/2,inv=record.basis.inv;
@@ -63,7 +68,26 @@ export class PanelGraphicOrientation{
       const candidate=up.y*record.imageUpSign;
       if(candidate>score){score=candidate;best=angle;}
     }
-    this.setAngle(record,best);record.fixedAngle=best;
+    return best;
+  }
+  /**
+   * Pre-load the landing print: turn the UVs of the side that will face the
+   * viewer at the end of a flip, but only while that side is still hidden, so
+   * the card lands upright without a visible correction.
+   */
+  prepareLanding(panelId,finalQuaternion,currentQuaternion,{force=false}={}){
+    const pair=this.prints.get(panelId);if(!pair)return false;
+    const finalFront=FRONT.clone().applyQuaternion(finalQuaternion).z>=0;
+    const record=finalFront?pair.front:pair.back;
+    if(!force){
+      // Positive z faces the viewer. Leave a margin past edge-on so a print is
+      // never re-oriented while any sliver of it can still be seen.
+      const facing=FRONT.clone().applyQuaternion(currentQuaternion).z*(finalFront?1:-1);
+      if(facing>-.2)return false;
+    }
+    const best=this._bestAngle(record,finalQuaternion);
+    if(Math.abs(best-record.angle)<1e-6)return false;
+    this.setAngle(record,best);return true;
   }
   /** Call after the name frame installs its live texture. Artwork owners may replace either map. */
   bindArtwork(){
@@ -79,8 +103,10 @@ export class PanelGraphicOrientation{
   setArtwork(panelId,{icon,name,iconFront,nameBack}={}){
     const entry=this.artwork.get(panelId);if(!entry)return false;
     const front=iconFront||icon,back=nameBack||name;
-    if(front){entry.icon=front;if(entry.front.map!==front){entry.front.map=front;entry.front.needsUpdate=true;}}
-    if(back){entry.name=back;if(entry.back.map!==back){entry.back.map=back;entry.back.needsUpdate=true;}}
+    // Swapping one texture for another reuses the compiled shader; only a map
+    // appearing where there was none needs the material rebuilt.
+    if(front){entry.icon=front;if(entry.front.map!==front){if(!entry.front.map)entry.front.needsUpdate=true;entry.front.map=front;}}
+    if(back){entry.name=back;if(entry.back.map!==back){if(!entry.back.map)entry.back.needsUpdate=true;entry.back.map=back;}}
     // Legacy mirrored variants never move between physical surfaces.
     return true;
   }

@@ -38,6 +38,23 @@ export function createPanelAssembly({model,gltf,manifest,renderer,camera,physica
     return incomingNormal.dot(towardCamera)<-.15;
   }});
   graphics.bindArtwork();nameFrames.invalidate();nameFrames.update();motion.onDisplayChange=(id,options)=>graphics.syncDisplay(id,options);
+  // Upload every card texture to the GPU during idle time after load, so the
+  // first hover of each card does not stall on a texture upload.
+  const cancelTextureWarmup=(()=>{
+    const pending=new Set();
+    model.traverse(object=>{for(const material of [object.material].flat())if(material)
+      for(const value of Object.values(material))if(value?.isTexture)pending.add(value);});
+    for(const entry of nameFrames.entries?.values?.()||[])for(const face of Object.values(entry.faces||{})){
+      if(face.texture)pending.add(face.texture);if(face.mirrored)pending.add(face.mirrored);}
+    const queue=[...pending];let handle=null;
+    const idle=globalThis.requestIdleCallback||(callback=>setTimeout(()=>callback({timeRemaining:()=>8}),50));
+    const cancel=globalThis.cancelIdleCallback||clearTimeout;
+    const step=deadline=>{handle=null;
+      while(queue.length&&deadline.timeRemaining()>2)renderer.initTexture(queue.shift());
+      if(queue.length)handle=idle(step);};
+    if(queue.length)handle=idle(step);
+    return()=>{queue.length=0;if(handle!==null)cancel(handle);};
+  })();
   const faceCarrier=manifest.clearanceMetadata?.faceBearing?.enabled?new FaceCarrierRoll({rig,motion,model,manifest,findRawNode}):null;
   const rippleReview={active:false,clickToPulse:false,influenceCards:true,excitation:'flip',strength:.025,axis:'H'};
   const zeroRipple=new Float64Array(ripple.count);
@@ -51,7 +68,17 @@ export function createPanelAssembly({model,gltf,manifest,renderer,camera,physica
   let pendingFocus=null,focusAge=0,contactSerial=0;
   motion.canRetract=()=>((rippleReview.active&&!rippleReview.influenceCards)||ripple.canRetract())&&pendingPulses.size===0&&(!faceCarrier||faceCarrier.canRetract());
   motion.onFlipEnd=({panelId})=>nameFrames.clearPlaceholder(panelId);
+  // Pre-load landing orientation every frame of a turn: the exit edge of a
+  // hover can change until the card passes halfway, and the landing print is
+  // only re-oriented while it is hidden.
+  const landingPose=new THREE.Quaternion();
+  const prepareLanding=(panelId,{force=false}={})=>{
+    const p=motion.panels.get(panelId);if(!p?.turn||!p.record.axes)return;
+    graphics.prepareLanding(panelId,motion.predictLanding(p.turn,landingPose),p.baseQuaternion,{force});
+  };
+  motion.onFlipStart=({panelId})=>prepareLanding(panelId,{force:motion.reducedMotion});
   motion.onFlipProgress=({panelId,axis,angle,previousAngle})=>{
+    prepareLanding(panelId);
     const p=motion.panels.get(panelId);
     if(!p || !ripple.index.has(panelId))return;
     const morph=p.morphs[0],w=morph?.morphTargetInfluences?.[morph.morphTargetDictionary.Clicked]||0;
@@ -227,7 +254,7 @@ export function createPanelAssembly({model,gltf,manifest,renderer,camera,physica
     }
     return ripple.impulseAt(p.center.x,p.center.y,contactStrength);
   }
-  function dispose(){if(disposed)return;disposed=true;cornerAction=null;assembly.input?.dispose();pendingPulses.clear();
+  function dispose(){if(disposed)return;disposed=true;cancelTextureWarmup();cornerAction=null;assembly.input?.dispose();pendingPulses.clear();
     coupler.dispose();ripple.dispose();motion.dispose();cornerArtwork.dispose();nameFrames.dispose();graphics.dispose();field.dispose();faceCarrier?.dispose();rig.dispose();rig.deployNode.remove(field);}
 }
 
