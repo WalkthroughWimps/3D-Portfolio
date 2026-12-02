@@ -142,5 +142,8 @@ assets/about-cube/glb/*
 combined_files.txt
 combined_files(*).txt
 
-# Uncompressed backups of Draco-compressed Clock models (originals are in git history)
-assets/about-cube/glb/originals/
+# Uncompressed backups of compressed About models (originals are in git history).
+# The cube's original stays tracked: aperture tests and Blender scripts read it.
+!assets/about-cube/glb/originals/
+assets/about-cube/glb/originals/*
+!assets/about-cube/glb/originals/model.glb

@@ -5,7 +5,7 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { circularizeCubeApertures } from '../_1-about/cube-apertures.mjs';
 
-const glbPath = fileURLToPath(new URL('../assets/about-cube/glb/model.glb', import.meta.url));
+const glbPath = fileURLToPath(new URL('../assets/about-cube/glb/originals/model.glb', import.meta.url));
 
 function loadCubeFixture() {
   const file = readFileSync(glbPath);

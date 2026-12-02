@@ -6,7 +6,7 @@ import { CLOCK_MOUNT } from './faces/clock/face.js';
 import { ODD_MOUNT } from './faces/odd/face-runtime.js?v=transport-ticks-1';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { withDraco } from '../_7-shared-scripts/scene/gltf-loader.js';
+import { withDraco, deinterleaveGeometry } from '../_7-shared-scripts/scene/gltf-loader.js';
 import {installGlbLoadNotice} from '../js/glb-load-notice.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { alignedCubeQuaternion } from './cube-alignment.js';
@@ -891,7 +891,7 @@ async function loadCube() {
     if (disposed) return;
     gltf = await withDraco(new GLTFLoader()).loadAsync(modelUrl.href);
     if (disposed) { disposeModel(gltf.scene); return; }
-    cube = gltf.scene;
+    cube = deinterleaveGeometry(gltf.scene);
     apertureCorrection = circularizeCubeApertures(cube);
     collectCubeShellMeshes(cube);
     document.body.dataset.hasGlb = 'true';

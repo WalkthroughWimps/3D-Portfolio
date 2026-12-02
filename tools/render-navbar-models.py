@@ -307,7 +307,7 @@ def selected_global_conquest():
 
 import sys
 chosen = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
-if not chosen or 'about' in chosen: model('about', 'assets/about-cube/glb/model.glb', (3,-4,3), 1.4)
+if not chosen or 'about' in chosen: model('about', 'assets/about-cube/glb/originals/model.glb', (3,-4,3), 1.4)
 if not chosen or 'videos' in chosen: model('videos', 'assets/glb/video-tablet.glb', (1,-5,2), 1.17)
 if not chosen or 'graphics' in chosen: graphics()
 if not chosen or 'games' in chosen: model('games', 'assets/glb/Arcade-Console.glb', (3,-5,2.5), 1.21)

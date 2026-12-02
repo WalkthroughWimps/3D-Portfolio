@@ -12,7 +12,7 @@ from mathutils import Vector
 ROOT = Path(__file__).resolve().parents[3]
 OUTPUT = ROOT / 'assets/about-cube/blend/notes-glass-reference.blend'
 VERIFY = Path(__file__).with_name('verification.json')
-SOURCE = ROOT / 'assets/about-cube/glb/model.glb'
+SOURCE = ROOT / 'assets/about-cube/glb/originals/model.glb'
 
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.object.delete(use_global=False)
