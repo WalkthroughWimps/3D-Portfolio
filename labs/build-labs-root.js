@@ -75,9 +75,9 @@ if ((gate.match(/^export default \{/gm) || []).length !== 1 || /^(?:import|expor
   throw new Error("The Top Fruit gate must have exactly one 'export default {' and no other imports or exports.");
 }
 const labsWorker = fs.readFileSync(path.join(labs, "labs-worker.js"), "utf8");
-const gateImport = "import topFruitGate from './top-fruit-gate/_worker.js'\n";
+const gateImport = /^import topFruitGate from '\.\/top-fruit-gate\/_worker\.js'\r?\n/m;
 const routedLine = /^const ROUTED_SITES = \[.*\].*$/m;
-if (!labsWorker.includes(gateImport) || !routedLine.test(labsWorker)) throw new Error("labs-worker.js no longer has the lines the build replaces.");
+if (!gateImport.test(labsWorker) || !routedLine.test(labsWorker)) throw new Error("labs-worker.js no longer has the lines the build replaces.");
 const worker = labsWorker
   .replace(gateImport, `// ---- Top Fruit password gate: labs/top-fruit-gate/_worker.js, inlined unchanged by build-labs-root.js ----\nconst topFruitGate = (() => {\n${gate.replace(/^export default \{/m, "return {")}\n})()\n// ---- end of Top Fruit gate ----\n`)
   .replace(routedLine, `const ROUTED_SITES = ${JSON.stringify(routedSites)}`);
