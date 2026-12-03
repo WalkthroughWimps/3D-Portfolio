@@ -21,9 +21,19 @@
 
 import topFruitGate from './top-fruit-gate/_worker.js'
 
-const ROUTED_SITES = ['routemap', 'cake', 'top-fruit', 'shpiffy', 'remodeling', 'landscaping'] // filled in by the build
+const ROUTED_SITES = ['routemap', 'cake', 'top-fruit', 'shpiffy', 'teachers-game-site', 'remodeling', 'landscaping'] // filled in by the build
 
 const STATES = ['listed', 'unlisted', 'off']
+// A site's state until the owner chooses one. Every other site starts out listed.
+const DEFAULT_STATES = { 'teachers-game-site': 'unlisted' }
+
+// The Teacher's Game Site comes from a private repository, so its files are not in this public one. They live in a
+// separate private Pages project that answers only requests carrying a shared key (see labs/teachers-game-gate).
+// No password here: the owner sends the link to reviewers. Settings (Pages > labs-root > Settings):
+//   TEACHERS_GAME_UPSTREAM_KEY  the key the private project requires (secret); without it the site says "not set up"
+//   TEACHERS_GAME_UPSTREAM      optional: the private project's address (default below)
+const TEACHERS_PREFIX = '/teachers-game-site'
+const TEACHERS_DEFAULT_UPSTREAM = 'https://teachers-game-site-labs.pages.dev'
 const SETTINGS_KEY = 'labs-settings'
 const COOKIE = '__Host-labs-admin'
 const SESSION_SECONDS = 12 * 60 * 60
@@ -68,7 +78,7 @@ let cachedAt = 0
 function clean(raw) {
   const sites = {}
   for (const [id, state] of Object.entries(raw?.sites ?? {})) {
-    if (/^[a-z0-9][a-z0-9-]*$/.test(id) && STATES.includes(state) && state !== 'listed') sites[id] = state
+    if (/^[a-z0-9][a-z0-9-]*$/.test(id) && STATES.includes(state) && state !== (DEFAULT_STATES[id] ?? 'listed')) sites[id] = state
   }
   return { version: 1, sites }
 }
@@ -93,7 +103,34 @@ async function writeSettings(env, settings) {
   return value
 }
 
-const stateOf = (settings, id) => settings.sites[id] ?? 'listed'
+const stateOf = (settings, id) => settings.sites[id] ?? DEFAULT_STATES[id] ?? 'listed'
+
+// Every demo on Labs stays out of search engines, listed or not.
+function noindex(response) {
+  const out = new Response(response.body, response)
+  out.headers.set('X-Robots-Tag', 'noindex, nofollow')
+  return out
+}
+
+// Forwards /teachers-game-site/* to the private project, with its key. The address stays on Labs.
+async function teachersGameSite(request, env, url) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response('Method not allowed', { status: 405, headers: { ...quiet, Allow: 'GET, HEAD' } })
+  }
+  if (url.pathname === TEACHERS_PREFIX) return new Response(null, { status: 301, headers: { ...quiet, Location: `${TEACHERS_PREFIX}/${url.search}` } })
+  if (!env.TEACHERS_GAME_UPSTREAM_KEY) return new Response('This preview is not set up yet.', { status: 503, headers: quiet })
+  const upstream = new URL(env.TEACHERS_GAME_UPSTREAM || TEACHERS_DEFAULT_UPSTREAM)
+  const headers = new Headers({ 'X-Labs-Key': env.TEACHERS_GAME_UPSTREAM_KEY })
+  for (const name of ['Accept', 'Accept-Encoding', 'Accept-Language', 'Range', 'If-None-Match', 'If-Modified-Since']) {
+    if (request.headers.has(name)) headers.set(name, request.headers.get(name))
+  }
+  const response = await fetch(new URL(url.pathname + url.search, upstream), { method: request.method, headers, redirect: 'manual' })
+  const out = noindex(response)
+  out.headers.delete('Set-Cookie')
+  const location = out.headers.get('Location') // keep any redirect on this address, not the private one
+  if (location) out.headers.set('Location', location.replace(upstream.origin, url.origin))
+  return out
+}
 
 // ---- Owner session: a signed, HttpOnly cookie. Changing the user name or password signs everyone out. ----
 
@@ -265,6 +302,7 @@ export default {
     if (site && ROUTED_SITES.includes(site) && stateOf(await readSettings(env), site) === 'off') return notFound(request, env)
 
     if (site === 'top-fruit') return topFruitGate.fetch(request, env, context)
-    return env.ASSETS.fetch(request)
+    if (site === 'teachers-game-site') return teachersGameSite(request, env, url)
+    return noindex(await env.ASSETS.fetch(request))
   },
 }
