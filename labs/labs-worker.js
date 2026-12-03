@@ -41,6 +41,13 @@ const TEACHERS_DEFAULT_UPSTREAM = 'https://teachers-game-site-labs.pages.dev'
 // repository includes them. Optional setting: CONTRACTOR_UPSTREAM, that project's address (default below).
 const CONTRACTOR_SITES = ['remodeling', 'landscaping']
 const CONTRACTOR_DEFAULT_UPSTREAM = 'https://local-business-sites-90j.pages.dev'
+
+// The Shelf Tracker demo is the public demo build of a private app (dead-item-tracker, `vite build --mode demo`): no
+// sign-in, sample products, everything saved in the visitor's browser. Its artwork makes it far too large for this
+// repository, so it is deployed to its own Pages project with its files under /tracker/, and Labs forwards there.
+// Optional setting: TRACKER_UPSTREAM, that project's address (default below).
+const TRACKER_PREFIX = '/tracker'
+const TRACKER_DEFAULT_UPSTREAM = 'https://shelf-tracker-demo.pages.dev'
 const SETTINGS_KEY = 'labs-settings'
 const COOKIE = '__Host-labs-admin'
 const SESSION_SECONDS = 12 * 60 * 60
@@ -315,6 +322,10 @@ export default {
 
     if (site === 'top-fruit') return topFruitGate.fetch(request, env, context)
     if (site === 'teachers-game-site') return teachersGameSite(request, env, url)
+    if (site === 'tracker') {
+      if (path === TRACKER_PREFIX) return new Response(null, { status: 301, headers: { ...quiet, Location: `${TRACKER_PREFIX}/${url.search}` } })
+      return forward(request, url, env.TRACKER_UPSTREAM || TRACKER_DEFAULT_UPSTREAM)
+    }
     if (CONTRACTOR_SITES.includes(site)) return forward(request, url, env.CONTRACTOR_UPSTREAM || CONTRACTOR_DEFAULT_UPSTREAM)
     return noindex(await env.ASSETS.fetch(request))
   },

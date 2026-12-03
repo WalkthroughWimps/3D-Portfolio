@@ -1,8 +1,8 @@
 "use strict";
 
 // Builds the public Labs host from the 3D-Portfolio repository.
-// Route Map remains a browser-local sandbox; Tracker is intentionally not
-// copied here because it will receive its own public demo Pages project.
+// Route Map remains a browser-local sandbox. The Shelf Tracker demo is not copied
+// here: it is too large, so it has its own Pages project and the Worker forwards /tracker/ to it.
 
 const { execFileSync } = require("node:child_process");
 const fs = require("fs");
@@ -123,7 +123,7 @@ globalThis.RV_RUNTIME_CONFIG = Object.freeze({
 fs.writeFileSync(path.join(routeOutput, "scripts", "config", "runtime-config.js"), runtimeConfig, "utf8");
 
 const readme = `# Matt Hall Labs build\n\n- / is the Labs landing page. _worker.js builds its list of sites on the server from the owner's settings (KV binding LABS_SETTINGS; sign-in with the secrets LABS_ADMIN_USER and LABS_ADMIN_PASSWORD). Each site is Listed, Unlisted (link still works) or Off (its address shows the Labs 404).\n- /routemap/ is the Route Map browser-local sandbox.\n- /cake/ is a generated public snapshot of the Cake studio. Its authoritative source is https://github.com/WalkthroughWimps/cake.\n- /top-fruit/ is behind a password (labs/top-fruit-gate). With the password it shows a private preview of a wholesale candy website with no inquiry or purchase integration; without it, nothing is shown.\n- /shpiffy/ is a public storefront prototype. Checkout, account access and request forms are simulated in the browser.\n- /remodeling/ (Alder House) and /landscaping/ (Redbud), with the unlisted company previews under them, are forwarded to the local-business-sites Pages project, built from its own repository.
-- /teachers-game-site/ is forwarded, with no password, to a private Pages project holding the Teacher's Game Site build (labs/teachers-game-gate). It is unlisted by default and needs the secret TEACHERS_GAME_UPSTREAM_KEY.\n- Cake's route-scoped headers and redirects are retained. The host 404 is a generic Labs page so it does not brand unrelated missing routes as Cake pages.\n- Tracker is intentionally not bundled here; its public demo deploys separately.\n- The demos themselves contain no Cloudflare admin route, GitHub credential, or server write path. The only server write is the owner's Labs Settings API (/labs-admin/api/), behind sign-in, which stores site visibility in KV.\n`;
+- /teachers-game-site/ is forwarded, with no password, to a private Pages project holding the Teacher's Game Site build (labs/teachers-game-gate). It is unlisted by default and needs the secret TEACHERS_GAME_UPSTREAM_KEY.\n- Cake's route-scoped headers and redirects are retained. The host 404 is a generic Labs page so it does not brand unrelated missing routes as Cake pages.\n- /tracker/ (Shelf Tracker) is forwarded to its own Pages project, shelf-tracker-demo, built from the private dead-item-tracker repository with vite build --mode demo and its files under /tracker/. It has no sign-in and no server: sample products, saved in the visitor's browser.\n- The demos themselves contain no Cloudflare admin route, GitHub credential, or server write path. The only server write is the owner's Labs Settings API (/labs-admin/api/), behind sign-in, which stores site visibility in KV.\n`;
 fs.writeFileSync(path.join(output, "README-LABS-DEPLOYMENT.md"), readme, "utf8");
 
 console.log(`Labs package ready: ${output}`);
