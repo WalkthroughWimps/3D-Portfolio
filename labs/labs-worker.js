@@ -34,6 +34,13 @@ const DEFAULT_STATES = { 'teachers-game-site': 'unlisted' }
 //   TEACHERS_GAME_UPSTREAM      optional: the private project's address (default below)
 const TEACHERS_PREFIX = '/teachers-game-site'
 const TEACHERS_DEFAULT_UPSTREAM = 'https://teachers-game-site-labs.pages.dev'
+
+// The contractor demos (Alder House at /remodeling/, Redbud at /landscaping/, and the unlisted company previews under
+// them) are built and deployed from their own repository (local-business-sites) to their own Pages project. Labs
+// forwards those addresses there, so they keep their labs.matthallportfolio.com addresses and every Git build of this
+// repository includes them. Optional setting: CONTRACTOR_UPSTREAM, that project's address (default below).
+const CONTRACTOR_SITES = ['remodeling', 'landscaping']
+const CONTRACTOR_DEFAULT_UPSTREAM = 'https://local-business-sites-90j.pages.dev'
 const SETTINGS_KEY = 'labs-settings'
 const COOKIE = '__Host-labs-admin'
 const SESSION_SECONDS = 12 * 60 * 60
@@ -112,24 +119,29 @@ function noindex(response) {
   return out
 }
 
-// Forwards /teachers-game-site/* to the private project, with its key. The address stays on Labs.
-async function teachersGameSite(request, env, url) {
+// Fetches the same path from another Pages project and returns it as if it came from Labs.
+async function forward(request, url, upstreamAddress, extraHeaders = {}) {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return new Response('Method not allowed', { status: 405, headers: { ...quiet, Allow: 'GET, HEAD' } })
   }
-  if (url.pathname === TEACHERS_PREFIX) return new Response(null, { status: 301, headers: { ...quiet, Location: `${TEACHERS_PREFIX}/${url.search}` } })
-  if (!env.TEACHERS_GAME_UPSTREAM_KEY) return new Response('This preview is not set up yet.', { status: 503, headers: quiet })
-  const upstream = new URL(env.TEACHERS_GAME_UPSTREAM || TEACHERS_DEFAULT_UPSTREAM)
-  const headers = new Headers({ 'X-Labs-Key': env.TEACHERS_GAME_UPSTREAM_KEY })
+  const upstream = new URL(upstreamAddress)
+  const headers = new Headers(extraHeaders)
   for (const name of ['Accept', 'Accept-Encoding', 'Accept-Language', 'Range', 'If-None-Match', 'If-Modified-Since']) {
     if (request.headers.has(name)) headers.set(name, request.headers.get(name))
   }
   const response = await fetch(new URL(url.pathname + url.search, upstream), { method: request.method, headers, redirect: 'manual' })
   const out = noindex(response)
   out.headers.delete('Set-Cookie')
-  const location = out.headers.get('Location') // keep any redirect on this address, not the private one
+  const location = out.headers.get('Location') // keep any redirect on this address, not the other project's
   if (location) out.headers.set('Location', location.replace(upstream.origin, url.origin))
   return out
+}
+
+// Forwards /teachers-game-site/* to the private project, with its key. The address stays on Labs.
+async function teachersGameSite(request, env, url) {
+  if (url.pathname === TEACHERS_PREFIX) return new Response(null, { status: 301, headers: { ...quiet, Location: `${TEACHERS_PREFIX}/${url.search}` } })
+  if (!env.TEACHERS_GAME_UPSTREAM_KEY) return new Response('This preview is not set up yet.', { status: 503, headers: quiet })
+  return forward(request, url, env.TEACHERS_GAME_UPSTREAM || TEACHERS_DEFAULT_UPSTREAM, { 'X-Labs-Key': env.TEACHERS_GAME_UPSTREAM_KEY })
 }
 
 // ---- Owner session: a signed, HttpOnly cookie. Changing the user name or password signs everyone out. ----
@@ -303,6 +315,7 @@ export default {
 
     if (site === 'top-fruit') return topFruitGate.fetch(request, env, context)
     if (site === 'teachers-game-site') return teachersGameSite(request, env, url)
+    if (CONTRACTOR_SITES.includes(site)) return forward(request, url, env.CONTRACTOR_UPSTREAM || CONTRACTOR_DEFAULT_UPSTREAM)
     return noindex(await env.ASSETS.fetch(request))
   },
 }
