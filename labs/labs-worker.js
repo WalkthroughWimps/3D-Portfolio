@@ -1,4 +1,4 @@
-// Worker for labs.matthallportfolio.com: the landing page, its owner settings, and the Top Fruit password gate.
+// Worker for labs.matthallportfolio.com: the landing page, its owner settings, and the Top Fruit gate.
 //
 // This repository is public, so nothing secret is in this file. Everything private comes from Cloudflare
 // (Pages > labs-root > Settings), and the settings panel stays switched off until all three exist:
