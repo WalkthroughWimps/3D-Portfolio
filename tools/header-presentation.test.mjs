@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { importEsm } from './esm-source-import.mjs';
 
-const source = await readFile(new URL('../_7-shared-scripts/core/header.js', import.meta.url), 'utf8');
-const { createVideoPresentationController } = await import(`data:text/javascript,${encodeURIComponent(source)}`);
+const { createVideoPresentationController } = await importEsm(new URL('../_7-shared-scripts/core/header.js', import.meta.url));
 
 test('expanded video owners keep the header inert until the last owner exits', () => {
   const root = { body: { dataset: {} }, activeElement: null };

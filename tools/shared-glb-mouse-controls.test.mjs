@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import {importEsm} from './esm-source-import.mjs';
+
+const {resolveTransformResetEasing} = await importEsm(new URL('../_7-shared-scripts/core/transform-easing.js', import.meta.url));
+const {panelViewport} = await importEsm(new URL('../_7-shared-scripts/core/panel-viewport.js', import.meta.url));
 
 const THREE = await import('data:text/javascript;base64,' + readFileSync(new URL('../_3-graphics/shelf/vendor/three.module.js', import.meta.url)).toString('base64'));
 const Vector = THREE.Vector3;
@@ -22,7 +26,7 @@ function harness() {
   };
   const source = readFileSync(new URL('../_7-shared-scripts/shared-glb-mouse-controls.js', import.meta.url), 'utf8')
     .replace(/^import .*\r?\n/gm, '').replaceAll('export function', 'function');
-  const context = {THREE, performance: {now: () => now}, getSharedSettings: () => ({get: () => settings}),
+  const context = {THREE, performance: {now: () => now}, getSharedSettings: () => ({get: () => settings}), resolveTransformResetEasing, panelViewport,
     matchMedia: () => ({matches: motionOff}), queueMicrotask, setTimeout, clearTimeout,
     requestAnimationFrame: fn => { frames.set(++frameId, fn); return frameId; },
     cancelAnimationFrame: id => { frames.delete(id); }};
@@ -180,11 +184,11 @@ test('center offset stays fixed through pan, scales on resize, and recomputes on
 
 test('tablet focus never reenables OrbitControls during full presentation', () => {
   const source = readFileSync(new URL('../_2-videos/tablet-focus.js', import.meta.url), 'utf8')
-    .replace(/^import .*\r?\n/m, '').replaceAll('export function', 'function');
+    .replace(/^import .*\r?\n/gm, '').replaceAll('export function', 'function');
   const listeners = new Map();
   const canvas = {addEventListener(type, fn) {listeners.set(type, fn);}, removeEventListener() {}};
   const context = {THREE: {}, window: {addEventListener() {}, removeEventListener() {}},
-    cancelAnimationFrame() {}, clearTimeout() {}};
+    cancelAnimationFrame() {}, clearTimeout() {}, prefersReducedMotion: () => false};
   vm.runInNewContext(`${source}\nglobalThis.create = createTabletFocus;`, context);
   const controls = {enabled: true, userData: {videoPresentationActive: true}};
   context.create({camera: {}, controls, tabletGroup: {}, screenMesh: {}, renderer: {domElement: canvas}});

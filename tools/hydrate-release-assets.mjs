@@ -1,4 +1,5 @@
 // Explicit non-Git inputs for contract tests and static video alternative links.
+// `source` (optional) is the CDN path when it differs from the local `path`.
 import fs from 'node:fs/promises';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
@@ -19,7 +20,7 @@ try { for(const entry of manifest.assets){
   const exists=await fs.stat(destination).then(()=>true,error=>{if(error.code==='ENOENT')return false;throw error;});
   if(exists)await verify(destination,entry);
   else {
-    const response=await fetch(new URL(entry.path,`${manifest.origin}/`),{signal:AbortSignal.timeout(120000)});
+    const response=await fetch(new URL(entry.source??entry.path,`${manifest.origin}/`),{signal:AbortSignal.timeout(120000)});
     if(!response.ok||response.status===206||!response.body){await response.body?.cancel();throw new Error(`Required asset HTTP ${response.status}: ${entry.path}`);}
     const scratch=path.join(root,'tmp/phase-08/downloads');await fs.mkdir(scratch,{recursive:true});
     const temporary=path.join(scratch,`${randomUUID()}.download`);

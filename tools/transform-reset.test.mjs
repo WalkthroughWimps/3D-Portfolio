@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
+import {importEsm} from './esm-source-import.mjs';
 
 const root = new URL('../', import.meta.url);
 const source = path => readFileSync(new URL(path, root), 'utf8');
-const schema = await import('data:text/javascript;base64,' + Buffer.from(source('_7-shared-scripts/core/settings-schema.js')).toString('base64'));
+const schema = await importEsm(new URL('_7-shared-scripts/core/settings-schema.js', root));
 const THREE = await import('data:text/javascript;base64,' + Buffer.from(source('_3-graphics/shelf/vendor/three.module.js')).toString('base64'));
 globalThis.__resetTestThree = THREE;
 const alignmentSource = source('_1-about/cube-alignment.js').replace("import * as THREE from 'three';", 'const THREE = globalThis.__resetTestThree;');
