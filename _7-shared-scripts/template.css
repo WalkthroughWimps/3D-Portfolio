@@ -971,7 +971,7 @@ html.a11y-motion-reduced :is(body[data-header-layout="modern"], html[data-initia
     filter: drop-shadow(0 0 calc(var(--header-glow-strength, 1.24) * 2px) color-mix(in srgb, var(--secondary-color) 76%, transparent));
 }
 .header-gear .settings-icon img { object-fit: contain; }
-:is(body[data-header-layout="modern"], html[data-initial-header-layout="modern"] body:not([data-header-layout])) .header .skip-link { pointer-events: auto; }
+:is(body[data-header-layout="modern"], html[data-initial-header-layout="modern"] body:not([data-header-layout])) .skip-link { pointer-events: auto; }
 
 @media (max-width: 600px) {
     .header .title .header-direct-links a { font-size: 11px; }

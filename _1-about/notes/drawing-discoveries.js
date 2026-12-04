@@ -299,7 +299,9 @@ export function detectNotesDiscovery(objects, changedId) {
     keyBounds: key ? keyBounds || discoveryBounds([origin]) : null, keyFit: keyBasis };
 }
 
-export function createNoteAwardStore(storage = globalThis.localStorage, prefix = 'site.about.notes.award.') {
+// Reading localStorage itself throws when storage is blocked; awards then stay session-only.
+const browserStorage = () => { try { return globalThis.localStorage; } catch { return null; } };
+export function createNoteAwardStore(storage = browserStorage(), prefix = 'site.about.notes.award.') {
   const listeners = new Set(), held = new Set(), persistent = new Set();
   for (const id of Object.values(NOTE_AWARDS)) {
     try { if (storage.getItem(prefix + id) === '1') { held.add(id); persistent.add(id); } } catch { /* Session fallback. */ }
