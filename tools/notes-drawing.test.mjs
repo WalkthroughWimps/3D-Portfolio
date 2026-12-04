@@ -16,6 +16,8 @@ const transformSource = (await readFile(new URL('../_1-about/notes/drawing-trans
 const transforms = await import(`data:text/javascript;base64,${Buffer.from(transformSource).toString('base64')}`);
 const layoutSource = await readFile(new URL('../_1-about/notes/drawing-layout.js', import.meta.url), 'utf8');
 const layout = await import(`data:text/javascript;base64,${Buffer.from(layoutSource).toString('base64')}`);
+// Right-hand panel widths: Tools, and Layers plus its gap when open.
+const TOOLS = layout.NOTES_PANELS.tools, LAYERS = layout.NOTES_PANELS.panelGap + layout.NOTES_PANELS.layers;
 const presenceSource = await readFile(new URL('../_1-about/notes/panel-presence.js', import.meta.url), 'utf8');
 const { createPanelPresence } = await import(`data:text/javascript;base64,${Buffer.from(presenceSource).toString('base64')}`);
 const style = { stroke: '#56d9ed', fill: null, strokeWidth: 6, sides: 3, depth: .5, smoothing: .45 };
@@ -456,7 +458,7 @@ test('Smart rotate keeps its visible control geometry bounded with many anchors'
 test('rim layout centers the whole assembly and retains exact panel gaps when Layers opens', () => {
   for (const layersOpen of [false, true]) {
     const result = layout.drawingLayout({ width: 1860, left: 540, right: 1320, layersOpen });
-    const right = result.uiLeft + 288 + (layersOpen ? 234 : 0);
+    const right = result.uiLeft + TOOLS + (layersOpen ? LAYERS : 0);
     assert.equal(result.compact, false); assert.equal(result.zoom, 1);
     assert.ok(Math.abs(result.gearsLeft + right - 1860) < 1e-7);
     assert.equal(result.uiLeft - result.circleRight, 32);
@@ -470,7 +472,7 @@ test('overlarge rim layouts fit both screen margins and the General Settings ava
     const result = layout.drawingLayout({ width: 1860, left: 100, right: 1760, availableRight, layersOpen: true });
     assert.equal(result.compact, false); assert.ok(result.zoom > 0 && result.zoom < 1);
     assert.ok(Math.abs(result.gearsLeft - 12) < 1e-7);
-    assert.ok(Math.abs(result.uiLeft + 522 - (availableRight - 12)) < 1e-7);
+    assert.ok(Math.abs(result.uiLeft + TOOLS + LAYERS - (availableRight - 12)) < 1e-7);
     assert.ok(result.circleRight - result.circleLeft >= 220);
   }
 });
@@ -501,7 +503,7 @@ test('shared side slot preserves wide Layers and reserves the inactive title pee
   assert.equal(wide.stacked, false); assert.equal(wide.compact, false);
   const narrow = layout.drawingLayout({ width: 1000, left: 200, right: 800, layersOpen: true });
   assert.equal(narrow.stacked, true); assert.equal(narrow.compact, false);
-  assert.ok(Math.abs(narrow.gearsLeft - 14 - 12) < 1e-7); assert.ok(Math.abs(narrow.uiLeft + 288 - 988) < 1e-7);
+  assert.ok(Math.abs(narrow.gearsLeft - 14 - 12) < 1e-7); assert.ok(Math.abs(narrow.uiLeft + TOOLS - 988) < 1e-7);
   assert.equal(narrow.uiLeft - narrow.circleRight, 32); assert.equal(narrow.circleLeft - narrow.gearsLeft - 264, 32);
   const phone = layout.drawingLayout({ width: 390, left: 30, right: 360, layersOpen: true });
   assert.equal(phone.stacked, true); assert.equal(phone.compact, true);

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
+import { importEsm } from './esm-source-import.mjs';
 
 async function importModule(file) {
   return import(`data:text/javascript;base64,${Buffer.from(await fs.readFile(new URL(file, import.meta.url))).toString('base64')}`);
@@ -20,7 +21,9 @@ test('Music catalog preserves all baseline presets, envelopes, ranges, source or
   for (const key of Object.keys(baseline)) assert.deepEqual(catalog[key], baseline[key]);
   assert.deepEqual(catalog.getPreferredBasesForTab('keys'), ['/soundfonts/musyngkite/', '/soundfonts/fluidr3_gm/']);
   assert.deepEqual(catalog.getPreferredBasesForTab('solo'), ['/soundfonts/fluidr3_gm/', '/soundfonts/musyngkite/']);
-  assert.equal(catalog.INSTRUMENT_CONFIG_BY_ID.get('fx_dog').sf2Url, '/soundfonts/hypersound/hypersound.sf2');
+  // Dog plays the local WAV bark bank (see music-dog-bark.test.mjs), not an SF2 preset.
+  assert.equal(catalog.INSTRUMENT_CONFIG_BY_ID.get('fx_dog').dogBarkSet, true);
+  assert.equal(catalog.INSTRUMENT_CONFIG_BY_ID.get('fx_dog').engine, 'sample');
   assert.equal(catalog.INSTRUMENT_CONFIG_BY_ID.get('fx_drums').drumSampleSet, 'salamander');
 });
 
@@ -75,12 +78,9 @@ test('Music SF2 metadata preserves real Hypersound preset headers and handles in
 });
 
 test('Music UI disposal detaches a pending shared preview without stopping borrowed media', async () => {
-  const inputSource = await fs.readFile(new URL('../_7-shared-scripts/media/controls-input.js', import.meta.url), 'utf8');
-  const inputUrl = `data:text/javascript;base64,${Buffer.from(inputSource).toString('base64')}`;
-  const source = (await fs.readFile(new URL('../_7-shared-scripts/media/controls-view.js', import.meta.url), 'utf8'))
-    .replace("import { snapSyncMs } from '../global-sync.js';", 'const snapSyncMs = value => Math.round(value / 5) * 5;')
-    .replace("from './controls-input.js'", `from '${inputUrl}'`);
-  const { createVideoControlsUI } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+  const { createVideoControlsUI } = await importEsm(new URL('../_7-shared-scripts/media/controls-view.js', import.meta.url), {
+    transform: source => source.replace("import { snapSyncMs } from '../global-sync.js';", 'const snapSyncMs = value => Math.round(value / 5) * 5;')
+  });
   const { disposeMusicVideoControls } = await importModule('../_5-music/ui/video-controls-lifetime.js');
   const listeners = new Set();
   const borrowed = { duration:100, currentTime:0, pauses:0, pause(){this.pauses++;},

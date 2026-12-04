@@ -176,5 +176,5 @@ test('immediate focus exit clears queued zoom and restores the exact prior camer
   for(const name of ['enabled','enableRotate','enableZoom','enablePan','enableDamping']) assert.equal(controls[name],original[name]);
   assert.equal(controls.minDistance,.5);
   assert.equal(controls.maxDistance,20);
-  assert.match(sourceFunction('animate'), /if\(!topPadVideo\.focused && !topPadVideo\.zoom\)/);
+  assert.match(sourceFunction('animate'), /if ?\(!topPadVideo\.focused && !topPadVideo\.zoom\)/);
 });

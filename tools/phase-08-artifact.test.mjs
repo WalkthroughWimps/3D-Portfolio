@@ -22,6 +22,8 @@ test('artifact rejects unhydrated LFS and stale destinations without removing da
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'phase08-artifact-'));
   try {
     await fs.mkdir(path.join(root, 'tools'));
+    // buildArtifact always regenerates the About artwork catalog, so the fixture site needs that folder.
+    await fs.mkdir(path.join(root, '_1-about/faces/about/assets/artwork'), {recursive: true});
     await fs.writeFile(path.join(root, 'tools/release-artifact.json'), JSON.stringify({siteFiles:['index.html'],dataFiles:[],siteTrees:[],required:['index.html']}));
     await fs.writeFile(path.join(root, 'index.html'), 'version https://git-lfs.github.com/spec/v1\noid sha256:test');
     await assert.rejects(artifactPlan(root), /LFS pointer/);

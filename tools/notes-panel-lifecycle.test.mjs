@@ -12,12 +12,15 @@ function panel() {
   const names = new Set(['is-closed']);
   const toggle = {setAttribute(name, value) { this[name] = value; }};
   const body = {inert:true};
-  return {classList:{contains:name=>names.has(name),toggle(name,active){active?names.add(name):names.delete(name);}},
+  return {classList:{contains:name=>names.has(name),toggle(name,active){active?names.add(name):names.delete(name);}},contains:()=>false,
     querySelector:selector=>selector === '.review-panel-toggle' ? toggle : body, toggle, body};
 }
 function harness(width = 1200) {
   const left=panel(), right=panel(), timers=new Map(); let nextTimer=0;
-  const sandbox={left,right,aboutPage:false,innerWidth:width,performanceStats:{refresh(){}},matchMedia:()=>({matches:false}),
+  const body={};
+  const document={body,activeElement:body,documentElement:{classList:{contains:()=>false}},querySelector:()=>null,querySelectorAll:()=>[]};
+  const debugOpener={setAttribute(name,value){this[name]=value;}};
+  const sandbox={left,right,document,debugOpener,aboutPage:false,innerWidth:width,performanceStats:{refresh(){}},matchMedia:()=>({matches:false}),
     setTimeout(fn){const id=++nextTimer;timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id),console};
   const api=vm.runInNewContext(`${source.slice(start,end)}\n({close,registerSideInterlock,pending})`,sandbox);
   return {...api,left,right,timers,flush(){for(const [id,fn] of [...timers]){timers.delete(id);fn();}}};

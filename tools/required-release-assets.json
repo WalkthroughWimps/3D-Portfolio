@@ -8,6 +8,12 @@
       "sha256": "fbdc7d9cb8e52b3114eaf4e08efeb50ec3a5bf81ee9f78edcf17c56c4c107ca0"
     },
     {
+      "path": "assets/glb/toy-piano.glb",
+      "source": "glb/toy-piano.glb",
+      "bytes": 28435588,
+      "sha256": "e174b31166cae2953bcf1cc265e49e462e824debd3222467e6311e5f37098e00"
+    },
+    {
       "path": "Videos/videos-page/a-list-videos-hq.webm",
       "bytes": 37994141,
       "sha256": "5a9dc3a59baa0d5d6c420fdbeeb0bbfc3613860f2cb67050ea73adb84f1e78e7"

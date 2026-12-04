@@ -1,5 +1,8 @@
 /* Body Styling */
-body .header { transition: transform 850ms cubic-bezier(0.45, 0, 0.55, 1); transform: translateY(calc((-100% - 100px) * var(--tablet-focus-progress, 0))); }
+/* Transform only while the tablet is focused: even an identity transform makes the
+   header the containing block for the fixed navigation, collapsing it to the header's height. */
+body .header { transition: transform 850ms cubic-bezier(0.45, 0, 0.55, 1); }
+body.tablet-focus .header { transform: translateY(calc(-100% - 100px)); }
 body.tablet-focus .attrib-tests { display: none !important; }
 
 body {

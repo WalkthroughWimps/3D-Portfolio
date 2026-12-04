@@ -10,12 +10,14 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 test('games active video Home and End seek to bounds and synchronize audio', async () => {
   const source = await read('_4-games/games.js');
   const start = source.indexOf('function handleKeyDown(ev) {');
-  const end = source.indexOf('\nfunction enterContentView()', start);
+  const end = source.indexOf('\nfunction enterContentView(', start);
   assert.ok(start >= 0 && end > start);
   const video = { duration: 120, currentTime: 45, paused: true };
   const audio = {};
   let syncs = 0;
   const context = vm.createContext({
+    // No dialog is open, so keyboard shortcuts reach the player.
+    document: { querySelector: () => null },
     contentMode: 'video', reelVideo: video, reelAudio: audio,
     playerVideo: null, playerAudio: null, needsRedraw: false,
     syncAudioToVideo(v, a) { assert.equal(v, video); assert.equal(a, audio); syncs++; }
@@ -62,7 +64,9 @@ test('media seek callback owns the action, while missing callback uses the defau
   }
 });
 
-test('graphics and music model URLs resolve to existing local assets and intended CDN paths', async () => {
+// Graphics stopped loading card-test.glb when it became the 3D shelf (830cdbc);
+// the Music toy piano is the remaining site GLB served from the asset CDN.
+test('graphics loads no retired GLB and the music model URL resolves to the local asset and intended CDN path', async () => {
   const graphics = await read('_3-graphics/graphics.js');
   const music = await read('_5-music/music-piano-controls.v2.js');
   const facade = await read('_7-shared-scripts/assets-config.js');
@@ -70,19 +74,18 @@ test('graphics and music model URLs resolve to existing local assets and intende
   const policyUrl = `data:text/javascript;base64,${Buffer.from(await read('_7-shared-scripts/core/asset-policy.js')).toString('base64')}`;
   const assetsSource = (await read('_7-shared-scripts/core/assets.js')).replace("from './asset-policy.js'", `from '${policyUrl}'`);
   const { createAssets } = await import(`data:text/javascript;base64,${Buffer.from(assetsSource).toString('base64')}`);
-  assert.match(graphics, /MODEL_PATH = assetUrl\('\.\.\/assets\/glb\/card-test\.glb'\)/);
+  assert.doesNotMatch(graphics, /card-test\.glb/);
   assert.match(music, /loader\.load\(`\$\{assetUrl\('\.\.\/assets\/glb\/toy-piano\.glb'\)\}/);
-  for (const name of ['card-test.glb', 'toy-piano.glb']) {
-    assert.ok(existsSync(resolve('assets/glb', name)));
-    assert.equal(new URL(`../assets/glb/${name}`, `http://127.0.0.1:8878/_${name === 'card-test.glb' ? '3-graphics/graphics' : '5-music/music'}.html`).pathname, `/assets/glb/${name}`);
-    for (const [host, expected] of [
-      ['127.0.0.1', `http://127.0.0.1:8878/assets/glb/${name}`],
-      ['matthallportfolio.com', `https://assets.matthallportfolio.com/glb/${name}`]
-    ]) {
-      const pageUrl = `http${host === '127.0.0.1' ? '' : 's'}://${host}${host === '127.0.0.1' ? ':8878' : ''}/_${name === 'card-test.glb' ? '3-graphics/graphics' : '5-music/music'}.html`;
-      const assets = createAssets({ pageUrl, siteBaseUrl: new URL('/', pageUrl).href, stored: null });
-      assert.equal(assets.resolve(`../assets/glb/${name}`), expected);
-    }
+  const name = 'toy-piano.glb';
+  assert.ok(existsSync(resolve('assets/glb', name)));
+  assert.equal(new URL(`../assets/glb/${name}`, 'http://127.0.0.1:8878/_5-music/music.html').pathname, `/assets/glb/${name}`);
+  for (const [host, expected] of [
+    ['127.0.0.1', `http://127.0.0.1:8878/assets/glb/${name}`],
+    ['matthallportfolio.com', `https://assets.matthallportfolio.com/glb/${name}`]
+  ]) {
+    const pageUrl = `http${host === '127.0.0.1' ? '' : 's'}://${host}${host === '127.0.0.1' ? ':8878' : ''}/_5-music/music.html`;
+    const assets = createAssets({ pageUrl, siteBaseUrl: new URL('/', pageUrl).href, stored: null });
+    assert.equal(assets.resolve(`../assets/glb/${name}`), expected);
   }
 });
 

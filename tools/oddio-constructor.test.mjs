@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {importEsm} from './esm-source-import.mjs';
 import {stepInnerSpeed} from '../_1-about/faces/odd/meter-settings.mjs';
 import {createAudioEngine} from '../_1-about/faces/odd/audio-engine.mjs';
-const schema=await import('data:text/javascript;base64,'+Buffer.from(await readFile(new URL('../_7-shared-scripts/core/settings-schema.js',import.meta.url),'utf8')).toString('base64'));
+const schema=await importEsm(new URL('../_7-shared-scripts/core/settings-schema.js',import.meta.url));
 
 test('rotation arrows move by tenths or whole multipliers and clamp at both limits',()=>{
   assert.equal(stepInnerSpeed(.2,1),.3);
@@ -20,8 +20,9 @@ test('constructor and cylinder preferences validate persisted and cross-page val
   assert.equal(fields['about.odd.innerRotation'].parse('invalid'),undefined);
   assert.equal(fields['about.odd.innerSpeed'].parse(10),5);
   assert.equal(fields['about.odd.innerSpeed'].parse(''),undefined);
-  for(const name of ['mainMeterWidth','mainMeterHeight','trackMeterWidth','trackMeterHeight']){
-    assert.equal(fields['about.odd.'+name].default,1);
+  // Defaults from the settings archive (a594bbd): main meters 1, track meters 1.1.
+  for(const [name,initial] of [['mainMeterWidth',1],['mainMeterHeight',1],['trackMeterWidth',1.1],['trackMeterHeight',1.1]]){
+    assert.equal(fields['about.odd.'+name].default,initial);
     assert.equal(fields['about.odd.'+name].parse(.1),.6);
     assert.equal(fields['about.odd.'+name].parse(2),1.1);
     assert.equal(fields['about.odd.'+name].parse(NaN),undefined);
