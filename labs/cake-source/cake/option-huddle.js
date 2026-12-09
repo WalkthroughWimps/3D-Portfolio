@@ -19,18 +19,26 @@
   // overlap, so neither can the items.
   function placeStaggered(data,w,h,obstacles,rand,artMax,wobble=.85,align='spread'){
     const pad=8,left=Math.max(pad,...obstacles.filter(o=>o.x+o.w/2<w/2).map(o=>o.x+o.w+10)),right=Math.max(pad,...obstacles.filter(o=>o.x+o.w/2>=w/2).map(o=>w-o.x+10));
-    const W=w-left-right,H=h-pad*2,n=data.length;if(W<44||H<44||!n)return false;
+    const W=w-left-right,n=data.length;let H=h-pad*2;if(W<44||H<44||!n)return false;
     const rowsFor=r=>{const base=Math.floor(n/r),extra=n%r,order=[...Array(r).keys()].sort((a,b)=>a%2-b%2||a-b);const counts=Array(r).fill(base);for(let i=0;i<extra;i++)counts[order[i]]++;return counts;};
-    let best=null;
-    for(let r=1;r<=n;r++){
-      const counts=rowsFor(r),cols=Math.max(...counts),cellW=W/cols,cellH=H/r;
+    // Many options in a small panel: accept smaller art (never below 26px), then scroll.
+    const fit=(r,rowH,floor)=>{
+      const counts=rowsFor(r),cols=Math.max(...counts),cellW=W/cols,cellH=rowH;
       const font=Math.max(12,Math.min(20,cellW*.11,(cellW-16)/7.5)),labelH=font*2.3+12;
       const art=Math.floor(Math.min(artMax,cellW*.62,(cellH-labelH)*.88));
-      if(art<40)continue;
-      const score=art-r*8-Math.max(0,100-cellW)*1.5;
-      if(!best||score>best.score)best={r,counts,cellW,cellH,font,art,score};
+      if(art<floor||cellW<60)return null;
+      return {r,counts,cellW,cellH,font,art,score:art-r*8-Math.max(0,100-cellW)*1.5};
+    };
+    let best=null;
+    for(const floor of [40,26]){
+      for(let r=1;r<=n;r++){const c=fit(r,H/r,floor);if(c&&(!best||c.score>best.score))best=c;}
+      if(best)break;
     }
-    if(!best)return false;
+    if(!best){
+      // Last resort: 40px art, rows of natural height, and the area scrolls.
+      const cols=Math.max(1,Math.floor(W/84)),r=Math.ceil(n/cols),rowH=Math.ceil(40/.88+Math.max(12,Math.min(20,W/cols*.11))*2.3+12);
+      best=fit(r,rowH,0);H=r*rowH;data[0].el.parentElement.style.overflowY='auto';data[0].el.parentElement.dataset.scroll='1';
+    }
     let {counts,cellW,cellH,font,art}=best,index=0,top=pad;if(align==='end'){cellH=Math.min(cellH,art+font*2.3+40);top=pad+H-counts.length*cellH;}
     for(let row=0;row<counts.length;row++){
       const count=counts[row],rowLeft=left+(W-count*cellW)/2;
@@ -183,7 +191,7 @@
       function check(placed){
         const rects=data.map(q=>q.el.getBoundingClientRect());let collisions=0;
         for(let i=0;i<rects.length;i++)for(let j=i+1;j<rects.length;j++)if(intersects({x:rects[i].left,y:rects[i].top,w:rects[i].width,h:rects[i].height},{x:rects[j].left,y:rects[j].top,w:rects[j].width,h:rects[j].height}))collisions++;
-        layer.dataset.layoutCollisionCount=String(collisions);layer.classList.remove('is-measuring');layer.dataset.layoutImpossible=String(!placed||collisions>0||rects.some(r=>r.width<44||r.height<44||r.left<panel.left||r.right>panel.right+.1||r.top<panel.top||r.bottom>panel.bottom+.1));
+        layer.dataset.layoutCollisionCount=String(collisions);layer.classList.remove('is-measuring');layer.dataset.layoutImpossible=String(!placed||collisions>0||rects.some(r=>r.width<44||r.height<44||r.left<panel.left||r.right>panel.right+.1||r.top<panel.top||(r.bottom>panel.bottom+.1&&!layer.dataset.scroll)));
         for(const q of data){const b=q.el.querySelector('.option-fav-badge');if(b){b.style.left=(q.visual.offsetLeft+q.visual.offsetWidth*.86)+'px';b.style.top=(q.visual.offsetTop+q.visual.offsetHeight*.14)+'px';}}
       }
     };
