@@ -1,6 +1,6 @@
 /* Source-relative icing contact. Native backgrounds remain owned by cake-presets.js. */
 (() => {
-  const defaults = Object.freeze({ blend: .65, fill: .78, feather: 1.2, lineDrift: 5, lineFrequency: 12, lineHold: 28, ridge: 5, valley: 4 });
+  const defaults = Object.freeze({ blend: .65, fill: .78, feather: 1.2, lineDrift: 5, lineFrequency: 12, lineHold: 28, ridge: 5, valley: 0 });
   const limits=Object.freeze({blend:1,fill:1,feather:5,lineDrift:14,lineFrequency:26,lineHold:64,ridge:12,valley:12});
   const resolveSettings=(saved={},overrides={})=>Object.fromEntries(Object.keys(defaults).map(key=>{const value=Number(overrides[key]??saved[key]??defaults[key]);return [key,Number.isFinite(value)?Math.max(0,Math.min(limits[key],value)):defaults[key]];}));
   const sources = new Map();

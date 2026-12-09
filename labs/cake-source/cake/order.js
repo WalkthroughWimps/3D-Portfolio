@@ -165,8 +165,23 @@
       draftStorage = null; savedDraft = false; showDraftMessage('Draft saving is unavailable in this tab. Your entries may be lost if you leave.', false); return false;
     }
   }
-  function scheduleDraftSave() { if (draftSaveTimer !== null) clearTimeout(draftSaveTimer); draftSaveTimer = setTimeout(() => { draftSaveTimer = null; persistDraft(); }, 150); }
+  // Added cakes act as a cart: kept in localStorage across pages until the order is sent or the demo is reset.
+  const cartKey = 'cake-order-cart-v1'; let cartReady = false;
+  const cartTouched = item => item.tiers.length > 1 || item.notes || item.tiers.some(t => t.flavor || t.icing || t.fillings.length || t.toppers.length);
+  function saveCart() {
+    if (!cartReady || submitted || clearingDraft) return;
+    try {
+      const snap = builder.snapshot(), keep = snap.items.map((item, i) => cartTouched(item) ? i : -1).filter(i => i >= 0);
+      if (!keep.length) { localStorage.removeItem(cartKey); return; }
+      const active = keep.includes(snap.active) ? keep.indexOf(snap.active) : keep.length - 1;
+      localStorage.setItem(cartKey, JSON.stringify({ version:1, items:keep.map(i => snap.items[i]), cakeNotes:(snap.cakeNotes||[]).map(n => ({ ...n, cakes:n.cakes.map(c => keep.indexOf(c)).filter(c => c >= 0) })).filter(n => n.cakes.length), active, uiSlots:keep.map(i => snap.uiSlots[i]) }));
+    } catch {}
+  }
+  function restoreCart() { try { const cart = JSON.parse(localStorage.getItem(cartKey) || 'null'); if (cart?.version === 1) builder.restore(cart); } catch {} }
+  function scheduleDraftSave() { if (draftSaveTimer !== null) clearTimeout(draftSaveTimer); draftSaveTimer = setTimeout(() => { draftSaveTimer = null; persistDraft(); saveCart(); }, 150); }
   const restored = restoreDraft();
+  if (!restored && !retryLocked && !attemptedPayload) restoreCart();
+  cartReady = true;
   if (!restored && draftStorage) {
     try {
       const lock = JSON.parse(draftStorage.getItem(retryLockStorageKey) || 'null');
@@ -237,7 +252,7 @@
   if (staleAttemptDisplay) document.querySelector('#preview-note').textContent = 'The preview uses current menu defaults and is not the original cake request. Review your original request above.';
   if (retryLocked || retryExpired) setAttemptControlsLocked(true);
   if (restored) persistDraft();
-  window.addEventListener('beforeunload', persistDraft);
+  window.addEventListener('beforeunload', () => { persistDraft(); saveCart(); }); window.addEventListener('pagehide', saveCart); saveCart();
   const layout = document.querySelector('.order-layout');
   form.addEventListener('submit', async event => {
     event.preventDefault(); if (submitted) return;
@@ -271,6 +286,7 @@
       const result = await response.json();
       if (!response.ok) { const error = new Error(result.error || 'Unable to submit your request.'); error.status = response.status; throw error; }
       submitted = true;
+      try { localStorage.removeItem(cartKey); } catch {}
       try { draftStorage?.removeItem(draftStorageKey); draftStorage?.removeItem(retryLockStorageKey); } catch {}
       savedDraft = false; showDraftMessage('Your request was received. The unfinished request saved in this tab has been cleared.', false);
       layout.classList.remove('is-building');

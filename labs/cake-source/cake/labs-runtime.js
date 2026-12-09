@@ -209,7 +209,7 @@
 
   const PRIVATE_MESSAGE = 'Private test details were cleared. Contact details and notes are discarded before saving; named allergy information is not stored. This local demo saves cake choices, event date/time, and only a generic allergy flag.';
   const PRIVATE_DISCARDED_MESSAGE = 'Private test details were discarded. The saved sample uses fixed demo contact details and blank notes/address fields.';
-  const PRIVACY_INTRO = 'This is a browser-local demo. You can try the Deets test fields; contact details, address, and notes are discarded before saving. The allergy checklist filters ingredients, while saved samples keep only a generic allergy flag.';
+  const PRIVACY_INTRO = 'This is a sample bakery site that runs entirely in your browser. Build a cake and try the order form freely: names, contact details, addresses, and notes are thrown away, never saved or sent. The allergy checklist hides ingredients that conflict, and saved samples keep only a general allergy note.';
   function purgeDrafts() {
     let purged = false;
     try { for (const key of DRAFT_KEYS) if (sessionStorage.getItem(key) !== null) { sessionStorage.removeItem(key); purged = true; } } catch {}
@@ -220,7 +220,7 @@
   function ensurePrivacyDialog() {
     if (privacyDialog?.isConnected) return privacyDialog;
     privacyDialog=document.createElement('dialog');privacyDialog.id='labs-privacy-dialog';privacyDialog.setAttribute('aria-labelledby','labs-privacy-title');
-    const heading=document.createElement('h2');heading.id='labs-privacy-title';heading.textContent='About this local demo';
+    const heading=document.createElement('h2');heading.id='labs-privacy-title';heading.textContent='About this demo';
     const message=document.createElement('p');message.id='labs-privacy-feedback';message.className='labs-privacy-feedback';message.setAttribute('role','status');
     const close=document.createElement('button');close.id='labs-privacy-dismiss';close.type='button';close.textContent='Continue';
     privacyDialog.append(heading,message,close);document.body.append(privacyDialog);
@@ -312,7 +312,7 @@
       });
     }
     const method=form.querySelector('#fulfillment-method');if(method)method.addEventListener('change',scan);
-    for(const id of ['top-tier-notes','bottom-tier-notes','cake-item-notes']){const label=form.querySelector(`#${id}`)?.closest('label');if(label)label.hidden=true;}
+    for(const id of ['top-tier-notes','bottom-tier-notes']){const label=form.querySelector(`#${id}`)?.closest('label');if(label)label.hidden=true;}
     const contact = form.querySelector('[name="name"]')?.closest('section');
     if (contact) {
       const heading = contact.querySelector('.step'); if (heading) heading.textContent = 'Deets';
@@ -457,7 +457,7 @@
   function resetDemo() {
       if (!window.confirm('Clear this browser’s local sample requests and this tab’s cake draft?')) return;
       try {
-        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(STORAGE_KEY); localStorage.removeItem('cake-order-cart-v1');
         for (const key of Object.keys(localStorage)) if (key.startsWith('cake-labs-')) localStorage.removeItem(key);
       } catch { /* Continue with the session cleanup. */ }
       try {
@@ -465,6 +465,7 @@
         for (const key of DRAFT_KEYS) sessionStorage.removeItem(key);
         sessionStorage.removeItem(SESSION_KEY);
       } catch { /* Storage may be unavailable. */ }
+      try { indexedDB.deleteDatabase('cake-labs-gallery'); } catch { /* Gallery photos are optional. */ }
       location.reload();
   }
 
