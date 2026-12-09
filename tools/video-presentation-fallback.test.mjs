@@ -41,6 +41,8 @@ function setup(sources) {
     uiState: { fullscreen: false },
     gridDisposed: false,
     fullIndex: 0,
+    // The video at index 0 is the one currently presented.
+    isCurrentPlayback: idx => idx === 0,
     startZoomOut: () => { exits++; }
   });
   return { video, get exits() { return exits; } };

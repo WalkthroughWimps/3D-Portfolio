@@ -13,7 +13,8 @@ export default [
     // Scope lint to maintained site code. Generated games, vendored libraries,
     // experiments, and old piano copies are not part of the seven routes.
     ignores: [
-      '**/node_modules/**', 'assets/vendor/**', 'games/**', 'labs/**',
+      '**/node_modules/**', 'assets/vendor/**', '**/vendor/**', '**/*.min.js',
+      'games/**', 'labs/**',
       'unused/**', 'backups/**', 'output/**', 'tmp/**',
       '_0-start/stupid.js',
       '_5-music/music-piano-controls.js',

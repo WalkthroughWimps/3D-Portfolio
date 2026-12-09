@@ -9,6 +9,9 @@ const fragment = (await readFile(resolve(root, '_7-shared-scripts/header.html'),
   .replace(/\s*<\?xml[^>]*\?>/g, '');
 const START = '<!-- site-header:generated:start -->';
 const END = '<!-- site-header:generated:end -->';
+const SKIP_START = '<!-- skip-link:generated:start -->';
+const SKIP_END = '<!-- skip-link:generated:end -->';
+const SKIP_LINK = /<a class="skip-link"[^>]*>[\s\S]*?<\/a>\s*/;
 const MAP_START = '<!-- runtime-importmap:generated:start -->';
 const MAP_END = '<!-- runtime-importmap:generated:end -->';
 const generated = (start, end, value) => `${start}\n${value}\n${end}`;
@@ -43,7 +46,13 @@ for (const [file, dep] of Object.entries(manifest.three.routes)) {
   }
   if (file !== 'index.html') {
     const skipTarget = { '_4-games/games.html': 'model-stage', '_6-docs/docs.html': 'glb-viewer' }[file] || 'page-main';
-    const pageHeader = fragment.replace('href="#page-main"', `href="#${skipTarget}"`)
+    // The skip link must be the first focusable element: the page's own header
+    // (e.g. the "Back to Start" picture) precedes the shared header placeholder.
+    const skip = generated(SKIP_START, SKIP_END, fragment.match(SKIP_LINK)[0].trim().replace('href="#page-main"', `href="#${skipTarget}"`));
+    if (updated.includes(SKIP_START)) updated = updated.replace(new RegExp(`${SKIP_START}[\\s\\S]*?${SKIP_END}`), skip);
+    else updated = updated.replace(/<body\b[^>]*>/, body => `${body}\n${skip}`);
+    if (!updated.includes(SKIP_START)) throw new Error(`Missing <body> in ${file}`);
+    const pageHeader = fragment.replace(SKIP_LINK, '')
       .replace(/<a ([^>]*href="([^"]+)"[^>]*)>/g, (tag, attributes, href) =>
         !href.startsWith('#') && new URL(href, `https://site.invalid/${file}`).pathname === `/${file}`
           ? `<a ${attributes} aria-current="page">` : tag);

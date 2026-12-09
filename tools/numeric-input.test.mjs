@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import {importEsm} from './esm-source-import.mjs';
 
-const load=async path=>import('data:text/javascript;base64,'+fs.readFileSync(new URL(path,import.meta.url)).toString('base64'));
+const load=async path=>importEsm(new URL(path,import.meta.url));
 const {mountNumericInputs,registerNumericInputOwner}=await load('../_7-shared-scripts/core/numeric-input.js');
 const {PAGE_IDS,newNote,blankNoteAppearance,validateBundle}=await load('../_7-shared-scripts/sticky-notes/data.js');
 
@@ -59,7 +59,9 @@ test('blur and disposal cancel once, restore the value and remove live input own
 });
 
 test('new notes on every page start blank and reusable appearance never copies authored text',()=>{
- const anchor={surface:'context:graphics:dom',triangle:0,bary:[1,0,0]},saved={text:'Existing authored words',color:'#ccddff',rotation:23,size:1.3};
- const next=blankNoteAppearance(saved);assert.deepEqual(next,{text:'',color:'#ccddff',rotation:23,size:1.3});assert.equal(saved.text,'Existing authored words');
+ const anchor={surface:'context:graphics:dom',triangle:0,bary:[1,0,0]},saved={text:'Existing authored words',color:'#ccddff',rotation:7,size:1.3,font:'caveat'};
+ const next=blankNoteAppearance(saved);assert.deepEqual(next,{text:'',color:'#ccddff',rotation:7,size:1.3,font:'caveat'});assert.equal(saved.text,'Existing authored words');
+ // Reused appearance is normalized: rotation is clamped to +/-10 degrees and unknown fonts fall back to the default.
+ assert.deepEqual(blankNoteAppearance({...saved,rotation:23,font:'missing'}),{text:'',color:'#ccddff',rotation:10,size:1.3,font:'matt'});
  for(const pageId of PAGE_IDS){const note=newNote(pageId,anchor);assert.equal(note.text,'');assert.equal(validateBundle({version:1,notes:[note]}).notes[0].text,'');}
 });

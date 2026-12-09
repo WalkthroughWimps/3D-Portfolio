@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import {importEsm} from './esm-source-import.mjs';
+
+const {resolveTransformResetEasing} = await importEsm(new URL('../_7-shared-scripts/core/transform-easing.js', import.meta.url));
+const {panelViewport} = await importEsm(new URL('../_7-shared-scripts/core/panel-viewport.js', import.meta.url));
 
 class Point {
   constructor(x = 0, y = 0, z = 0) { Object.assign(this, {x, y, z}); }
@@ -30,10 +34,11 @@ function harness({hit = null, onFocusComplete = null} = {}) {
     requestAnimationFrame: callback => { const id = ++nextId; raf.set(id, callback); return id; },
     cancelAnimationFrame: id => raf.delete(id),
     setTimeout: (callback, delay) => { const id = ++nextId; timers.set(id, {at: now + delay, callback}); return id; },
-    clearTimeout: id => timers.delete(id)
+    clearTimeout: id => timers.delete(id),
+    getSharedSettings: () => ({get: () => ({})}), resolveTransformResetEasing, panelViewport, queueMicrotask
   };
   const source = readFileSync(new URL('../_7-shared-scripts/shared-glb-mouse-controls.js', import.meta.url), 'utf8')
-    .replace(/^import .*\r?\n/m, '').replaceAll('export function', 'function');
+    .replace(/^import .*\r?\n/gm, '').replaceAll('export function', 'function');
   vm.runInNewContext(`${source}\nglobalThis.install = installStartPageStyleMouseControls;`, context);
   const controls = {enabled: true, enableRotate: false, enableZoom: true, enablePan: false,
     target: new Point(3, 0, 0), update() {}};
@@ -54,13 +59,14 @@ function harness({hit = null, onFocusComplete = null} = {}) {
   return {controls, domElement, mouse, timers, raf, advance, frame, click};
 }
 
-test('double middle click cancels pending focus and eases to default over 720 ms', () => {
+test('double middle click cancels pending focus and eases to default over 720 ms', async () => {
   const h = harness();
   h.click();
   assert.equal(h.timers.size, 1);
   h.advance(100);
   h.click();
   assert.equal(h.timers.size, 0);
+  await Promise.resolve(); // the default-focus reset starts in a microtask
   assert.equal(h.controls.enabled, false);
   h.frame(360);
   assert.ok(Math.abs(h.controls.target.x - 1.5) < 1e-9);

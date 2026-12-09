@@ -29,9 +29,10 @@ try {
       page.on('response',response=>{if(response.status()>=400)httpErrors.push({url:response.url(),resourceType:response.request().resourceType(),status:response.status()});});
       const result = {mode,route,width,errors,failedRequests,httpErrors};
       try {
+        // Only rendered links count: Start keeps the shared navigation in a hidden, inert host until "Proceed to site".
         await page.goto(new URL(route,base).href,{waitUntil:'load',timeout:45000});
         if (mode !== 'nojs') await page.waitForTimeout(2500);
-        Object.assign(result,await page.evaluate(()=>({viewport:[innerWidth,innerHeight],mains:document.querySelectorAll('main,[role="main"]').length,title:document.title,description:document.querySelector('meta[name="description"]')?.content,motionClass:document.documentElement.classList.contains('a11y-motion-reduced'),links:[...document.querySelectorAll('.navigation a')].map(a=>{const r=a.getBoundingClientRect();return {href:a.href,name:a.getAttribute('aria-label')||a.textContent,x:r.x,right:r.right,width:r.width,height:r.height};}),alternative:!!document.querySelector('.scene-alternative')})));
+        Object.assign(result,await page.evaluate(()=>({viewport:[innerWidth,innerHeight],mains:document.querySelectorAll('main,[role="main"]').length,title:document.title,description:document.querySelector('meta[name="description"]')?.content,motionClass:document.documentElement.classList.contains('a11y-motion-reduced'),links:[...document.querySelectorAll('.navigation a')].filter(a=>a.getClientRects().length).map(a=>{const r=a.getBoundingClientRect();return {href:a.href,name:a.getAttribute('aria-label')||a.textContent,x:r.x,right:r.right,width:r.width,height:r.height};}),alternative:!!document.querySelector('.scene-alternative')})));
         if (route !== 'index.html' && mode === 'nojs') {
           await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
           result.skipFocus=await page.evaluate(()=>document.activeElement.id);
