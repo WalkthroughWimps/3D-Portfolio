@@ -71,3 +71,16 @@ h1 { font-size: clamp(2.25rem, 6vw, 4.5rem); line-height: 1; margin: .25rem 0 1r
   .page-header { flex-direction: column-reverse; gap: .5rem; }
   .settings-button { align-self: flex-end; }
 }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.site-row { flex-wrap: nowrap; }
+.site-row .site-name { flex: 1 1 auto; min-width: 0; }
+.site-row:has(.site-note) { flex-wrap: wrap; }
+.site-link { color: inherit; font-size: 1.05rem; font-weight: 800; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: .2em; }
+.site-link:hover { color: var(--accent); text-decoration-color: currentColor; }
+.site-link:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: .2rem; }
+.move-buttons { display: inline-flex; flex-direction: column; gap: .2rem; }
+.move-button { width: 2rem; height: 1.6rem; padding: 0; font: inherit; font-weight: 800; line-height: 1; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: .4rem; cursor: pointer; }
+.move-button:hover:not(:disabled) { background: var(--card-hover); }
+.move-button:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.move-button:disabled { opacity: .35; cursor: default; }
+@media (max-width: 40rem) { .site-row { flex-wrap: wrap; } }

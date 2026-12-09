@@ -56,13 +56,12 @@ for (const file of ["_headers", "_redirects"]) {
   fs.appendFileSync(path.join(output, file), `\n${rules}`, "utf8");
 }
 fs.appendFileSync(path.join(output, "_redirects"), "\n/shpiffy /shpiffy/ 301\n", "utf8");
-// One Worker (labs/labs-worker.js) builds the landing page's list of sites, runs the owner's Settings panel and
-// lets a site be switched off. TOP FRUIT is shown only behind a password: its gatekeeper (labs/top-fruit-gate) is
-// inlined here unchanged and still asks for it, then forwards to a private Pages project, so the client's photos are
-// not stored in this public repository. _routes.json runs the Worker only for the landing page, the settings API
-// and each listed site's own addresses; every other address on Labs is served as plain files, exactly as before.
-// The contractor demos (/remodeling/, /landscaping/) are forwarded by the Worker to their own Pages project
-// (local-business-sites), so a plain Git build of this repository is complete: no files need merging in afterwards.
+// One Worker (labs/labs-worker.js) builds the landing page's list of sites in the owner's chosen order, runs the
+// owner's Settings panel and lets a site be switched off. _routes.json runs the Worker only for the landing page,
+// the settings API and each listed site's own addresses; every other address on Labs is served as plain files.
+// The Top Fruit demo (/top-fruit/) and the contractor demos (/remodeling/, /landscaping/) are forwarded by the Worker
+// to their own Pages projects (Top Fruit's holds a client's photos, which must not be stored in this public
+// repository), so a plain Git build of this repository is complete: no files need merging in afterwards.
 const landingIndex = fs.readFileSync(path.join(labs, "index.html"), "utf8");
 const routedSites = [...new Set([
   ...[...landingIndex.matchAll(/<a class="project-card" href="\/([a-z0-9][a-z0-9-]*)\/"/g)].map(match => match[1]),
@@ -70,17 +69,10 @@ const routedSites = [...new Set([
   "landscaping"
 ])];
 if (!routedSites.includes("top-fruit")) throw new Error("The landing page must keep its Top Fruit card.");
-const gate = fs.readFileSync(path.join(labs, "top-fruit-gate", "_worker.js"), "utf8");
-if ((gate.match(/^export default \{/gm) || []).length !== 1 || /^(?:import|export) /m.test(gate.replace(/^export default \{/m, ""))) {
-  throw new Error("The Top Fruit gate must have exactly one 'export default {' and no other imports or exports.");
-}
 const labsWorker = fs.readFileSync(path.join(labs, "labs-worker.js"), "utf8");
-const gateImport = /^import topFruitGate from '\.\/top-fruit-gate\/_worker\.js'\r?\n/m;
 const routedLine = /^const ROUTED_SITES = \[.*\].*$/m;
-if (!gateImport.test(labsWorker) || !routedLine.test(labsWorker)) throw new Error("labs-worker.js no longer has the lines the build replaces.");
-const worker = labsWorker
-  .replace(gateImport, `// ---- Top Fruit password gate: labs/top-fruit-gate/_worker.js, inlined unchanged by build-labs-root.js ----\nconst topFruitGate = (() => {\n${gate.replace(/^export default \{/m, "return {")}\n})()\n// ---- end of Top Fruit gate ----\n`)
-  .replace(routedLine, `const ROUTED_SITES = ${JSON.stringify(routedSites)}`);
+if (!routedLine.test(labsWorker) || /^import /m.test(labsWorker)) throw new Error("labs-worker.js must keep its ROUTED_SITES line and import nothing.");
+const worker = labsWorker.replace(routedLine, `const ROUTED_SITES = ${JSON.stringify(routedSites)}`);
 fs.writeFileSync(path.join(output, "_worker.js"), worker, "utf8");
 const routes = ["/", "/index.html", "/labs-admin/*", ...routedSites.flatMap(site => [`/${site}`, `/${site}/*`])];
 fs.writeFileSync(path.join(output, "_routes.json"), `${JSON.stringify({ version: 1, include: routes, exclude: [] }, null, 2)}\n`, "utf8");
@@ -122,7 +114,7 @@ globalThis.RV_RUNTIME_CONFIG = Object.freeze({
 `;
 fs.writeFileSync(path.join(routeOutput, "scripts", "config", "runtime-config.js"), runtimeConfig, "utf8");
 
-const readme = `# Matt Hall Labs build\n\n- / is the Labs landing page. _worker.js builds its list of sites on the server from the owner's settings (KV binding LABS_SETTINGS; sign-in with the secrets LABS_ADMIN_USER and LABS_ADMIN_PASSWORD). Each site is Listed, Unlisted (link still works) or Off (its address shows the Labs 404).\n- /routemap/ is the Route Map browser-local sandbox.\n- /cake/ is a generated public snapshot of the Cake studio. Its authoritative source is https://github.com/WalkthroughWimps/cake.\n- /top-fruit/ is behind a password (labs/top-fruit-gate). With the password it shows a private preview of a wholesale candy website with no inquiry or purchase integration; without it, nothing is shown.\n- /shpiffy/ is a public storefront prototype. Checkout, account access and request forms are simulated in the browser.\n- /remodeling/ (Alder House) and /landscaping/ (Redbud), with the unlisted company previews under them, are forwarded to the local-business-sites Pages project, built from its own repository.
+const readme = `# Matt Hall Labs build\n\n- / is the Labs landing page. _worker.js builds its list of sites on the server from the owner's settings (KV binding LABS_SETTINGS; sign-in with the secrets LABS_ADMIN_USER and LABS_ADMIN_PASSWORD). It keeps the order of the cards, and whether each site is Listed, Unlisted (link still works) or Off (its address shows the Labs 404).\n- /routemap/ is the Route Map browser-local sandbox.\n- /cake/ is a generated public snapshot of the Cake studio. Its authoritative source is https://github.com/WalkthroughWimps/cake.\n- /top-fruit/ is a public demo of a wholesale candy website, forwarded (GET and HEAD only) to the top-fruit-labs-demo Pages project, which is built and deployed from the TOP FRUIT workspace. Its inquiry form and staff inquiry tracker run only in the visitor's browser with sample data; nothing is sent. labs/top-fruit-source/ is an older placeholder that the Worker no longer serves.\n- /shpiffy/ is a public storefront prototype. Checkout, account access and request forms are simulated in the browser.\n- /remodeling/ (Alder House) and /landscaping/ (Redbud), with the unlisted company previews under them, are forwarded to the local-business-sites Pages project, built from its own repository.
 - /teachers-game-site/ is forwarded, with no password, to a private Pages project holding the Teacher's Game Site build (labs/teachers-game-gate). It is unlisted by default and needs the secret TEACHERS_GAME_UPSTREAM_KEY.\n- Cake's route-scoped headers and redirects are retained. The host 404 is a generic Labs page so it does not brand unrelated missing routes as Cake pages.\n- Tracker is intentionally not bundled here; its public demo deploys separately.\n- The demos themselves contain no Cloudflare admin route, GitHub credential, or server write path. The only server write is the owner's Labs Settings API (/labs-admin/api/), behind sign-in, which stores site visibility in KV.\n`;
 fs.writeFileSync(path.join(output, "README-LABS-DEPLOYMENT.md"), readme, "utf8");
 

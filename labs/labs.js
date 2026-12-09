@@ -1,5 +1,6 @@
 // Labs landing page: the Settings dialog. Everything it changes is checked and stored on the server
-// (labs/labs-worker.js); this file only shows the forms.
+// (labs/labs-worker.js); this file only shows the forms. The list of sites is in the order the landing page
+// shows them: move a site up or down, then Save changes. Each site's name opens it in a new tab.
 (() => {
   'use strict'
   const API = '/labs-admin/api/'
@@ -16,6 +17,7 @@
   const settings = dialog.querySelector('.settings-form')
   const list = dialog.querySelector('.site-list')
   let saved = {}
+  let savedOrder = []
 
   function say(text, error = false) {
     message.textContent = text
@@ -44,11 +46,31 @@
     item.className = 'site-row'
     const name = document.createElement('div')
     name.className = 'site-name'
-    const title = document.createElement('strong')
+    const title = document.createElement('a')
+    title.className = 'site-link'
+    title.href = site.href
+    title.target = '_blank'
+    title.rel = 'noopener'
     title.textContent = site.title
+    const opens = document.createElement('span')
+    opens.className = 'visually-hidden'
+    opens.textContent = ' (opens in a new tab)'
+    title.append(opens)
     const path = document.createElement('small')
     path.textContent = site.href
     name.append(title, path)
+    const move = document.createElement('div')
+    move.className = 'move-buttons'
+    for (const [direction, label, symbol] of [[-1, 'up', '↑'], [1, 'down', '↓']]) {
+      const control = document.createElement('button')
+      control.type = 'button'
+      control.className = 'move-button'
+      control.dataset.move = String(direction)
+      control.setAttribute('aria-label', `Move ${site.title} ${label}`)
+      control.title = `Move ${label}`
+      control.textContent = symbol
+      move.append(control)
+    }
     const choice = document.createElement('div')
     choice.className = 'state-choice'
     choice.setAttribute('role', 'radiogroup')
@@ -66,7 +88,8 @@
       option.append(input, text)
       choice.append(option)
     }
-    item.append(name, choice)
+    item.dataset.id = site.id
+    item.append(move, name, choice)
     if (!site.canTurnOff) {
       const note = document.createElement('p')
       note.className = 'site-note'
@@ -76,11 +99,40 @@
     return item
   }
 
+  const currentOrder = () => [...list.children].map(item => item.dataset.id)
+
+  // The first row cannot move up and the last cannot move down.
+  function updateMoveButtons() {
+    const rows = [...list.children]
+    rows.forEach((item, index) => {
+      item.querySelector('[data-move="-1"]').disabled = index === 0
+      item.querySelector('[data-move="1"]').disabled = index === rows.length - 1
+    })
+  }
+
   function render(sites) {
     saved = Object.fromEntries(sites.map(site => [site.id, site.state]))
+    savedOrder = sites.map(site => site.id)
     list.replaceChildren(...sites.map(row))
+    updateMoveButtons()
     show('settings')
   }
+
+  list.addEventListener('click', event => {
+    const control = event.target.closest('[data-move]')
+    if (!control || control.disabled) return
+    const item = control.closest('.site-row')
+    const direction = Number(control.dataset.move)
+    const neighbour = direction < 0 ? item.previousElementSibling : item.nextElementSibling
+    if (!neighbour) return
+    if (direction < 0) neighbour.before(item)
+    else neighbour.after(item)
+    updateMoveButtons()
+    // Keep the keyboard on the same button, or on the other one when this one has reached the end of the list.
+    ;(control.disabled ? item.querySelector(`[data-move="${-direction}"]`) : control).focus()
+    const title = item.querySelector('.site-link').firstChild.textContent
+    say(`${title} moved to position ${currentOrder().indexOf(item.dataset.id) + 1} of ${list.children.length}. Save changes to keep it.`)
+  })
 
   async function load() {
     say('Loading…')
@@ -130,12 +182,14 @@
       const id = input.name.slice('site-'.length)
       if (saved[id] !== input.value) sites[id] = input.value
     }
-    if (!Object.keys(sites).length) { say('Nothing has changed.'); return }
+    const order = currentOrder()
+    const orderChanged = order.join() !== savedOrder.join()
+    if (!Object.keys(sites).length && !orderChanged) { say('Nothing has changed.'); return }
     const submit = settings.querySelector('button[type=submit]')
     submit.disabled = true
     say('Saving…')
     try {
-      const { status, data } = await call('settings', { method: 'PUT', body: { sites } })
+      const { status, data } = await call('settings', { method: 'PUT', body: orderChanged ? { sites, order } : { sites } })
       if (status === 200) {
         render(data.sites)
         say('Saved. Close this panel to see the updated page.')
