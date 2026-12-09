@@ -1,25 +1,21 @@
-// Worker for labs.matthallportfolio.com: the landing page, its owner settings, and the Top Fruit password gate.
+// Worker for labs.matthallportfolio.com: the landing page, its owner settings, and the sites forwarded to other projects.
 //
 // This repository is public, so nothing secret is in this file. Everything private comes from Cloudflare
 // (Pages > labs-root > Settings), and the settings panel stays switched off until all three exist:
 //   LABS_ADMIN_USER      the owner's user name (secret)
 //   LABS_ADMIN_PASSWORD  the owner's password (secret)
 //   LABS_SETTINGS        a KV namespace binding where the chosen settings are kept
-// Top Fruit keeps its own settings; see labs/top-fruit-gate/_worker.js.
 //
-// build-labs-root.js turns this file into the build's _worker.js: it inlines the Top Fruit gate in place of the
-// import below and fills in ROUTED_SITES. _routes.json sends only these addresses here; everything else on Labs
+// build-labs-root.js turns this file into the build's _worker.js and fills in ROUTED_SITES. _routes.json sends only these addresses here; everything else on Labs
 // (including any address not listed in it) is served as plain files, exactly as before:
-//   /  and  /index.html     the landing page, with its list of sites built here, on the server
-//   /labs-admin/api/*       sign in, sign out, read and save settings
+//   /  and  /index.html     the landing page, with its list of sites built here, on the server (in the saved order)
+//   /labs-admin/api/*       sign in, sign out, read and save settings (each site's state and the order of the cards)
 //   /<site> and /<site>/*   each site in ROUTED_SITES, so a site that is switched off can answer "Page not found"
 //
 // Each site has one of three states, chosen in the settings panel:
 //   listed    shown on the landing page (the default)
 //   unlisted  left off the landing page; its address still works for anyone who has the link
 //   off       left off the landing page, and its address shows the Labs "Page not found" page
-
-import topFruitGate from './top-fruit-gate/_worker.js'
 
 const ROUTED_SITES = ['routemap', 'cake', 'top-fruit', 'shpiffy', 'teachers-game-site', 'remodeling', 'landscaping'] // filled in by the build
 
@@ -41,12 +37,20 @@ const TEACHERS_DEFAULT_UPSTREAM = 'https://teachers-game-site-labs.pages.dev'
 // repository includes them. Optional setting: CONTRACTOR_UPSTREAM, that project's address (default below).
 const CONTRACTOR_SITES = ['remodeling', 'landscaping']
 const CONTRACTOR_DEFAULT_UPSTREAM = 'https://local-business-sites-90j.pages.dev'
+
+// Top Fruit (/top-fruit/) is a public demo of a client's wholesale candy site. It is built and deployed from the
+// TOP FRUIT workspace (`npm run deploy:labs` there) to its own Pages project, because the client's photos must not
+// be stored in this public repository. Its inquiry form and staff inquiry tracker run only in the visitor's browser
+// with sample data: nothing is sent anywhere, and this Worker forwards only GET and HEAD requests to it. It has no
+// connection to the real Top Fruit site. Optional setting: TOP_FRUIT_DEMO_UPSTREAM, that project's address.
+const TOP_FRUIT_DEMO_DEFAULT_UPSTREAM = 'https://top-fruit-labs-demo.pages.dev'
 const SETTINGS_KEY = 'labs-settings'
 const COOKIE = '__Host-labs-admin'
 const SESSION_SECONDS = 12 * 60 * 60
 const API = '/labs-admin/api/'
-// Preview pictures for cards that arrive without one (the contractor demos are added to the page after the build).
-const PREVIEWS = { remodeling: '/previews/remodeling.webp', landscaping: '/previews/landscaping.webp' }
+// Preview pictures for cards that have none in labs/index.html. Top Fruit's shows the client's photos, so it is served
+// by the Top Fruit demo project (made by its build), not stored in this public repository.
+const PREVIEWS = { remodeling: '/previews/remodeling.webp', landscaping: '/previews/landscaping.webp', 'top-fruit': '/top-fruit/labs-card.webp' }
 
 const quiet = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' }
 const encoder = new TextEncoder()
@@ -82,12 +86,39 @@ function missingSetup(env) {
 let cached = null
 let cachedAt = 0
 
+const SITE_ID = /^[a-z0-9][a-z0-9-]*$/
+
 function clean(raw) {
   const sites = {}
   for (const [id, state] of Object.entries(raw?.sites ?? {})) {
-    if (/^[a-z0-9][a-z0-9-]*$/.test(id) && STATES.includes(state) && state !== (DEFAULT_STATES[id] ?? 'listed')) sites[id] = state
+    if (SITE_ID.test(id) && STATES.includes(state) && state !== (DEFAULT_STATES[id] ?? 'listed')) sites[id] = state
   }
-  return { version: 1, sites }
+  // The order of the cards on the landing page. Sites not in it (new ones) follow, in the page's own order.
+  const order = Array.isArray(raw?.order) ? [...new Set(raw.order.filter(id => typeof id === 'string' && SITE_ID.test(id)))].slice(0, 200) : []
+  return { version: 1, sites, order }
+}
+
+// Puts a list of { id } in the saved order. Ids the order does not mention keep their place relative to each other, after the rest.
+function inOrder(items, order) {
+  const rank = new Map(order.map((id, index) => [id, index]))
+  return items
+    .map((item, index) => ({ item, rank: rank.get(item.id) ?? order.length + index }))
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ item }) => item)
+}
+
+// Rewrites the landing page's HTML so its cards are in the saved order. The cards are plain <a class="project-card">
+// blocks written one after another in labs/index.html; if anything else ever sits between them, the page is left as is.
+const CARD = /<a class="project-card"[^>]*>[\s\S]*?<\/a>/g
+function reorderCards(html, order) {
+  const blocks = [...html.matchAll(CARD)]
+  if (!order.length || blocks.length < 2) return html
+  const start = blocks[0].index
+  const end = blocks.at(-1).index + blocks.at(-1)[0].length
+  if (html.slice(start, end).replace(CARD, '').trim()) return html
+  const gap = html.slice(start + blocks[0][0].length, blocks[1].index)
+  const cards = blocks.map(([card]) => ({ id: siteOf(/\bhref="([^"]*)"/.exec(card)?.[1]), card }))
+  return html.slice(0, start) + inOrder(cards, order).map(({ card }) => card).join(gap) + html.slice(end)
 }
 
 async function readSettings(env) {
@@ -197,10 +228,17 @@ async function cardsOnPage(request, env) {
   return cards.map(card => ({ ...card, title: card.title.trim().replace(/\s+/g, ' ') || card.id }))
 }
 
+async function siteList(request, env, settings) {
+  const cards = inOrder(await cardsOnPage(request, env), settings.order)
+  return cards.map(card => ({ ...card, state: stateOf(settings, card.id), canTurnOff: ROUTED_SITES.includes(card.id) }))
+}
+
 async function landing(request, env) {
   const settings = await readSettings(env)
-  const page = await env.ASSETS.fetch(new Request(new URL('/', request.url), { method: request.method, headers: request.headers }))
-  if (!page.ok) return page
+  const asset = await env.ASSETS.fetch(new Request(new URL('/', request.url), { method: request.method, headers: request.headers }))
+  if (!asset.ok) return asset
+  const page = new Response(request.method === 'HEAD' ? null : reorderCards(await asset.text(), settings.order), asset)
+  page.headers.delete('Content-Length')
   const out = new HTMLRewriter()
     .on('a.project-card', {
       element(element) {
@@ -270,24 +308,26 @@ async function api(request, env, url) {
   if (action === 'settings') {
     if (missing.length) return json({ error: 'Settings are not set up yet.', missing }, 503)
     if (!(await signedIn(request, env))) return json({ error: 'Please sign in.' }, 401)
-    const cards = await cardsOnPage(request, env)
-    if (request.method === 'GET') {
-      const settings = await readSettings(env)
-      return json({ sites: cards.map(card => ({ ...card, state: stateOf(settings, card.id), canTurnOff: ROUTED_SITES.includes(card.id) })) })
-    }
+    if (request.method === 'GET') return json({ sites: await siteList(request, env, await readSettings(env)) })
     if (request.method === 'PUT') {
       const body = await readBody(request)
-      if (!body || typeof body.sites !== 'object') return json({ error: 'Nothing to save.' }, 400)
+      const hasOrder = Array.isArray(body?.order)
+      if (!body || (typeof body.sites !== 'object' && !hasOrder)) return json({ error: 'Nothing to save.' }, 400)
+      const cards = await cardsOnPage(request, env)
       const known = new Map(cards.map(card => [card.id, card]))
       const current = await readSettings(env)
-      const next = { sites: { ...current.sites } }
-      for (const [id, state] of Object.entries(body.sites)) {
+      const next = { sites: { ...current.sites }, order: current.order }
+      if (hasOrder) {
+        const unknown = body.order.find(id => !known.has(id))
+        if (unknown !== undefined) return json({ error: `Unknown site: ${unknown}` }, 400)
+        next.order = body.order
+      }
+      for (const [id, state] of Object.entries(body.sites ?? {})) {
         if (!known.has(id) || !STATES.includes(state)) return json({ error: `Unknown site or setting: ${id}` }, 400)
         if (state === 'off' && !ROUTED_SITES.includes(id)) return json({ error: `${known.get(id).title} cannot be switched off yet.` }, 400)
         next.sites[id] = state
       }
-      const saved = await writeSettings(env, next)
-      return json({ sites: cards.map(card => ({ ...card, state: stateOf(saved, card.id), canTurnOff: ROUTED_SITES.includes(card.id) })) })
+      return json({ sites: await siteList(request, env, await writeSettings(env, next)) })
     }
   }
 
@@ -295,7 +335,7 @@ async function api(request, env, url) {
 }
 
 export default {
-  async fetch(request, env, context) {
+  async fetch(request, env) {
     const url = new URL(request.url)
     const path = url.pathname
 
@@ -313,7 +353,7 @@ export default {
     const site = siteOf(path)
     if (site && ROUTED_SITES.includes(site) && stateOf(await readSettings(env), site) === 'off') return notFound(request, env)
 
-    if (site === 'top-fruit') return topFruitGate.fetch(request, env, context)
+    if (site === 'top-fruit') return forward(request, url, env.TOP_FRUIT_DEMO_UPSTREAM || TOP_FRUIT_DEMO_DEFAULT_UPSTREAM)
     if (site === 'teachers-game-site') return teachersGameSite(request, env, url)
     if (CONTRACTOR_SITES.includes(site)) return forward(request, url, env.CONTRACTOR_UPSTREAM || CONTRACTOR_DEFAULT_UPSTREAM)
     return noindex(await env.ASSETS.fetch(request))
