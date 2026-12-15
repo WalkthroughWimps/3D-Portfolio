@@ -144,7 +144,9 @@ test('video aperture maps through UVs and fits in both landscape and portrait ca
   const functions = `${sourceFunction(musicSource, 'topPadWorldPointAtCanvasPixel')}\n${sourceFunction(musicSource, 'getTopPadPlayerRect')}\n${sourceFunction(musicSource, 'computeTopPadZoomTarget')}`;
   const target = runInNewContext(`${functions}\ncomputeTopPadZoomTarget()`, context);
   assert.ok(Math.abs(target.target.x) < 1e-9 && Math.abs(target.target.y) < 1e-9);
-  assert.ok(target.position.z > .5 && target.position.z < 1.2);
+  // The focused column includes the controls across the full two-unit height.
+  const halfHeight = target.position.z * Math.tan(Math.PI / 6);
+  assert.ok(halfHeight > 1 && halfHeight < 1.3);
   context.cam.aspect = 0.5;
   const portrait = runInNewContext(`${functions}\ncomputeTopPadZoomTarget()`, context);
   assert.ok(portrait.position.z > target.position.z * 3);

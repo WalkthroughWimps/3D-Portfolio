@@ -2077,22 +2077,32 @@ function computeTopPadZoomTarget() {
       topPadWorldPointAtCanvasPixel(videoRect.x + videoRect.w, videoRect.y + videoRect.h)
     ];
     if (corners.every(Boolean)) {
-      const [topLeft, topRight, bottomLeft, bottomRight] = corners;
+      const [topLeft, topRight, bottomLeft] = corners;
       const videoCenter = corners.reduce((sum, point) => sum.add(point), new THREE.Vector3()).multiplyScalar(0.25);
       const right = topRight.clone().sub(topLeft).normalize();
       const videoUp = topLeft.clone().sub(bottomLeft).normalize();
       const videoNormal = right.clone().cross(videoUp).normalize();
       if (videoNormal.dot(cam.position.clone().sub(videoCenter)) < 0) videoNormal.multiplyScalar(-1);
-      const width = Math.max(topLeft.distanceTo(topRight), bottomLeft.distanceTo(bottomRight));
-      const height = Math.max(topLeft.distanceTo(bottomLeft), topRight.distanceTo(bottomRight));
+      // Parent transforms can shear the tablet. Fit the corners in the
+      // orthogonal camera frame so the controls stay inside the viewport.
+      const cameraRight = videoUp.clone().cross(videoNormal).normalize();
       const tanHalfY = Math.tan(THREE.MathUtils.degToRad(cam.fov) * 0.5);
       const tanHalfX = tanHalfY * Math.max(0.1, cam.aspect);
-      const distance = Math.max(width / (2 * tanHalfX), height / (2 * tanHalfY)) * 1.24;
+      const distance = Math.max(...corners.map(point => {
+        const delta = point.clone().sub(videoCenter);
+        return delta.dot(videoNormal) + 1.24 * Math.max(
+          Math.abs(delta.dot(cameraRight)) / tanHalfX,
+          Math.abs(delta.dot(videoUp)) / tanHalfY
+        );
+      }));
       return { position: videoCenter.clone().addScaledVector(videoNormal, distance), target: videoCenter, up: videoUp };
     }
   }
   const rightAxis = new THREE.Vector3().crossVectors(up, normal).normalize();
-  let minU = Infinity, maxU = -Infinity, minR = Infinity, maxR = -Infinity;
+  const cameraUp = new THREE.Vector3().crossVectors(normal, rightAxis).normalize();
+  const tanHalfY = Math.tan(THREE.MathUtils.degToRad(cam.fov) * 0.5);
+  const tanHalfX = tanHalfY * Math.max(0.1, cam.aspect);
+  let dist = 0;
   if (localBox) {
     const min = localBox.min;
     const max = localBox.max;
@@ -2104,19 +2114,15 @@ function computeTopPadZoomTarget() {
     ];
     corners.forEach(corner => {
       corner.applyMatrix4(topPadMesh.matrixWorld).sub(center);
-      const u = corner.dot(up);
-      minU = Math.min(minU, u); maxU = Math.max(maxU, u);
-      const r = corner.dot(rightAxis);
-      minR = Math.min(minR, r); maxR = Math.max(maxR, r);
+      dist = Math.max(dist, corner.dot(normal) + 1.10 * Math.max(
+        Math.abs(corner.dot(cameraUp)) / tanHalfY,
+        Math.abs(corner.dot(rightAxis)) / tanHalfX
+      ));
     });
+  } else {
+    dist = 1.10 * Math.max(axes[2].length / (2 * tanHalfX), axes[1].length / (2 * tanHalfY));
   }
-  const surfaceH = Math.max(Number.isFinite(maxU - minU) ? maxU - minU : axes[1].length, 0.001);
-  const surfaceW = Math.max(Number.isFinite(maxR - minR) ? maxR - minR : axes[2].length, 0.001);
-  const tanHalfY = Math.tan(THREE.MathUtils.degToRad(cam.fov) * 0.5);
-  const tanHalfX = tanHalfY * Math.max(0.1, cam.aspect);
-  // If UV projection fails, frame the complete physical screen on both axes.
-  const dist = Math.max(surfaceW / (2 * tanHalfX), surfaceH / (2 * tanHalfY)) * 1.10;
-  const pos = center.clone().add(normal.multiplyScalar(dist));
+  const pos = center.clone().add(normal.multiplyScalar(Math.max(dist, 0.001)));
   return { position: pos, target: center, up };
 }
 
