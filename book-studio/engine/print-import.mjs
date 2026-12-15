@@ -5,6 +5,7 @@ pdfjs.GlobalWorkerOptions.workerSrc=new URL('../vendor/pdf.worker.min.mjs',impor
 const boxNames={media:'MediaBox',crop:'CropBox',bleed:'BleedBox',trim:'TrimBox',art:'ArtBox'};
 const toRect=box=>({x:box.x,y:box.y,width:box.width,height:box.height});
 const rectCorners=box=>[[box.x,box.y],[box.x+box.width,box.y],[box.x,box.y+box.height],[box.x+box.width,box.y+box.height]];
+function containsRect(outer,inner){const epsilon=.01;return inner.x>=outer.x-epsilon&&inner.y>=outer.y-epsilon&&inner.x+inner.width<=outer.x+outer.width+epsilon&&inner.y+inner.height<=outer.y+outer.height+epsilon;}
 
 export async function openPrintPdf(file){
   const bytes=new Uint8Array(await file.arrayBuffer());
@@ -12,10 +13,11 @@ export async function openPrintPdf(file){
   const pageInfo=pdfDocument.getPages().map((page,index)=>{
     const media=toRect(page.getMediaBox()),crop=toRect(page.getCropBox()),bleed=toRect(page.getBleedBox()),trim=toRect(page.getTrimBox()),art=toRect(page.getArtBox());
     const explicit={media:true,crop:Boolean(page.node.CropBox()),bleed:Boolean(page.node.BleedBox()),trim:Boolean(page.node.TrimBox()),art:Boolean(page.node.ArtBox())};
-    page.setCropBox(media.x,media.y,media.width,media.height);
+    if(!containsRect(crop,media))page.setCropBox(media.x,media.y,media.width,media.height);
     return {index,media,crop,bleed,trim,art,explicit,rotation:page.getRotation().angle||0};
   });
-  const renderBytes=await pdfDocument.save({useObjectStreams:false});
+  const cropExpansionNeeded=pageInfo.some(info=>!containsRect(info.crop,info.media));
+  const renderBytes=cropExpansionNeeded?await pdfDocument.save({useObjectStreams:false}):bytes;
   const loadingTask=pdfjs.getDocument({data:renderBytes});
   const pdf=await loadingTask.promise;
   return {
