@@ -31,7 +31,16 @@ test('Labs build includes the public Cake demo and retains Route Map and host fi
         return count + (entry.isDirectory() ? countFiles(child) : 1);
       }, 0);
     }
-    assert.equal(countFiles(cake), 145);
+    const cakeSource = path.join(fixtureLabs, 'cake-source', 'cake');
+    const entries = directory => fs.readdirSync(directory, {recursive: true}).sort();
+    const expected = entries(cakeSource);
+    assert.deepEqual(entries(cake), expected, 'Cake build mirrors every source path');
+    for (const entry of expected) {
+      const file = path.join(cakeSource, entry);
+      if (fs.statSync(file).isFile()) {
+        assert.ok(fs.readFileSync(file).equals(fs.readFileSync(path.join(cake, entry))), entry);
+      }
+    }
     assert.equal(countFiles(path.join(output, 'routemap')), 547);
 
     for (const control of ['_headers', '_redirects', '404.html']) {
