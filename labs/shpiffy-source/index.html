@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Shop Shpiffy's candy catalog or explore ordering by the case.">
+  <meta name="robots" content="noindex">
+  <title>Shpiffy | The Candy Shop</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="store.js"></script>
+</head>
+<body>
+  <a href="#main-content" class="skip">Skip to content</a>
+  <div class="announcement">Storefront demo <span></span> Demo prices, stock and orders</div>
+  <header class="site-header">
+    <div class="wrap navigation">
+      <a class="wordmark" href="#home" aria-label="Shpiffy home">shpiffy<span>.</span></a>
+      <nav aria-label="Main navigation">
+        <a href="#shop" data-nav="shop">Shop</a>
+        <a href="#bulk" data-nav="bulk">Bulk orders</a>
+      </nav>
+      <div class="utility">
+        <a href="#shop" data-search-link aria-label="Search products"><i class="search-icon" aria-hidden="true"></i><span>Search</span></a>
+        <a href="#account">Account</a>
+        <a href="#cart" class="cart-link"><i class="bag" aria-hidden="true"></i><span>Cart</span> <strong id="count">0</strong></a>
+      </div>
+    </div>
+  </header>
+  <main id="main-content" tabindex="-1"></main>
+  <footer class="site-footer">
+    <div class="wrap footer-content">
+      <a class="wordmark" href="#home">shpiffy<span>.</span></a>
+      <nav aria-label="Footer">
+        <a href="/">Back to Labs</a>
+        <a href="#shop">Shop</a><a href="#bulk">Bulk orders</a><a href="#help">Shipping &amp; returns</a><a href="#preview">Merchant preview</a>
+      </nav>
+    </div>
+  </footer>
+  <div id="status" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

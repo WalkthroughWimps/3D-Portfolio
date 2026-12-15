@@ -11,3 +11,53 @@ html[data-labs-preview] #draft-notice{display:none!important}
 #labs-privacy-dialog::backdrop{background:#17130fc2}
 #labs-privacy-dialog h2{font-size:1.25rem;margin:0 0 .65rem}
 #labs-privacy-dismiss{min-height:44px;min-width:44px;margin-top:1rem;padding:.6rem 1.1rem}
+/* Home hero: keep the eyebrow clear of the top garnish, and set the intro straight onto the lower frosting layer (no box) so it reads on icing while the sponge stays visible. */
+html[data-labs-preview] body[data-mode="public"][data-long-site-copy] .hero-title{top:calc(11.5svh + clamp(.9rem,2.6svh,1.6rem))}
+html[data-labs-preview] body[data-mode="public"][data-long-site-copy] .hero-title h1{max-height:none;font-size:min(clamp(2rem,10vw,3.8rem),7svh)}
+html[data-labs-preview] body[data-mode="public"][data-long-site-copy] .hero-description{top:66svh;height:18.5svh;display:grid;align-content:center;justify-items:start;gap:clamp(.35rem,1.2svh,.7rem);width:auto;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+html[data-labs-preview] body[data-mode="public"][data-long-site-copy] .hero-description .intro{max-height:none;margin:0;color:#4a0e1c;font-size:clamp(.95rem,3.4vw,1.15rem);font-weight:500;line-height:1.35}
+html[data-labs-preview] body[data-mode="public"][data-long-site-copy] .hero-description .home-request-button{margin-top:0}
+@media (max-height:720px){
+  html[data-labs-preview] body[data-mode="public"][data-long-site-copy] .hero-description{gap:.3rem}
+  html[data-labs-preview] body[data-mode="public"][data-long-site-copy] .hero-description .intro{font-size:min(.95rem,2.6svh);line-height:1.25}
+  html[data-labs-preview] body[data-mode="public"][data-long-site-copy] .hero-description .home-request-button{min-height:38px;padding:.35rem .8rem;font-size:.85rem}
+}
+@media (max-height:500px){html[data-labs-preview] body[data-mode="public"][data-long-site-copy] .hero-title{top:calc(11.5svh + .4rem)}}
+/* Flavors: the speckled page texture swallowed the small option labels; give them and the footer hint a soft icing pill. */
+html[data-labs-preview] body[data-page=flavors] .huddle-label{width:fit-content;margin-inline:auto;padding:.18rem .6rem;border-radius:999px;background:rgb(255 249 237/.94);box-shadow:0 1px 5px rgb(60 30 30/.16);color:#3a1d25}
+html[data-labs-preview] body[data-page=flavors] :is(#flavor-step,.flavor-footer p:not([hidden])){display:inline-block;padding:.12rem .6rem;border-radius:999px;background:rgb(255 249 237/.9);color:#3a1d25}
+html[data-labs-preview] body[data-page=flavors] .flavor-footer p:not([hidden]){font-size:.8rem}
+/* Order page: the step flow opened on a bare allergy checklist. Show the page intro on that first step and set the step on an icing card sized to its content. */
+html[data-labs-preview] body[data-page="order"][data-order-section="allergens"] .intro{display:block;box-sizing:border-box;max-width:none;width:min(100%,46rem);margin:.6rem auto .5rem;padding:.9rem 1.2rem;border-radius:1rem;background:rgb(255 250 242/.95);box-shadow:0 8px 24px rgb(35 0 10/.18);color:#3a1d25}
+html[data-labs-preview] body[data-page="order"][data-order-section="allergens"] .intro .kicker{margin:0 0 .2rem;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase}
+html[data-labs-preview] body[data-page="order"][data-order-section="allergens"] .intro h1{margin:0 0 .35rem;font-size:clamp(1.5rem,4.5vw,2.2rem);line-height:1.1}
+html[data-labs-preview] body[data-page="order"][data-order-section="allergens"] .intro p:last-child{margin:0;font-size:.95rem;line-height:1.45}
+html[data-labs-preview] body[data-page="order"][data-order-section="allergens"] #cake-order>section.card:has(#allergen-list){box-sizing:border-box;flex:0 0 auto;width:min(100%,46rem);margin:0 auto;padding:.9rem 1.2rem;border-radius:1rem;background:rgb(255 250 242/.95);box-shadow:0 8px 24px rgb(35 0 10/.18)}
+html[data-labs-preview] body[data-page="order"][data-order-section="allergens"] #allergies-heading{font-size:1.25rem}
+html[data-labs-preview] body[data-page="order"][data-order-section="allergens"] .allergen-row .check{font-size:16px}
+html[data-labs-preview] body[data-page="order"][data-order-section="allergens"] #allergy-screening-status{font-size:.8rem}
+/* Gallery: browser-local "Add your photos" controls (labs-gallery.js). */
+.labs-gallery-tools{display:grid;gap:.35rem;justify-items:center;margin:.55rem 0 .2rem;text-align:center}
+.labs-gallery-buttons{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.35rem .9rem}
+.labs-gallery-add{background:#fffaf2!important;color:#6d2034!important}
+.labs-gallery-add:hover{background:#f6e3e4!important}
+.labs-gallery-add:disabled{opacity:.55;cursor:not-allowed}
+.labs-gallery-link{min-height:44px;padding:.25rem .35rem;border:0;background:none;color:#6d2034;font:inherit;font-size:.85rem;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.labs-gallery-link[hidden]{display:none}
+.labs-gallery-link:focus-visible,.labs-gallery-add:focus-visible{outline:3px solid #6d2034;outline-offset:2px}
+.labs-gallery-note{max-width:32rem;margin:0;color:#4a2530;font-size:.8rem;line-height:1.4}
+/* Home eyebrow: darker, heavier and a touch larger so it holds up on the icing band. */
+html[data-labs-preview] body[data-mode="public"] .hero-title .eyebrow{color:#3f0a17;font-weight:700;font-size:clamp(.78rem,2.3vw,.95rem);letter-spacing:.16em}
+/* Home bottom nav: its surface follows the cake texture, so the current/hovered label follows the nav ink instead of fixed white. Inner pages keep their always-dark nav. */
+html[data-labs-preview] body[data-mode] .page-button:is(:hover,.is-current){color:var(--cake-nav-ink,#fff4df);background:color-mix(in srgb,var(--cake-nav-ink,#fff4df) 12%,transparent)}
+/* Inner pages: the studio name sat in cream text straight on the texture. Put it on the same surface as the nav. */
+html[data-labs-preview] .page-logo{width:fit-content;padding:.3rem .75rem;border-radius:999px;background:var(--cake-nav-surface,rgb(35 20 23/.88));color:var(--cake-nav-ink,#fff4df);text-shadow:none}
+/* Inner pages: the content card stretched to the full screen and centred its text, leaving a tall blank block on top. Let the card size to its content. */
+html[data-labs-preview] .page-content{align-self:center;justify-content:flex-start}
+html[data-labs-preview] .page-frosting{display:none}
+/* Order status page: it gets the shared bottom nav but none of its styles, so the links ran together as plain text. */
+html[data-labs-preview] body:not([data-page]):not([data-mode]) .universal-nav{position:fixed;z-index:14;right:max(.5rem,env(safe-area-inset-right));bottom:max(.25rem,env(safe-area-inset-bottom));left:max(.5rem,env(safe-area-inset-left));display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.15rem;width:min(100% - 1rem,36rem);margin-inline:auto;padding:.25rem .5rem;border:1px solid rgb(255 244 223/.4);border-radius:1.2rem;background:rgb(39 13 20/.94);box-shadow:0 8px 28px rgb(20 0 5/.35)}
+html[data-labs-preview] body:not([data-page]):not([data-mode]) .page-button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1rem;min-width:0;min-height:3.65rem;padding:.15rem .05rem;border-radius:.75rem;color:#fff4df;text-align:center;text-decoration:none}
+html[data-labs-preview] body:not([data-page]):not([data-mode]) .page-label{font-size:clamp(.64rem,2.6vw,.78rem);font-weight:600;line-height:1.1}
+html[data-labs-preview] body:not([data-page]):not([data-mode]) .page-icon{display:grid;place-items:center;width:1.75rem;height:1.75rem;border:1px solid rgb(255 244 223/.45);border-radius:50%;color:#fff4df}
+html[data-labs-preview] body:not([data-page]):not([data-mode]) main{padding-bottom:6rem}

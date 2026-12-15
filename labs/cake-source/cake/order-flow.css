@@ -34,7 +34,7 @@ body[data-page="order"] .builder-scene{position:absolute;inset:0;z-index:0;point
 body[data-page="order"] .build-inline-preview .composed-cake-preview{position:relative;z-index:1;background:transparent!important}
 body[data-page="order"] .composition-neutral{background-color:#b7b9b9!important;background-image:none!important}
 body[data-page="order"] .composition-neutral::before{content:"";position:absolute;inset:0;z-index:0;background:url('/cake/assets/images/backgrounds/vanilla-cake-crumb-v2.webp') center/cover;filter:grayscale(1) saturate(0) contrast(.78) brightness(1.17);opacity:.82;pointer-events:none}
-body[data-page="order"] .composition-neutral-icing .composition-icing{background-color:#c5c6c6;background-image:linear-gradient(#c5c6c65c,#c5c6c65c),url('/cake/assets/images/explorer/buttercream-disk.webp');background-position:center;background-size:cover,260px;background-blend-mode:normal,luminosity;filter:grayscale(1) contrast(.82)}
+body[data-page="order"] .composition-neutral-icing .composition-icing{filter:grayscale(1) contrast(.82)}
 body[data-page="order"] .composition-neutral .composition-tier-label{display:none}
 body[data-page="order"] .build-inline-preview .composition-topper{max-height:none!important}
 body[data-page="order"] .compact-cake-preview{width:100%!important;max-width:140px;height:auto!important;aspect-ratio:1!important;padding-top:8px!important;border-radius:.35rem!important;background:#d0d0d0!important;margin:0!important}
@@ -141,7 +141,7 @@ body[data-page="order"] #cake-order label:has(#bottom-tier-notes:disabled){displ
 @media(max-width:390px) and (max-height:600px){body[data-page="order"] .build-inline-preview{height:64px!important}}
 @media(max-width:390px) and (max-height:600px){body[data-page="order"] .build-inline-preview .composed-cake-preview{padding-top:4px!important}body[data-page="order"] .build-inline-preview .composition-tier-label{display:none}}
 @media(max-width:390px) and (max-height:600px){
-  body[data-page="order"][data-order-section="cake"] #cake-order{display:grid;grid-template-columns:minmax(0,84px) minmax(0,1fr);grid-template-rows:56px 44px auto minmax(0,1fr) auto;gap:.15rem .2rem}
+  body[data-page="order"][data-order-section="cake"] #cake-order{display:grid;grid-template-columns:minmax(0,84px) minmax(0,1fr);grid-template-rows:56px minmax(0,1fr) auto 44px auto;gap:.15rem .2rem}
   body[data-page="order"][data-order-section="cake"] .build-inline-preview{grid-column:1;grid-row:1;width:100%;height:56px!important;min-width:0}
   body[data-page="order"][data-order-section="cake"] .cake-management-wrap{grid-column:2;grid-row:1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:.15rem;padding:0;min-width:0}
   body[data-page="order"][data-order-section="cake"] .cake-management-wrap label{min-width:0}
@@ -152,14 +152,14 @@ body[data-page="order"] #cake-order label:has(#bottom-tier-notes:disabled){displ
   body[data-page="order"][data-order-section="cake"] .cake-management .cake-delete{min-width:44px}
   body[data-page="order"][data-order-section="cake"] #cake-order:has(#undo-cake-change:not([hidden])){grid-template-columns:minmax(0,64px) minmax(0,1fr)}
   body[data-page="order"][data-order-section="cake"] .cake-management #undo-cake-change{min-width:64px}
-  body[data-page="order"][data-order-section="cake"] .cake-category-tabs{grid-column:1/-1;grid-row:2}
-  body[data-page="order"][data-order-section="cake"] .cake-tier-tabs{grid-column:1/-1;grid-row:3}
-  body[data-page="order"][data-order-section="cake"] .builder-huddle{grid-column:1/-1;grid-row:4}
-  body[data-page="order"][data-order-section="cake"] .builder-settings{grid-column:1/-1;grid-row:5}
+  body[data-page="order"][data-order-section="cake"] .cake-category-tabs{grid-column:1/-1;grid-row:4}
+  body[data-page="order"][data-order-section="cake"] .cake-tier-tabs{grid-column:1/-1;grid-row:5}
+  body[data-page="order"][data-order-section="cake"] .builder-huddle{grid-column:1/-1;grid-row:2}
+  body[data-page="order"][data-order-section="cake"] .builder-settings{grid-column:1/-1;grid-row:3}
   body[data-page="order"][data-order-section="cake"] .build-motion-label{display:none}
 }
 @media(min-width:760px){body[data-page="order"] .wrap{width:min(100%,1100px);margin:auto}body[data-page="order"] .build-inline-preview{height:clamp(150px,30dvh,300px)!important}body[data-page="order"] .builder-settings{max-height:140px}body[data-page="order"] .cake-category-tabs,body[data-page="order"] .cake-tier-tabs{max-width:900px;width:100%;margin:auto}}
-@media(min-width:760px) and (max-height:500px){body[data-page="order"][data-order-section="cake"] #cake-order{display:grid;grid-template-columns:minmax(190px,30%) minmax(0,1fr);grid-template-rows:44px auto minmax(0,1fr) 45px;gap:.15rem .35rem}body[data-page="order"][data-order-section="cake"] .build-inline-preview{grid-column:1;grid-row:1/4;height:100%!important}body[data-page="order"][data-order-section="cake"] .cake-management-wrap{grid-column:1;grid-row:4}body[data-page="order"][data-order-section="cake"] .cake-category-tabs{grid-column:2;grid-row:1}body[data-page="order"][data-order-section="cake"] .cake-tier-tabs{grid-column:2;grid-row:2}body[data-page="order"][data-order-section="cake"] .builder-huddle{grid-column:2;grid-row:3}body[data-page="order"][data-order-section="cake"] .builder-settings{grid-column:2;grid-row:4;max-height:45px}body[data-page="order"] .build-inline-preview .composed-cake-preview{min-height:0}}
+@media(min-width:760px) and (max-height:500px){body[data-page="order"][data-order-section="cake"] #cake-order{display:grid;grid-template-columns:minmax(190px,30%) minmax(0,1fr);grid-template-rows:minmax(0,1fr) 45px 44px auto;gap:.15rem .35rem}body[data-page="order"][data-order-section="cake"] .build-inline-preview{grid-column:1;grid-row:1/4;height:100%!important}body[data-page="order"][data-order-section="cake"] .cake-management-wrap{grid-column:1;grid-row:4}body[data-page="order"][data-order-section="cake"] .cake-category-tabs{grid-column:2;grid-row:3}body[data-page="order"][data-order-section="cake"] .cake-tier-tabs{grid-column:2;grid-row:4}body[data-page="order"][data-order-section="cake"] .builder-huddle{grid-column:2;grid-row:1}body[data-page="order"][data-order-section="cake"] .builder-settings{grid-column:2;grid-row:2;max-height:45px}body[data-page="order"] .build-inline-preview .composed-cake-preview{min-height:0}}
 @media(min-width:760px) and (max-height:500px){
   body[data-page="order"] .builder-settings:has(#size){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:.35rem;max-height:45px}
   body[data-page="order"] .builder-settings:has(#size)>label:not(.builder-native-choice){display:flex;align-items:center;gap:.3rem;min-width:0;max-width:none;min-height:44px;font-size:14px;line-height:1.1}
@@ -179,4 +179,103 @@ body[data-page="order"] #cake-order label:has(#bottom-tier-notes:disabled){displ
   body[data-page="order"] #cake-order>section.card:has(#event-date)>label:has(#delivery-address){grid-column:auto}
   body[data-page="order"] #cake-order>section.card:has(#event-date)>label,body[data-page="order"] #cake-order>section.card:has(#event-date) .pair>label{font-size:.7rem}
   body[data-page="order"] #cake-order>section.card:has(#event-date) textarea{min-height:52px;max-height:52px}
+}
+body[data-page="order"] .composition-mix-note{font-size:11px}
+@media(max-width:390px) and (max-height:600px){body[data-page="order"] .build-inline-preview .composition-mix-note{display:none}}
+/* A muted plum strip above the cake so white icing and toppings read against it. */
+body[data-page="order"] .build-inline-preview .composed-cake-preview{background:linear-gradient(#6e5560,#8a7079)!important}
+/* Keep Motion clear of the toppings and the mixing note clear of both corner labels. */
+body[data-page="order"] .build-motion-label{top:auto;bottom:.2rem}
+body[data-page="order"] .build-inline-preview .composition-mix-note{right:auto;left:50%;bottom:auto;top:22%;transform:translateX(-50%);max-width:80%;text-align:center;white-space:nowrap}
+@media(max-width:520px){body[data-page="order"] .build-inline-preview .composition-mix-note{left:5px;top:auto;bottom:5px;transform:none;max-width:58%;white-space:normal;text-align:left;font-size:10px}body[data-page="order"] .build-inline-preview .composition-tier:has(.composition-mix-note) .composition-tier-label{display:none}}
+/* Square preview for one tier, wider once a tier is added; the cake sits lower so toppings have room. */
+@media(min-height:601px){
+  body[data-page="order"] .build-inline-preview{--preview-h:clamp(180px,50dvh,540px);height:var(--preview-h)!important;width:min(100%,var(--preview-h))!important;margin-inline:auto!important;border-radius:.6rem!important;transition:width .3s ease}
+  body[data-page="order"][data-extra-tier="true"] .build-inline-preview{width:min(100%,calc(var(--preview-h)*1.7))!important}
+  body[data-page="order"] .build-inline-preview .composed-cake-preview{padding-top:clamp(26px,17%,76px)!important}
+  :root:not(.cake-motion-enabled) body[data-page="order"] .build-inline-preview{transition:none}
+}
+@media(min-height:601px) and (max-width:520px){body[data-page="order"] .build-inline-preview{--preview-h:clamp(150px,36dvh,330px)}}
+/* Number of cakes sits left of the cake picker. */
+body[data-page="order"] .cake-management-wrap{grid-template-columns:auto minmax(0,1fr) auto}
+body[data-page="order"] .cake-management-wrap .builder-quantity{display:block;font-size:0;width:76px}
+body[data-page="order"] .cake-management-wrap .builder-quantity small{display:none}
+body[data-page="order"] .cake-management-wrap .builder-quantity select{width:100%;min-height:44px;font-size:16px}
+@media(max-width:390px) and (max-height:600px){body[data-page="order"][data-order-section="cake"] .cake-management-wrap{grid-template-columns:auto minmax(0,1fr) auto}body[data-page="order"] .cake-management-wrap .builder-quantity{width:56px}}
+/* Tier button: pink, set a little apart; the extra tier's tabs share the pink and Remove deepens it. */
+body[data-page="order"] .extra-button{margin-left:.7rem;background:#efcdd4;color:#5a1f2d}
+body[data-page="order"][data-extra-tier="true"] .extra-button{background:#c9798b;color:#fff}
+body[data-page="order"] .cake-tier-tabs .category-button{background:#efcdd4;color:#5a1f2d}
+body[data-page="order"] .cake-tier-tabs .category-button[aria-pressed="true"]{background:#812c43;color:#fff}
+/* Deets reads top to bottom in one column whenever there is height for it. */
+@media(min-height:501px){
+  body[data-page="order"] #cake-order>section.card:has(#event-date):not([hidden]){grid-template-columns:minmax(0,1fr);width:min(100%,36rem);margin-inline:auto;overflow-y:auto;gap:.5rem}
+  body[data-page="order"] #cake-order>section.card:has(#event-date)>*{grid-column:1/-1}
+  body[data-page="order"] #cake-order>section.card:has(#event-date)>label,body[data-page="order"] #cake-order>section.card:has(#event-date) .pair>label{font-size:.88rem}
+  body[data-page="order"] #cake-order>section.card:has(#event-date) .labs-sample-event{grid-template-columns:minmax(0,1fr)}
+}
+/* Builder status toast (filling limit, cake added). */
+body[data-page="order"] .builder-limit-message{position:fixed;left:50%;bottom:calc(var(--nav-clearance,96px) + 3.4rem);transform:translateX(-50%);z-index:40;width:max-content;max-width:min(92vw,30rem);margin:0;padding:.6rem 1rem;border-radius:999px;background:#3a1d25;color:#fff8ee;font:600 .92rem/1.3 system-ui,sans-serif;box-shadow:0 10px 30px #2a0f1755;text-align:center}
+body[data-page="order"] .builder-limit-message.is-success{background:#2f5d3a}
+body[data-page="order"] .builder-limit-message[hidden]{display:none}
+/* Keep the fixed settings button clear of the intro card and the cake preview. */
+body[data-page="order"] .intro :is(.kicker,h1){padding-right:2.8rem}
+@media(max-width:520px){body[data-page="order"] .build-inline-preview{max-width:calc(100% - 96px)}}
+/* Large text: give the cake picker room by narrowing the quantity and tightening its text. */
+@media(max-width:520px){html.cake-text-large body[data-page="order"] .cake-management-wrap .builder-quantity{width:56px}html.cake-text-large body[data-page="order"] .cake-management-wrap select{font-size:16px!important;padding-inline:.25rem}}
+/* Review: each cake gets the builder's preview look (plum strip, icing band, toppings, fillings), square for one tier and wider for two. */
+body[data-page="order"] .customer-order-review .compact-order-item{grid-template-columns:minmax(0,1fr)}
+body[data-page="order"] .customer-order-review .compact-order-picture{width:100%}
+body[data-page="order"] .review-cake-preview{--review-w:min(100%,320px);width:var(--review-w)!important;height:auto!important;aspect-ratio:1!important;max-width:none;margin:0 auto!important;padding-top:clamp(26px,17%,76px)!important;border-radius:.6rem!important;background:linear-gradient(#6e5560,#8a7079)!important}
+body[data-page="order"] .review-cake-preview[data-tiers="2"]{width:min(100%,544px)!important;aspect-ratio:1.7!important}
+body[data-page="order"] .review-cake-preview .composition-topper{max-height:none!important}
+body[data-page="order"] .review-cake-preview .composition-mix-note{display:block;right:auto;left:50%;bottom:auto;top:22%;transform:translateX(-50%);max-width:80%;text-align:center;white-space:nowrap}
+@media(max-width:520px){body[data-page="order"] .review-cake-preview .composition-mix-note{left:5px;top:auto;bottom:5px;transform:none;max-width:58%;white-space:normal;text-align:left}body[data-page="order"] .review-cake-preview .composition-tier:has(.composition-mix-note) .composition-tier-label{display:none}}
+/* Cake notes (Deets) */
+body[data-page="order"] .cake-note-field{display:grid;gap:.6rem;margin:1rem 0;padding:0;border:0}
+body[data-page="order"] .cake-note-field h3{margin:0;font:600 1.1rem/1.2 Georgia,serif;color:#4a0e1c}
+body[data-page="order"] .cake-note-field[hidden],.cake-note-field [hidden]{display:none}
+.cake-note-list{display:grid;gap:.5rem;margin:0;padding:0;list-style:none}
+.cake-note-item{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .5rem;padding:.6rem .75rem;border:1px solid #74283e33;border-radius:10px;background:#fff8eecc}
+.cake-note-text{flex:1 1 100%;margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.cake-note-chips{display:flex;flex:1 1 auto;flex-wrap:wrap;gap:.3rem}
+.cake-note-chip{padding:.1rem .6rem;border-radius:999px;background:#812c43;color:#fff8ee;font:600 .8rem/1.5 system-ui,sans-serif}
+.cake-note-item button,.cake-note-add{min-height:44px}
+.cake-note-add{justify-self:start}
+.cake-note-hint{margin:0;color:#5b4047}
+.cake-note-dialog{width:min(92vw,30rem);max-height:calc(100dvh - 1.5rem);overflow-y:auto;padding:1.1rem 1.2rem;border:0;border-radius:14px;background:#fff8ee;color:#3a1d25;box-shadow:0 18px 50px #2a0f1766;font:15px/1.4 system-ui,sans-serif}
+.cake-note-dialog::backdrop{background:#2a0f1755}
+.cake-note-dialog form{display:grid;gap:.7rem}
+.cake-note-dialog h2{margin:0;font:600 1.15rem/1.2 Georgia,serif;color:#4a0e1c}
+.cake-note-dialog fieldset{display:grid;gap:.3rem;margin:0;padding:0;border:0}
+.cake-note-dialog legend,.cake-note-dialog label{font-weight:600}
+.cake-note-dialog .check{display:flex;align-items:center;gap:.6rem;min-height:44px;font-weight:400}
+.cake-note-dialog .check input{width:1.25rem;height:1.25rem;margin:0;accent-color:#74283e}
+.cake-note-dialog textarea{display:block;width:100%;box-sizing:border-box;margin-top:.3rem;padding:.5rem;border:1px solid #8c696a;border-radius:8px;background:#fff;font:inherit}
+.cake-note-msg{min-height:1.4em;margin:0;color:#7a2438;font-size:.9rem}
+.cake-note-actions{display:flex;justify-content:flex-end;gap:.6rem}
+.cake-note-actions button{min-height:44px;padding:.4rem 1.2rem;border-radius:999px;font:600 .95rem system-ui,sans-serif;cursor:pointer}
+.cake-note-save{border:0;background:#74283e;color:#fff8ee}
+.cake-note-save:disabled{opacity:.45;cursor:not-allowed}
+/* Shared Next button: one pill fixed just above the step nav, aligned to the nav's right edge, same spot on every step. */
+body[data-page="order"] .step-next{position:fixed;z-index:15;right:max(.5rem,calc((100vw - 36rem)/2));bottom:calc(max(.25rem,env(safe-area-inset-bottom)) + 3.85rem);min-height:36px;padding:.3rem .95rem;border:0;border-radius:999px;background:#812c43;color:#fff;font:600 .9rem/1.1 system-ui,sans-serif;box-shadow:0 4px 12px #4a0e1c55;cursor:pointer}
+body[data-page="order"] .step-next:hover{background:#6c2237}
+body[data-page="order"] .step-next::after{content:" →"}
+body[data-page="order"] .step-next[hidden]{display:none}
+body[data-page="order"] .customer-order-review .compact-order-details h4::first-letter{text-transform:uppercase}
+body[data-page="order"] #cake-order{padding-bottom:3rem}
+@media(min-width:760px) and (max-height:500px){body[data-page="order"] #cake-order{padding-bottom:0}}
+/* Compact review rows: preview thumbnail on the left (square for one tier, 1.7:1 for two), details on the right. */
+body[data-page="order"] .customer-order-review .compact-order-item{grid-template-columns:auto minmax(0,1fr);gap:.8rem;align-items:start;padding:.55rem .3rem}
+body[data-page="order"] .customer-order-review .compact-order-picture{width:auto}
+body[data-page="order"] .review-cake-preview{--review-w:168px;width:var(--review-w)!important;margin:0!important;padding-top:clamp(14px,17%,30px)!important}
+body[data-page="order"] .review-cake-preview[data-tiers="2"]{width:calc(var(--review-w)*1.7)!important}
+body[data-page="order"] .review-cake-preview .composition-mix-note{top:12%;font-size:9px;padding:1px 4px}
+body[data-page="order"] .review-cake-preview .composition-tier-label{font-size:9px;padding:1px 4px}
+@media(max-width:520px){
+  body[data-page="order"] .customer-order-review .compact-order-item{gap:.5rem}
+  body[data-page="order"] .review-cake-preview{--review-w:112px;padding-top:clamp(8px,17%,18px)!important}
+  body[data-page="order"] .review-cake-preview .composition-mix-note{display:none}
+  body[data-page="order"] .review-cake-preview .composition-tier-label{font-size:7px;padding:0 2px}
+  body[data-page="order"] .customer-order-review .compact-order-item:has([data-tiers="2"]){grid-template-columns:minmax(0,1fr)}
 }
