@@ -21,7 +21,7 @@ test('constructor and cylinder preferences validate persisted and cross-page val
   assert.equal(fields['about.odd.innerSpeed'].parse(10),5);
   assert.equal(fields['about.odd.innerSpeed'].parse(''),undefined);
   for(const name of ['mainMeterWidth','mainMeterHeight','trackMeterWidth','trackMeterHeight']){
-    assert.equal(fields['about.odd.'+name].default,1);
+    assert.equal(fields['about.odd.'+name].default,name.startsWith('track') ? 1.1 : 1);
     assert.equal(fields['about.odd.'+name].parse(.1),.6);
     assert.equal(fields['about.odd.'+name].parse(2),1.1);
     assert.equal(fields['about.odd.'+name].parse(NaN),undefined);
