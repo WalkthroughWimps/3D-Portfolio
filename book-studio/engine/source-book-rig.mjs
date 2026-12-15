@@ -15,7 +15,7 @@ export function createSourceBook({grade,pageSurface,coverSurface,texture,coverCo
   const resources=[],art=[],coverMaterials=[];
   function material(family,options){const m=family.makeMaterial(options);resources.push(m);if(family===coverSurface)coverMaterials.push(m);return m;}
   const edge=material(pageSurface,{color:pageColor}),coverEdge=coverSurface.makeMaterial({color:edgeColor});resources.push(coverEdge);
-  function face(file,family,color){const m=material(family,{color,map:texture(file)});art.push({m,file,color});return m;}
+  function face(file,family,color){const map=texture(file),m=material(family,{color,map});art.push({m,file,color,map});return m;}
   const frontM=[face('front.jpg',coverSurface,coverColor),face('inside-front.jpg',pageSurface,pageColor),coverEdge];
   const backM=[face('inside-back.jpg',pageSurface,pageColor),face('back.jpg',coverSurface,coverColor),coverEdge];
   function sheet(parent,nx,nz,mats){
@@ -63,8 +63,15 @@ export function createSourceBook({grade,pageSurface,coverSurface,texture,coverCo
     const bbox=new THREE.Box3();for(const p of visible)bbox.union(p.mesh.geometry.boundingBox);
     localBounds={min:bbox.min.toArray(),max:bbox.max.toArray()};return localBounds;
   }
-  function setArtwork(get){for(const item of art){const map=get(item.file)||texture(item.file);if(item.m.map!==map){item.m.map=map;item.m.needsUpdate=true;}item.m.color.set(map?.userData?.placeholder?item.color:0xffffff);}}
-  function setArtworkFile(file,map){for(const item of art)if(item.file===file){item.m.map=map;item.m.color.set(map?.userData?.placeholder?item.color:0xffffff);item.m.needsUpdate=true;}}
+  let artworkEnabled=true;
+  function applyArtwork({m,color,map}){
+    const visibleMap=artworkEnabled?map:null;
+    if(m.map!==visibleMap){m.map=visibleMap;m.needsUpdate=true;}
+    m.color.set(!visibleMap||visibleMap.userData.placeholder?color:0xffffff);
+  }
+  function setArtwork(get){for(const item of art){item.map=get(item.file)||texture(item.file);applyArtwork(item);}}
+  function setArtworkFile(file,map){for(const item of art)if(item.file===file){item.map=map;applyArtwork(item);}}
+  function setArtworkEnabled(enabled){if(artworkEnabled===enabled)return;artworkEnabled=enabled;art.forEach(applyArtwork);}
   update(-1);
-  return {grade,group,update,setArtwork,setArtworkFile,closedBounds:thickness=>closedBounds(thickness,settings),settings,setCoverColor(color){for(const material of coverMaterials)material.color.set(material.map&&!material.map.userData.placeholder?0xffffff:color);},setCoverEdgeColor(color){coverEdge.color.set(color);},get closed(){return isClosed;},get localBounds(){return localBounds;},dispose(){resources.forEach(r=>r.dispose());}};
+  return {grade,group,update,setArtwork,setArtworkFile,setArtworkEnabled,closedBounds:thickness=>closedBounds(thickness,settings),settings,setCoverColor(color){for(const item of art)if(coverMaterials.includes(item.m)){item.color=color;applyArtwork(item);}tubeLinerMaterial.color.set(color);},setCoverEdgeColor(color){coverEdge.color.set(color);},get closed(){return isClosed;},get localBounds(){return localBounds;},dispose(){resources.forEach(r=>r.dispose());}};
 }
