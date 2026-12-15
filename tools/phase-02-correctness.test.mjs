@@ -10,12 +10,13 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 test('games active video Home and End seek to bounds and synchronize audio', async () => {
   const source = await read('_4-games/games.js');
   const start = source.indexOf('function handleKeyDown(ev) {');
-  const end = source.indexOf('\nfunction enterContentView()', start);
+  const end = source.indexOf('\nfunction enterContentView(', start);
   assert.ok(start >= 0 && end > start);
   const video = { duration: 120, currentTime: 45, paused: true };
   const audio = {};
   let syncs = 0;
   const context = vm.createContext({
+    document: { querySelector: () => null },
     contentMode: 'video', reelVideo: video, reelAudio: audio,
     playerVideo: null, playerAudio: null, needsRedraw: false,
     syncAudioToVideo(v, a) { assert.equal(v, video); assert.equal(a, audio); syncs++; }
@@ -62,7 +63,7 @@ test('media seek callback owns the action, while missing callback uses the defau
   }
 });
 
-test('graphics and music model URLs resolve to existing local assets and intended CDN paths', async () => {
+test('graphics shelf loads and legacy card and piano model URLs resolve to existing local assets and intended CDN paths', async () => {
   const graphics = await read('_3-graphics/graphics.js');
   const music = await read('_5-music/music-piano-controls.v2.js');
   const facade = await read('_7-shared-scripts/assets-config.js');
@@ -70,8 +71,11 @@ test('graphics and music model URLs resolve to existing local assets and intende
   const policyUrl = `data:text/javascript;base64,${Buffer.from(await read('_7-shared-scripts/core/asset-policy.js')).toString('base64')}`;
   const assetsSource = (await read('_7-shared-scripts/core/assets.js')).replace("from './asset-policy.js'", `from '${policyUrl}'`);
   const { createAssets } = await import(`data:text/javascript;base64,${Buffer.from(assetsSource).toString('base64')}`);
-  assert.match(graphics, /MODEL_PATH = assetUrl\('\.\.\/assets\/glb\/card-test\.glb'\)/);
-  assert.match(music, /loader\.load\(`\$\{assetUrl\('\.\.\/assets\/glb\/toy-piano\.glb'\)\}/);
+  const shelf = './shelf/graphics-preview.mjs';
+  assert.ok(graphics.includes("import('" + shelf + "')"));
+  assert.ok(existsSync(resolve('_3-graphics', shelf)));
+  assert.match(music, /: assetUrl\('\.\.\/assets\/glb\/toy-piano\.glb'\)/);
+  assert.ok(music.includes('loader.load(`${pianoModelUrl}?'));
   for (const name of ['card-test.glb', 'toy-piano.glb']) {
     assert.ok(existsSync(resolve('assets/glb', name)));
     assert.equal(new URL(`../assets/glb/${name}`, `http://127.0.0.1:8878/_${name === 'card-test.glb' ? '3-graphics/graphics' : '5-music/music'}.html`).pathname, `/assets/glb/${name}`);
