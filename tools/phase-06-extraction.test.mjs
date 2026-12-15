@@ -21,7 +21,7 @@ test('Music catalog preserves all baseline presets, envelopes, ranges, source or
   for (const key of Object.keys(baseline)) assert.deepEqual(catalog[key], baseline[key]);
   assert.deepEqual(catalog.getPreferredBasesForTab('keys'), ['/soundfonts/musyngkite/', '/soundfonts/fluidr3_gm/']);
   assert.deepEqual(catalog.getPreferredBasesForTab('solo'), ['/soundfonts/fluidr3_gm/', '/soundfonts/musyngkite/']);
-  assert.equal(catalog.INSTRUMENT_CONFIG_BY_ID.get('fx_dog').sf2Url, '/soundfonts/hypersound/hypersound.sf2');
+  assert.equal(catalog.INSTRUMENT_CONFIG_BY_ID.get('fx_dog').dogBarkSet, true);
   assert.equal(catalog.INSTRUMENT_CONFIG_BY_ID.get('fx_drums').drumSampleSet, 'salamander');
 });
 

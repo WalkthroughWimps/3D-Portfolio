@@ -34,8 +34,8 @@ test('adjusted playback clock determines the next event after seeking', () => {
 
 test('track seek preserves the video instance and playback state while rebasing the MIDI cursor', () => {
   const source = readFileSync(new URL('../_5-music/music-piano-controls.v2.js', import.meta.url), 'utf8');
-  const start = source.indexOf('function seekTrackToRatio(ratio){');
-  const end = source.indexOf('function getTrackVideoElements(key){', start);
+  const start = source.indexOf('function seekTrackToRatio(ratio) {');
+  const end = source.indexOf('function getTrackVideoElements(key) {', start);
   assert.ok(start >= 0 && end > start);
   for (const mode of ['playing', 'paused', 'pending']) {
     const playing = mode !== 'paused';
@@ -107,12 +107,12 @@ test('Music presentation follows camera focus, not ordinary track playback', () 
 
 test('recorded track starts without a sampled keyboard instrument', () => {
   const source = readFileSync(new URL('../_5-music/music-piano-controls.v2.js', import.meta.url), 'utf8');
-  const start = source.indexOf('function startMIDIPlayback(){');
-  const end = source.indexOf('function advanceMIDI(elapsedMs){', start);
+  const start = source.indexOf('function startMIDIPlayback() {');
+  const end = source.indexOf('function advanceMIDI(elapsedMs) {', start);
   assert.ok(start >= 0 && end > start);
   const calls = [];
   const context = {
-    instrumentPlayer: null, midiLoaded: true, playingMIDI: false, audioCtx: { state: 'suspended', currentTime: 4, resume: () => calls.push('resume') },
+    instrumentPlayer: null, midiLoaded: true, playingMIDI: false, audioCtx: { state: 'running', currentTime: 4 },
     safeRun: fn => fn(), playbackPaused: true, pausedTransportSec: 1, pausedMidiElapsedMs: 1000,
     suppressedNoteOffEvents: new Set([60]), clearAllKeyGlow: () => {}, resetPlaybackVisuals: () => {},
     setBackboardViewMode: () => {}, disposeAudioSource: () => {}, savedAudioPosSec: 3, midiIndex: 8,
@@ -124,7 +124,8 @@ test('recorded track starts without a sampled keyboard instrument', () => {
     console: { log: () => {} }
   };
   runInNewContext(`${source.slice(start, end)}\nstartMIDIPlayback();`, context);
-  assert.deepEqual(calls, ['resume', 'notes', 'audio', 'video']);
+  assert.match(source, /if \(!welcome\) ensureAudioContextRunning\(\);/);
+  assert.deepEqual(calls, ['notes', 'audio', 'video']);
   assert.equal(context.playingMIDI, true);
   assert.equal(context.playbackPaused, false);
   assert.equal(context.savedAudioPosSec, 0);
@@ -181,9 +182,9 @@ test('video seeks hold audio until decoded and never resume a stale selection', 
 
 test('default piano starts only after module state is initialized', () => {
   const source = readFileSync(new URL('../_5-music/music-piano-controls.v2.js', import.meta.url), 'utf8');
-  const start = source.indexOf('function loadDefaultInstrument(){');
-  const end = source.indexOf('function ensureAudio(){', start);
-  const bootstrap = source.lastIndexOf("if(document.readyState === 'complete') loadDefaultInstrument();");
+  const start = source.indexOf('function loadDefaultInstrument() {');
+  const end = source.indexOf('function ensureAudio() {', start);
+  const bootstrap = source.lastIndexOf("if (document.readyState === 'complete') loadDefaultInstrument();");
   assert.ok(start >= 0 && end > start && bootstrap > source.indexOf('const NoteEngine = {'));
   assert.ok(bootstrap > source.indexOf('const instrumentPlayersBySide = {'));
   const loaded = [];
@@ -254,7 +255,7 @@ test('instrument feedback stays quiet on transitions and reports only attempted 
 
 test('loading instrument state shades keys while track playback keeps its glow path', () => {
   const source = readFileSync(new URL('../_5-music/music-piano-controls.v2.js', import.meta.url), 'utf8');
-  const start = source.indexOf('function updateDisabledKeysForConfig(){');
+  const start = source.indexOf('function updateDisabledKeysForConfig() {');
   assert.ok(start >= 0);
   const bodyStart = source.indexOf('{', start);
   let depth = 0;

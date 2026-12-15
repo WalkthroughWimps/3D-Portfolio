@@ -373,12 +373,11 @@
       "drumSampleSet": "salamander"
     },
     {
-      "id": "fx_dog",
+      "id": "fx_steel_drum",
       "tab": "fx",
-      "label": "Dog",
+      "label": "Steel Drum",
       "library": "fx",
-      "patch": "bird_tweet",
-      "wafProgram": 124,
+      "patch": "steel_drums",
       "minNote": 36,
       "maxNote": 96,
       "outOfRangeBehavior": "clamp",
@@ -387,16 +386,11 @@
       "allowWebAudioFont": false,
       "localSoundfont": true,
       "localBase": "/soundfonts/fluidr3_gm/",
-      "gainScale": 1.05,
-      "attack": 0.008,
-      "decay": 0.12,
-      "sustain": 0.4,
-      "release": 0.18,
-      "engine": "sf2",
-      "sf2Url": "/soundfonts/hypersound/hypersound.sf2",
-      "sf2PresetName": "DOGBW60",
-      "sf2ProgramFallback": 0,
-      "oneShotMs": 160
+      "gainScale": 1,
+      "attack": 0.01,
+      "decay": 0.18,
+      "sustain": 0.65,
+      "release": 0.28
     },
     {
       "id": "fx_telephone",
@@ -419,35 +413,25 @@
       "release": 0.2
     },
     {
-      "id": "fx_odd",
+      "id": "fx_dog",
       "tab": "fx",
-      "label": "Odd FX",
+      "label": "Dog",
       "library": "fx",
-      "patch": "fx_8_scifi",
-      "wafProgram": 122,
+      "patch": "dog_bark",
       "minNote": 36,
       "maxNote": 96,
       "outOfRangeBehavior": "clamp",
       "mono": false,
       "stub": false,
       "allowWebAudioFont": false,
-      "localSoundfont": true,
-      "localBase": "/soundfonts/fluidr3_gm/",
-      "gainScale": 1,
-      "attack": 0.02,
-      "decay": 0.2,
-      "sustain": 0.6,
-      "release": 0.25,
-      "isFxKeyZone": true,
-      "keyZoneMap": {
-        "48": "toy-pop",
-        "50": "cartoon-blip",
-        "52": "vocal-yip",
-        "53": "spring-boing",
-        "55": "metal-clank",
-        "57": "bubble-pop",
-        "59": "odd-hit"
-      }
+      "localSoundfont": false,
+      "dogBarkSet": true,
+      "gainScale": 0.62,
+      "attack": 0.012,
+      "decay": 0.02,
+      "sustain": 1,
+      "release": 0.35,
+      "engine": "sample"
     }
   ],
   "SOUND_LIBRARY_CONFIG": {
@@ -702,8 +686,12 @@
         "label": "Drums"
       },
       {
+        "id": "fx_steel_drum",
+        "label": "Steel Drum"
+      },
+      {
         "id": "fx_dog",
-        "label": "WappyDog"
+        "label": "Dog"
       },
       {
         "patch": "applause",

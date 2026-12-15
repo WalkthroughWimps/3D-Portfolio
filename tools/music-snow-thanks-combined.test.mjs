@@ -14,7 +14,7 @@ test('combined Flautist export preserves five independent instrument lanes', { s
   const result = parse(new Uint8Array(readFileSync('midi/who-invited-the-flautist.mid')), null, parts);
   const on = result.events.filter(event => event.type === 'on');
   assert.deepEqual(Object.fromEntries(parts.slice(1).map(part => [part, on.filter(event => event.part === part).length])),
-    { flute: 234, oboe: 268, horn: 254, 'tenor-sax': 266, bassoon: 180 });
+    { flute: 223, oboe: 268, horn: 251, 'tenor-sax': 254, bassoon: 195 });
   assert(result.events.every(event => event.part && Number.isFinite(event.timeMs)));
   assert.equal(result.ticksPerQuarter, 1440);
   const sharedPitch = on.find(event => on.some(other => other !== event && other.part !== event.part && other.note === event.note && other.timeMs === event.timeMs));

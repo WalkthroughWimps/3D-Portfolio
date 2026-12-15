@@ -136,7 +136,7 @@ test('instrument headings are removed while tabs/buttons expand and accessible p
   assert.doesNotMatch(source, /drawTitle\('Higher Instrument'/);
   assert.match(source, /lower and higher instrument panels, category tabs, instrument buttons/);
   assert.match(source, /Math\.round\(h \* 0\.67\)/);
-  assert.match(source, /topPadVideo\.mode === 'idle' && \(audioPlaying \|\| playingMIDI \|\| playbackPaused\)/);
+  assert.match(source, /topPadVideo\.mode === 'idle' && \(musicTrackSelectionPending \|\| audioPlaying \|\| playingMIDI \|\| playbackPaused\)/);
 });
 
 test('instrument type tabs give ELECTRIC extra width and keep selected text light green on dark green', async () => {
