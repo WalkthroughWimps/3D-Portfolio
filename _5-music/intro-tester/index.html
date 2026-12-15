@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Piano introduction tester</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main aria-label="Piano introduction tester">
+    <iframe id="music-preview" title="Music piano tester" src="../music.html?review=1&amp;piano-shape-tester=1"></iframe>
+    <button id="settings" type="button" aria-label="Settings" title="Settings"><img src="../../assets/icons/icon-settings.png" alt=""></button>
+  </main>
+  <script>
+    const frame = document.querySelector('#music-preview');
+    frame.addEventListener('load', () => {
+      const doc = frame.contentDocument;
+      const style = doc.createElement('style');
+      style.textContent = `
+        #patterned-background, .page-summary-trigger, .header-mouse-controls,
+        .header-beta-label, .header-gear, .review-panel--left,
+        .review-panel-toggle, .review-debug-opener { visibility: hidden !important; pointer-events: none !important; }
+        .piano-canvas-wrap { top: 0 !important; }
+      `;
+      doc.head.append(style);
+      frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('resize'));
+    });
+    document.querySelector('#settings').addEventListener('click', () => {
+      frame.contentDocument.querySelector('.settings-icon')?.click();
+    });
+  </script>
+</body>
+</html>

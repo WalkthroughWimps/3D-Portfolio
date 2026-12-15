@@ -1,0 +1,5 @@
+html, body, main { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+#music-preview { display: block; width: 100%; height: 100%; border: 0; }
+#settings { position: fixed; top: 8px; right: 8px; z-index: 10; width: 46px; height: 46px; padding: 5px; border: 1px solid #87a58b; border-radius: 9px; background: #153925e8; cursor: pointer; }
+#settings img { width: 100%; height: 100%; object-fit: contain; }
+#settings:focus-visible { outline: 3px solid white; outline-offset: 3px; }
