@@ -154,10 +154,35 @@ test('first audible signal uses either channel and preserves first-note alignmen
   assert.equal(videoTimeForAudioPosition(10,120,-250),9.87);
 });
 
+test('ordinary resume starts audio and MIDI without waiting for the video decoder', () => {
+  const source = readFileSync(new URL('../_5-music/music-piano-controls.v2.js', import.meta.url), 'utf8');
+  const toggle = source.slice(source.indexOf('function togglePlayPause('), source.indexOf('function applyMidiNoteOffForPause('));
+  const resume = source.slice(source.indexOf('function resumeSavedTrackPlayback('), source.indexOf('function prepareTrackVideoSeek('));
+  const calls = [];
+  const state = {
+    pendingTrackAutoplay: null, trackSeekGeneration: 0, cancelPendingTrackSeek: null,
+    ensureAudio() {}, ensureAudioContextRunning() {}, audioCtx: { currentTime: 10 },
+    audioReady: true, midiLoaded: true, audioPlaying: false, playingMIDI: false,
+    savedAudioPosSec: 4, playbackPaused: true, currentTrackKey: 'raisins',
+    getMidiElapsedMsForAudioPos: pos => pos * 1000, midiFirstNoteMs: 0,
+    buildPendingNotes() {}, rebuildNoteStateAtElapsed: ms => ms, rebuildFallingNotesAtElapsed() {},
+    prepareTrackVideoSeek() { assert.fail('resume must not wait for a frame'); },
+    startAudio: (delay, start) => calls.push(['audio', delay, start]),
+    startTrackVideoPlayback: (key, options) => calls.push([key, options.seek]),
+    setBackboardViewMode() {}, updatePlayButton() {}, renderTopPadGrid() {}
+  };
+  runInNewContext(resume + toggle + '\ntogglePlayPause();', state);
+  assert.deepEqual(calls, [['audio', 50, 10.05], ['raisins', false]]);
+  assert.equal(state.playingMIDI, true);
+  assert.equal(state.playbackPaused, false);
+  assert.equal(state.midiStartCtxTime, 10.05 - 4);
+  assert.equal(state.midiIndex, 4000);
+});
+
 test('video seeks hold audio until decoded and never resume a stale selection', async () => {
   const source=readFileSync(new URL('../_5-music/music-piano-controls.v2.js',import.meta.url),'utf8');
   const block=source.slice(source.indexOf('function prepareTrackVideoSeek('),source.indexOf('function seekTrackToRatio('));
-  for(const stale of [false,true]) {
+  for(const stale of [false,true]) for(const failed of [false,true]) {
     const video=new EventTarget();
     Object.assign(video,{duration:100,currentTime:0,seeking:true,readyState:1,paused:false,
       pause(){this.paused=true;},play(){this.paused=false;return Promise.resolve();}});
@@ -170,11 +195,13 @@ test('video seeks hold audio until decoded and never resume a stale selection', 
     assert.equal(video.paused,false,'keep the muted decoder running until the sought frame is ready');
     assert.equal(calls.length,0);
     if(stale) context.trackLoadGeneration++;
+    if(failed) video.dispatchEvent(new Event('error'));
+    if(failed) assert.equal(context.cancelPendingTrackSeek,null,'failed video releases the seek immediately');
     video.seeking=false;video.readyState=2;
     video.dispatchEvent(new Event('seeked'));
     video.dispatchEvent(new Event('canplay'));
     await Promise.resolve();
-    assert.equal(video.paused,true,'freeze the decoded picture before rebasing the audio clock');
+    if(!failed) assert.equal(video.paused,true,'freeze the decoded picture before rebasing the audio clock');
     assert.equal(calls.length,stale?0:1);
     assert.equal(context.cancelPendingTrackSeek,null);
   }

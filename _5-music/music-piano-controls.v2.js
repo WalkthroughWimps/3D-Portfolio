@@ -7498,7 +7498,7 @@ function resumeSavedTrackPlayback() {
 
 function prepareTrackVideoSeek(posSec, resume) {
   const video = trackVideo.active && trackVideo.hqVideo;
-  if (!video || typeof video.addEventListener !== 'function') return false;
+  if (!video || video.error || typeof video.addEventListener !== 'function') return false;
   const target = Math.max(0, Math.min(Number.isFinite(video.duration) ? video.duration : Infinity,
     getTrackVideoTargetTime(posSec)));
   if (!video.seeking && video.readyState >= 2 && Math.abs(video.currentTime - target) < .05) return false;
@@ -7512,16 +7512,21 @@ function prepareTrackVideoSeek(posSec, resume) {
     clearTimeout(timeout);
     clearTimeout(decoderRetry);
     video.removeEventListener('loadedmetadata', retryTarget);
+    video.removeEventListener('error', finish);
     for (const event of ['seeked', 'canplay', 'loadeddata']) video.removeEventListener(event, ready);
     musicPageSignal?.removeEventListener('abort', cleanup);
     if (cancelPendingTrackSeek === cleanup) cancelPendingTrackSeek = null;
   };
   cancelPendingTrackSeek = cleanup;
+  const finish = () => {
+    if (finished) return;
+    cleanup();
+    if (request === trackSeekGeneration && load === trackLoadGeneration && !musicPageDisposed && savedAudioPosSec === posSec) resume();
+  };
   const ready = () => {
     if (finished || video.seeking || video.readyState < 2) return;
     video.pause();
-    cleanup();
-    if (request === trackSeekGeneration && load === trackLoadGeneration && !musicPageDisposed && savedAudioPosSec === posSec) resume();
+    finish();
   };
   const retryTarget = () => {
     if (finished) return;
@@ -7529,6 +7534,7 @@ function prepareTrackVideoSeek(posSec, resume) {
     try { video.play().catch(() => { }); } catch { }
   };
   for (const event of ['seeked', 'canplay', 'loadeddata']) video.addEventListener(event, ready);
+  video.addEventListener('error', finish);
   musicPageSignal?.addEventListener('abort', cleanup, { once: true });
   // Pausing and immediately seeking a running VP9 decoder can deadlock its
   // frame request. Keep the muted picture running while the audio clock waits.
@@ -7543,11 +7549,7 @@ function prepareTrackVideoSeek(posSec, resume) {
   }, 300);
   // Stop chasing a moving audio position while a VP9 seek is still decoding.
   // If video fails, allow the recorded performance to continue on its own.
-  timeout = setTimeout(() => {
-    if (finished) return;
-    cleanup();
-    if (request === trackSeekGeneration && load === trackLoadGeneration && !musicPageDisposed && savedAudioPosSec === posSec) resume();
-  }, 8000);
+  timeout = setTimeout(finish, 8000);
   queueMicrotask(ready);
   return true;
 }
@@ -9966,9 +9968,10 @@ function togglePlayPause() {
       startMIDIPlayback();
       updatePlayButton();
     } else {
-      // Resume from saved position: set midiStartCtxTime so elapsed maps to saved position
+      // Resume the audio and MIDI clocks together. The muted video follows
+      // on subsequent frames, even if it is still buffering or unavailable.
       ensureAudioContextRunning();
-      if (!prepareTrackVideoSeek(savedAudioPosSec, resumeSavedTrackPlayback)) resumeSavedTrackPlayback();
+      resumeSavedTrackPlayback();
     }
   }
 }
