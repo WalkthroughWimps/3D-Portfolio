@@ -113,6 +113,9 @@ test('standalone pages ask Labs for large files, and Labs forwards only the ones
     assert.equal((await get('/piano/media/midi/a.mid', {method: 'POST', body: 'x'})).status, 405);
     assert.equal(asked.length, 1);
     assert.equal(await (await get('/arcade/')).text(), 'page');
+    const planner = await get('/planner/?plan=kitchen');
+    assert.equal(planner.status, 302);
+    assert.equal(planner.headers.get('Location'), '/remodeling/planner/?plan=kitchen');
   } finally {
     globalThis.fetch = originalFetch;
   }

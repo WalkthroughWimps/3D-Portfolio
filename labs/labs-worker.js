@@ -17,7 +17,7 @@
 //   unlisted  left off the landing page; its address still works for anyone who has the link
 //   off       left off the landing page, and its address shows the Labs "Page not found" page
 
-const ROUTED_SITES = ['routemap', 'cake', 'top-fruit', 'shpiffy', 'teachers-game-site', 'arcade', 'piano', 'remodeling', 'landscaping'] // filled in by the build
+const ROUTED_SITES = ['planner', 'routemap', 'cake', 'top-fruit', 'shpiffy', 'teachers-game-site', 'arcade', 'piano', 'remodeling', 'landscaping'] // filled in by the build
 
 const STATES = ['listed', 'unlisted', 'off']
 // A site's state until the owner chooses one. Every other site starts out listed.
@@ -376,6 +376,8 @@ export default {
 
     if (site === 'top-fruit') return forward(request, url, env.TOP_FRUIT_DEMO_UPSTREAM || TOP_FRUIT_DEMO_DEFAULT_UPSTREAM)
     if (site === 'teachers-game-site') return teachersGameSite(request, env, url)
+    // The Layout Planner is part of the remodeling demo. Its own address gives it its own card, order and on/off setting.
+    if (site === 'planner') return new Response(null, { status: 302, headers: { ...quiet, Location: `/remodeling/planner/${url.search}` } })
     if (CONTRACTOR_SITES.includes(site)) return forward(request, url, env.CONTRACTOR_UPSTREAM || CONTRACTOR_DEFAULT_UPSTREAM)
     const file = await media(request, env, url, site)
     if (file) return file
