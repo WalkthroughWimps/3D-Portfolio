@@ -1,6 +1,6 @@
 import { TRANSFORM_RESET_EASINGS } from './transform-easing.js';
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 export const A11Y_KEY = 'site.a11y.settings';
 export const SCHEMA_KEY = 'site.settings.schemaVersion';
 // Declare new faces here so their persistent fields and common controls agree.
@@ -265,12 +265,12 @@ export const SETTINGS_FIELDS = Object.freeze({
   'music.tabletTitleTransitionGap': { key: 'site.music.tablet-title-transition-gap', default: 80, parse: steppedNumeric(0, 400, 20) },
   'music.accidentalWidth': { key: 'site.music.accidental-width', default: 1.45, parse: steppedNumeric(1, 2.4, .05) },
   'music.instrumentPanelAnimationDuration': { key: 'site.music.instrument-panel-animation-duration', default: 480, parse: steppedNumeric(0, 1200, 20) },
-  'music.impactEffect': { key: 'site.music.impact-effect', default: 'neon-sparks', parse: choice('off', 'neon-sparks') },
+  'music.impactEffect': { key: 'site.music.impact-effect', default: 'off', parse: choice('off', 'neon-sparks') },
   'music.impactLayers': { key: 'site.music.impact-layers', default: '3d', parse: choice('3d', '2d', 'both') },
   'music.impactHiddenKey3d': { key: 'site.music.impact-hidden-key-3d', default: false, parse: bool },
   'music.impactTabletMode': { key: 'site.music.impact-tablet-mode', default: 'match', parse: choice('match', 'reflection') },
-  'music.fallingNoteEffect': { key: 'site.music.falling-note-effect', default: 'lightning', parse: choice('off', 'lightning') },
-  'music.fallingNoteVisibility': { key: 'site.music.falling-note-visibility', default: 'dim', parse: choice('solid', 'dim', 'fx-only') },
+  'music.fallingNoteEffect': { key: 'site.music.falling-note-effect', default: 'off', parse: choice('off', 'lightning') },
+  'music.fallingNoteVisibility': { key: 'site.music.falling-note-visibility', default: 'solid', parse: choice('solid', 'dim', 'fx-only') },
   'music.fallingNoteIntensity': { key: 'site.music.falling-note-intensity', default: 135, parse: steppedNumeric(0, 200, 1) },
   'music.impactIntensity': { key: 'site.music.impact-intensity', default: 100, parse: steppedNumeric(0, 200, 1) },
   'music.impactParticleSize': { key: 'site.music.impact-particle-size', default: 125, parse: steppedNumeric(50, 200, 1) },

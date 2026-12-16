@@ -126,6 +126,82 @@
     const left = (innerWidth - width) / 2, top = parseFloat(getComputedStyle(band).top);
     return { width, height, box: { left: box.left, top: box.top, right: box.right, bottom: box.bottom }, toViewport: (x, y) => ({ x: left + width / 2 + m.a * (x - width / 2) + m.c * (y - height / 2), y: top + height / 2 + m.b * (x - width / 2) + m.d * (y - height / 2) }) };
   }
+  // ---- Spatula smear. Every color here comes from the crumb photograph currently on screen. ----
+  function smearNoise(seed) {
+    const hash = (x, y) => { let n = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + seed) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967295; };
+    return (x, y) => { const X = Math.floor(x), Y = Math.floor(y), u = x - X, v = y - Y, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (hash(X, Y) * (1 - a) + hash(X + 1, Y) * a) * (1 - b) + (hash(X, Y + 1) * (1 - a) + hash(X + 1, Y + 1) * a) * b; };
+  }
+  const smoothstep = (a, b, n) => { const t = clamp((n - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  function toRGB(color) { const patch = document.createElement('canvas'); patch.width = patch.height = 1; const c = patch.getContext('2d'); c.fillStyle = color; c.fillRect(0, 0, 1, 1); return c.getImageData(0, 0, 1, 1).data.slice(0, 3); }
+  // Long, very low contrast knife ridges, so the icing body is not a flat gradient.
+  async function paintRidges(ctx, width, height, strength, seed, isCurrent) {
+    const noise = smearNoise(seed), image = ctx.getImageData(0, 0, width, height), data = image.data;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4; if (!data[i + 3]) continue;
+        const sway = y + 5 * noise(x / 310, 3.7);
+        const gain = 1 + strength * ((noise(x / 340, sway / 7) - .5) * .06 + (noise(x / 150 + 40, sway / 2.4) - .5) * .032);
+        data[i] *= gain; data[i + 1] *= gain; data[i + 2] *= gain;
+      }
+      if (y % 48 === 47) { await yieldTask(); if (!isCurrent()) return false; }
+    }
+    ctx.putImageData(image, 0, 0); return true;
+  }
+  async function paintSmear({ ctx, g, pad, side, yEdge, boundary, icingRGB, settings, colorAt, seed, isCurrent }) {
+    const width = g.width, dir = side === 'top' ? 1 : -1, rows = 26, inner = Math.min(46, Math.floor(g.height * .42)), noise = smearNoise(seed);
+    const path = smoothField(smoothField(boundary, 16), 16); // the knife glides over notches that the icing edge itself keeps
+    const blend = clamp(settings.blend / .65, 0, 1.35), cake = new Float32Array(rows * width * 3), short = new Float32Array(cake.length), long = new Float32Array(cake.length);
+    for (let r = 0; r < rows; r++) {
+      for (let x = 0; x < width; x++) { const p = g.toViewport(x, yEdge + path[x] - dir * (r + 1)); cake.set(colorAt(p.x, p.y), (r * width + x) * 3); }
+      if (r % 8 === 7) { await yieldTask(); if (!isCurrent()) return false; }
+    }
+    // The knife travels left to right, so each point carries an average of the crumb it has already crossed.
+    let mean = 0; for (let i = 0; i < cake.length; i += 3) mean += cake[i] * .2126 + cake[i + 1] * .7152 + cake[i + 2] * .0722; mean = Math.max(1, mean / (rows * width));
+    // Holes hold no crumb to pick up, so raised crumb outweighs shadow in the dragged color.
+    const weight = new Float32Array(rows * width); for (let i = 0; i < weight.length; i++) weight[i] = clamp((cake[i * 3] * .2126 + cake[i * 3 + 1] * .7152 + cake[i * 3 + 2] * .0722) / mean, .12, 1.7) ** 2;
+    const drag = (target, reach) => { for (let r = 0; r < rows; r++) for (let c = 0; c < 3; c++) { let sum = 0, total = 0; for (let x = 0; x < width; x++) { const i = r * width + x; sum += cake[i * 3 + c] * weight[i]; total += weight[i]; if (x >= reach) { const j = i - reach; sum -= cake[j * 3 + c] * weight[j]; total -= weight[j]; } target[i * 3 + c] = sum / Math.max(.001, total); } } };
+    drag(short, 7); drag(long, Math.round(16 + settings.lineDrift * 4));
+    const top = Math.max(0, Math.floor(pad + yEdge - (dir > 0 ? pad : inner + 10))), bottom = Math.min(ctx.canvas.height, Math.ceil(pad + yEdge + (dir > 0 ? inner + 10 : pad))), image = ctx.getImageData(0, top, width, bottom - top), data = image.data;
+    const over = (i, r, gr, b, a) => { const under = data[i + 3] / 255, out = a + under * (1 - a); if (out <= 0) return; data[i] = (r * a + data[i] * under * (1 - a)) / out; data[i + 1] = (gr * a + data[i + 1] * under * (1 - a)) / out; data[i + 2] = (b * a + data[i + 2] * under * (1 - a)) / out; data[i + 3] = out * 255; };
+    for (let x = 0; x < width; x++) {
+      const tongue = noise(x / 46, 11.3) ** 3, into = Math.min(inner, settings.lineHold * (.3 + .75 * noise(x / 105, 2.1)) + tongue * 24), film = Math.min(pad - 3, 4 + 17 * noise(x / 62, 7.9) ** 1.4 + tongue * 7);
+      for (let y = 0; y < bottom - top; y++) {
+        const line = y + top + .5 - pad - yEdge, inside = dir * (line - boundary[x]) >= 0, glide = dir * (line - path[x]), depth = inside ? Math.max(0, glide) : Math.min(0, glide), i = (y * width + x) * 4, wave = glide + 4 * noise(x / 85, 5.5);
+        const streak = .62 * noise(x / 78, wave / 3.1 + 30) + .38 * noise(x / 27, wave / 1.5 + 60);
+        if (inside) {
+          const t = depth / into; if (t >= 1) continue;
+          const row = Math.min(rows - 1, Math.floor(depth * .55)), o = (row * width + x) * 3, far = clamp(depth / 9, 0, 1);
+          const amount = clamp(blend * ((1 - t) ** 1.25 * smoothstep(.3 + t * .3, .58 + t * .3, streak) * .74 + (.16 + .34 * noise(x / 130, 44.4)) * (1 - t) ** 1.7), 0, .88);
+          over(i, short[o] + (long[o] - short[o]) * far, short[o + 1] + (long[o + 1] - short[o + 1]) * far, short[o + 2] + (long[o + 2] - short[o + 2]) * far, amount);
+        } else {
+          const e = -depth, row = Math.min(rows - 1, Math.floor(e)), o = (row * width + x) * 3, t = e / film;
+          if (e < 9) over(i, short[o] * .25, short[o + 1] * .2, short[o + 2] * .2, (dir < 0 ? .3 : .14) * (1 - e / 9) ** 1.6 * Math.min(1, blend)); // the icing's own soft shadow
+          if (t >= 1) continue;
+          // Cream catches the raised crumb first and leaves the holes dark.
+          const raised = (cake[o] * .2126 + cake[o + 1] * .7152 + cake[o + 2] * .0722) / mean, caught = smoothstep(.5, 1.1, raised);
+          const amount = clamp(blend * (1 - t) ** .8 * smoothstep(.26 + t * .34, .52 + t * .34, streak) * (.06 + .94 * caught), 0, .94), tint = .12 + .3 * t;
+          over(i, icingRGB[0] * (1 - tint) + long[o] * tint, icingRGB[1] * (1 - tint) + long[o + 1] * tint, icingRGB[2] * (1 - tint) + long[o + 2] * tint, amount);
+        }
+      }
+      if (x % 256 === 255) { await yieldTask(); if (!isCurrent()) return false; }
+    }
+    // Loose crumbs: small pieces of the same photograph, pulled off the edge and left behind with a short trail.
+    const random = k => noise(k * 17.31 + .5, 91.7), count = Math.round(width / 11 * Math.min(1, blend));
+    for (let k = 0; k < count; k++) {
+      const cx = Math.round(random(k + 900) * width), depth = Math.min(inner - 4, -1 - Math.log(Math.max(.02, random(k + 1800))) * 7), size = (.7 + random(k + 2700) ** 3 * 4.6) * (1 - depth / 90), tail = random(k + 3600) > .62 ? 6 + random(k + 5400) * 20 : 0;
+      if (cx < 5 || cx > width - 34 || noise(cx / 75, 63.2) < .36 + random(k + 6300) * .3) continue; // crumbs gather where the knife caught
+      const cy = pad + yEdge + boundary[cx] + dir * depth - top, sourceRow = Math.floor(random(k + 4500) * (rows - 8)) + 4;
+      for (let dy = -Math.ceil(size) - 1; dy <= Math.ceil(size) + 2; dy++) for (let dx = -Math.ceil(size) - 1; dx <= Math.ceil(size + tail); dx++) {
+        const px = cx + dx, py = Math.round(cy) + dy; if (px < 0 || px >= width || py < 0 || py >= bottom - top) continue;
+        const i = (py * width + px) * 4; if (data[i + 3] < 250) continue;
+        const rough = size * (.55 + .9 * noise(px / 1.9, py / 1.9 + k)), distance = Math.hypot(dx * .86, dy * 1.2), o = (clamp(sourceRow + dy, 0, rows - 1) * width + px) * 3;
+        if (distance <= rough) over(i, cake[o], cake[o + 1], cake[o + 2], .9 * clamp(rough - distance + .45, 0, 1));
+        else if (Math.hypot(dx - .6, dy - 1.2) <= rough) over(i, long[o] * .35, long[o + 1] * .3, long[o + 2] * .3, .2);
+        else if (tail && dx > 0 && Math.abs(dy) < Math.max(.6, size * .4)) over(i, long[o], long[o + 1], long[o + 2], .26 * (1 - dx / (size + tail)));
+      }
+    }
+    ctx.putImageData(image, 0, top); return true;
+  }
   async function render({ presetId, controls, blur = {}, icingSoftness = .16, poreSensitivity = .42, diagnostic = false } = {}) {
     const token = ++generation, started = performance.now(), basePreset = CAKE_PRESET_BY_ID[presetId] || CAKE_PRESET_BY_ID.redVelvet;
     const scale = CakeTextureRenderer.resolveScale(basePreset.id, storedState.colors?.cakeZoom);
@@ -144,7 +220,7 @@
       const mixer = document.createElement('div'); document.body.append(mixer);
       const mix = (color, percent) => { mixer.style.color = `color-mix(in srgb,${icing},${color} ${percent}%)`; return getComputedStyle(mixer).color; };
       const shoulderLight = mix('white', clamp(18 * (1 - icingSoftness / 5), 10, 18));
-      const bodyLight = mix('white', 9), bodyShade = mix('black', 14), lowerShade = mix('black', 23);
+      const bodyLight = mix('white', 9), bodyShade = mix('#8f6238', 9), lowerShade = mix('#6f4526', 19); // warm shade: black turned cream gray
       mixer.remove();
       gradient.addColorStop(0, shoulderLight); gradient.addColorStop(.09, bodyLight);
       gradient.addColorStop(.24, icing); gradient.addColorStop(.48, icing);
@@ -211,6 +287,20 @@
         const overlay = document.createElement('canvas'); overlay.width = g.width; overlay.height = stripH; overlay.getContext('2d').putImageData(paint, 0, 0); ctx.drawImage(overlay, 0, yEdge);
         const project = c => {const points=[g.toViewport(c.x0,yEdge+c.y0-pad),g.toViewport(c.x1+1,yEdge+c.y0-pad),g.toViewport(c.x0,yEdge+c.y1+1-pad),g.toViewport(c.x1+1,yEdge+c.y1+1-pad)];const left=Math.min(...points.map(p=>p.x)),top=Math.min(...points.map(p=>p.y)),right=Math.max(...points.map(p=>p.x)),bottom=Math.max(...points.map(p=>p.y));return {...c,viewportBounds:{left,top,right,bottom}};};
         reports.push({ band: band.className, side, geometry: { width: g.width, height: g.height, box: g.box,origin:g.toViewport(0,yEdge),xBasis:g.toViewport(1,yEdge),yBasis:g.toViewport(0,yEdge+1) }, downwardCrumbPixels, contour:Array.from(result.contour), crumbMask:Array.from(result.crumb), crumbDepth:Array.from(result.crumbDepth), pockets: result.pockets.map(project), boundaryMaxDown: Math.max(...result.boundary), structuralComponents: structure.components.length, rejectedInclusions: structure.components.filter(c => c.inclusion).map(project), crumbColumns: [...Array(g.width).keys()].filter(x => { const i = (pad - 1) * g.width + x; return !structure.labels[i] && (structure.labels[Math.max(0,i-1)] || structure.labels[Math.min(structure.labels.length-1,i+1)]); }) });
+      }
+      // The strip is tinted once as a picture, so custom (luminosity) cakes smear in their own color too.
+      if (settings.blend > 0 && settings.lineFrequency > 0) {
+        const isCurrent = () => token === generation, icingRGB = toRGB(icing), tint = getComputedStyle(document.documentElement).getPropertyValue('--cake-tint').trim(), tinted = new Map();
+        const colorAt = (x, y) => {
+          const native = sample(display, displayMapping, x, y); if (preset.defaultBlend !== 'luminosity') return native;
+          const key = native[0] >> 3 << 10 | native[1] >> 3 << 5 | native[2] >> 3; if (!tinted.has(key)) tinted.set(key, luminosityColor(native, tint)); return tinted.get(key);
+        };
+        const seed = [...`${preset.id}:${band.className.replace(' contact-rendered', '')}`].reduce((n, c) => Math.imul(n ^ c.charCodeAt(0), 16777619) | 0, 20261215);
+        if (!await paintRidges(ctx, canvas.width, canvas.height, Math.min(1, settings.blend / .65), seed, isCurrent)) return null;
+        for (const { side, yEdge, result } of edges) {
+          if (side === 'top' && band.classList.contains('frosting-band-one')) continue; // nothing but air above the first layer
+          if (!await paintSmear({ ctx, g, pad, side, yEdge, boundary: result.boundary, icingRGB, settings, colorAt, seed: seed + (side === 'top' ? 7 : 13), isCurrent })) return null;
+        }
       }
       if (token !== generation) return null;
       canvas.contactEdges={pad,top:edges[0].result.boundary.slice(),bottom:edges[1].result.boundary.slice()};

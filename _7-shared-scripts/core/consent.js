@@ -28,10 +28,12 @@ export function createConsent({ doc = document, target = window, storage = {
     const cookie = cookieValue(doc);
     let local = null, failedLocal = false;
     try { local = parse(storage.getItem(KEY)); } catch { failedLocal = true; }
-    const allowed = sessionChoice ?? cookie ?? local ?? false;
+    // The standalone Labs pages make no sound until a song, key or game is picked, so they do not ask first.
+    const standalone = Boolean(globalThis.SITE_STANDALONE);
+    const allowed = sessionChoice ?? cookie ?? local ?? standalone;
     return Object.freeze({ key: KEY, cookieName: COOKIE,
       hasCookie: cookie !== null, hasLocalStorage: local !== null,
-      allowed, shouldPrompt: sessionChoice === null && cookie === null && local === null,
+      allowed, shouldPrompt: !standalone && sessionChoice === null && cookie === null && local === null,
       cookieValue: cookie, localValue: local,
       persistence: failedLocal || failedWrite ? 'session' : 'persistent' });
   }

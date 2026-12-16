@@ -2,9 +2,9 @@
 (function(scope){
   const visuals = {
     strawberry: { image:'toppers/sliced-strawberry-v1.webp', heightScale:1, width:64, cutFace:true },
-    rosette: { image:'toppers/sliced-rosette-v1.webp', heightScale:1, width:52, icing:true },
-    pipedDollop: { image:'phase10-piped-dollop-v1.png', heightScale:1, width:52, icing:true },
-    pipedRuffle: { image:'phase10-piped-ruffle-v1.png', heightScale:1, width:52, icing:true },
+    rosette: { image:'toppers/sliced-rosette-v1.webp', sliceImage:'toppers/piped-cut-swirl-v1.webp', heightScale:1, width:52, icing:true },
+    pipedDollop: { image:'phase10-piped-dollop-v1.png', sliceImage:'toppers/piped-cut-dome-v1.webp', heightScale:1, width:52, icing:true },
+    pipedRuffle: { image:'phase10-piped-ruffle-v1.png', sliceImage:'toppers/piped-cut-swirl-v1.webp', heightScale:1, width:52, icing:true },
     fondantDisc: { image:'phase10-fondant-disc-v1.png', heightScale:1, width:64 },
     fondantRibbon: { image:'phase10-fondant-ribbon-v1.png', heightScale:1, width:64 },
     chocolateChips: { image:'toppers/chocolate-chip-cutface-v1.webp', heightScale:1, width:34, cutFace:true },

@@ -1100,8 +1100,10 @@ function setupPlayer() {
         changeOwnedMediaSound(audio, activeVideo, { muted: nextMuted });
       }
     });
-  player.loadVideos([VIDEO_SRC]);
-  player.setActiveVideo(0, { showControls: true });
+  if (VIDEO_LIST.length) {
+    player.loadVideos([VIDEO_SRC]);
+    player.setActiveVideo(0, { showControls: true });
+  }
 
   playerVideo = player.videos[0] || null;
   playerBaseVideo = playerVideo;
@@ -2248,8 +2250,47 @@ function drawGameSplash(ctx, rect, nowMs) {
   });
 }
 
+function drawArcadeMenu(ctx, rect, layout) {
+  const accent = getCssVar('--hl-secondary-color', '#1ca36b');
+  ctx.save();
+  ctx.fillStyle = 'rgba(10, 10, 10, 0.55)';
+  ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `${Math.round(layout.titleRect.h * 0.72)}px "Arvo", "Times New Roman", serif`;
+  ctx.fillText('Pick a game', rect.x + rect.w / 2, layout.titleRect.y + layout.titleRect.h / 2, layout.titleRect.w);
+  layout.games.forEach(slot => {
+    const { cx, cy, r } = slot.thumb;
+    const hover = hoveredGameId === slot.id;
+    const radius = r * (hover ? 1.05 : 1);
+    const thumb = ensureGameThumb(slot.id);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fillStyle = getCssVar('--secondary-color', '#5a2a86');
+    ctx.fill();
+    ctx.clip();
+    if (thumb) safeDrawImage(ctx, thumb, cx - radius, cy - radius, radius * 2, radius * 2);
+    ctx.restore();
+    ctx.save();
+    if (hover) { ctx.shadowColor = 'rgba(63, 255, 120, 0.85)'; ctx.shadowBlur = r * 0.12; }
+    ctx.strokeStyle = hover ? 'rgba(63, 255, 120, 0.95)' : accent;
+    ctx.lineWidth = Math.max(3, r * 0.04);
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `${Math.round(slot.pill.h * 0.66)}px "Arvo", "Times New Roman", serif`;
+    ctx.fillText(slot.label, cx, slot.pill.y + slot.pill.h / 2, slot.pill.w);
+    ctx.restore();
+  });
+  ctx.restore();
+}
+
 function drawMenu(ctx, rect) {
   const layout = getMenuRects(rect);
+  if (!VIDEO_LIST.length) { drawArcadeMenu(ctx, rect, layout); return; }
   ctx.save();
   ctx.fillStyle = 'rgba(10, 10, 10, 0.55)';
   ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
@@ -3382,7 +3423,7 @@ function getCssVar(name, fallback) {
 }
 
 // Board-game stand artwork shares one Games settings panel with the graphics shelf.
-Promise.all([import('../debug/panel-shell.js'),import('../_3-graphics/shelf/token-settings.mjs')]).then(([{initPanelShell},{createTokenSettingsPanel}])=>{
+if (!globalThis.SITE_STANDALONE) Promise.all([import('../debug/panel-shell.js'),import('../_3-graphics/shelf/token-settings.mjs')]).then(([{initPanelShell},{createTokenSettingsPanel}])=>{
  const panel=initPanelShell();const unregister=panel.registerContext('games-tabletop','Tabletop',createTokenSettingsPanel());
  addEventListener('pagehide',event=>{if(!event.persisted)unregister();},{once:true});
 }).catch(error=>console.warn('Character stand settings unavailable',error));

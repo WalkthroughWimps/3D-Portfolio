@@ -1,0 +1,48 @@
+/* Loaded last, and only by the standalone Labs copies of the arcade and piano. */
+.labs-back {
+  position: fixed;
+  z-index: 10010;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  left: max(12px, env(safe-area-inset-left, 0px));
+  display: inline-flex;
+  align-items: center;
+  gap: .45em;
+  min-height: 44px;
+  padding: 0 1rem;
+  border-radius: 10px;
+  background: rgba(12, 14, 13, .82);
+  color: #fff;
+  font: 600 1rem/1 "Segoe UI", system-ui, sans-serif;
+  text-decoration: none;
+}
+.labs-back:hover { background: #000; text-decoration: underline; }
+.labs-back:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+/* The piano's text note is only useful when 3D graphics are unavailable. */
+.labs-piano:not(.music-webgl-unavailable) .scene-alternative { display: none; }
+
+/* While a game is open, the game's own back button returns to the arcade; these two would cover its controls. */
+.labs-arcade:has(iframe) :is(.labs-back, .scene-alternative) { display: none; }
+.labs-arcade > button[aria-label="Back to games"] { top: 12px; right: 12px; bottom: auto !important; left: auto !important; }
+
+.labs-turn { display: none; }
+@media (orientation: portrait) and (max-width: 600px) {
+  .labs-turn {
+    position: fixed;
+    z-index: 10;
+    right: 12px;
+    bottom: max(20px, env(safe-area-inset-bottom, 0px));
+    left: 12px;
+    display: block;
+    margin: 0;
+    color: #fff;
+    font: 400 1rem/1.4 "Segoe UI", system-ui, sans-serif;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  /* The arcade menu reads well upright; only an open game needs the width. */
+  .labs-arcade .labs-turn { bottom: 4.5rem; padding: .6rem; background: rgba(12, 14, 13, .82); }
+  .labs-arcade:not(:has(iframe)) .labs-turn { display: none; }
+  .labs-arcade > button[aria-label="Back to games"] { top: auto; bottom: 1rem !important; }
+}

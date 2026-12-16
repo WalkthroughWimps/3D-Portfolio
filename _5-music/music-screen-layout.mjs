@@ -59,8 +59,33 @@ export function musicPlayerRect(width, height) {
   return { x, y: (height - h) / 2, w, h };
 }
 
+// Standalone piano on Labs: a 16:10 screen with no side panels. The 16:9 video
+// fills the width and the strip left underneath holds the playback controls.
+export const PIANO_ONLY_SCREEN = Object.freeze({ aspect: 16 / 10, controlsRatio: .1 });
+function layoutPianoOnlyZones(width, height) {
+  const h = Math.min(height, width * 9 / 16);
+  return {
+    leftW: 0, midW: width, rightX: width, rightW: 0, leftScale: 1, rightScale: 1,
+    video: {x:0,y:0,w:width,h}, recorder: {x:width,y:0,w:0,h:0}
+  };
+}
+
+// Two rows of song pictures with their names beside them, for the standalone piano.
+export function layoutPianoOnlySongs(width, height, count = 4) {
+  const rows = Math.ceil(count / 2);
+  const top = height * .2, rowH = height * .7 / rows, cell = width * .47;
+  const r = Math.min(cell * .23, rowH * .44);
+  return Array.from({length: count}, (_, i) => {
+    const left = width * .03 + (i % 2) * cell;
+    const x = left + r * 1.12;
+    const labelX = x + r * 1.2;
+    return { x, y: top + rowH * (Math.floor(i / 2) + .5), r, labelX, labelW: left + cell - labelX };
+  });
+}
+
 // Expand around the screen center so both side panels give the video room.
-export function layoutMusicVideoZones(width, height, progress = 0) {
+export function layoutMusicVideoZones(width, height, progress = 0, pianoOnly = globalThis.SITE_STANDALONE?.page === 'piano') {
+  if (pianoOnly) return layoutPianoOnlyZones(width, height);
   const p = clamp01(progress);
   const base = musicPlayerRect(width, height);
   const baseRightW = width - base.x - base.w;

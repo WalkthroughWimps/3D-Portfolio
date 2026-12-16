@@ -15,7 +15,7 @@ test('Labs build includes the public Cake demo and retains Route Map and host fi
   const output = path.join(fixture, 'dist-labs-root');
   try {
     fs.cpSync(path.join(root, 'labs'), fixtureLabs, {recursive: true});
-    execFileSync(process.execPath, [path.join(fixtureLabs, 'build-labs-root.js')], {cwd: fixture});
+    execFileSync(process.execPath, [path.join(fixtureLabs, 'build-labs-root.js')], {cwd: fixture, env: {...process.env, LABS_PORTFOLIO_ROOT: root}});
 
     const cake = path.join(output, 'cake');
     assert.equal(fs.existsSync(path.join(cake, 'index.html')), true);

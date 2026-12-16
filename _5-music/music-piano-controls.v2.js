@@ -11,8 +11,8 @@ import { loadDogBarkPlayer } from './instruments/dog-bark-player.js';
 import { PICKER_COLUMNS, createLatestAuditionQueue } from './instruments/picker-state.mjs';
 import { layoutMusicTrackIcons, layoutSelectedMusicTrackIcons, drawMusicTrackIcon, withMusicCanvasState } from './music-track-icon-layout.mjs';
 import { createMusicAfterEffectsPrototype } from './after-effects-prototype/runtime.mjs';
-import { sampleInstrumentSlide, sampleScreenTransition, layoutInstrumentPanels, clipInstrumentHit, instrumentSpace, layoutMusicVideoZones, fitRecorderPreview, recorderPreviewSource } from './music-screen-layout.mjs';
-import { growUpperTablet } from './music-tablet-proportions.mjs';
+import { sampleInstrumentSlide, sampleScreenTransition, layoutInstrumentPanels, clipInstrumentHit, instrumentSpace, layoutMusicVideoZones, layoutPianoOnlySongs, PIANO_ONLY_SCREEN, fitRecorderPreview, recorderPreviewSource } from './music-screen-layout.mjs';
+import { growUpperTablet, shapeUpperTabletScreen } from './music-tablet-proportions.mjs';
 import { mountPianoShapeControls } from './intro-tester/constructor.mjs';
 import { createPianoShapeLinkage } from './intro-tester/shape-linkage.mjs';
 import { createTrackTitleController, TRACK_TITLE_DEFAULTS } from './music-tablet-title-state.mjs';
@@ -22,7 +22,7 @@ import { isInteractiveKeyboardTarget } from '../_7-shared-scripts/core/keyboard-
 import { getSharedSettings } from '../_7-shared-scripts/core/settings.js';
 import { createProjectedOverlapUi, projectObjectFootprint } from '../_7-shared-scripts/core/projected-overlap-ui.js';
 
-const babyAfterEffectsPrototype = createMusicAfterEffectsPrototype({
+const babyAfterEffectsPrototype = globalThis.SITE_STANDALONE ? { setEnabled() {}, isActive: () => false, draw() {}, dispose() {} } : createMusicAfterEffectsPrototype({
   metadataUrl: './after-effects-prototype/baby-note-symbols.json',
   videoUrl: './after-effects-prototype/output/baby-note-symbols.webm'
 });
@@ -42,6 +42,9 @@ import { getEffectiveAudioSettings, patchAudioSettings } from '../_7-shared-scri
 import { bindMusicHighlights } from './music-highlights.js?v=20261023-glow-1';
 import { createSceneStickyAdapter, createSceneInputOwnership } from '../_7-shared-scripts/sticky-notes/scene-adapter.js';
 let musicPageSignal = null;
+// True only in the standalone copy on Labs: songs and instruments, with no
+// Sunil video or recorder panel and a 16:10 upper screen.
+const PIANO_ONLY = globalThis.SITE_STANDALONE?.page === 'piano';
 let musicOverlapUi = null, musicOverlapAt = 0;
 const MUSIC_OVERLAP_TARGETS = '.page-summary-trigger, .page-summary-panel, .header > .title, .header-utility-dock, .header-mouse-controls, .header-gear, .header-beta-label';
 let musicHighlights = null;
@@ -313,10 +316,10 @@ else {
 }
 let centerOnViewport = false;
 let musicFeatherControls = true;
-const FALLING_NOTE_IMPACT_DEFAULTS = Object.freeze({ effect: 'neon-sparks', intensity: 100, particleSize: 125, particleCount: 8, duration: 350, spread: 100, glow: true, velocitySensitivity: true, pitchVariation: true, embers: true, shockwave: true, reducedMotion: false });
+const FALLING_NOTE_IMPACT_DEFAULTS = Object.freeze({ effect: 'off', intensity: 100, particleSize: 125, particleCount: 8, duration: 350, spread: 100, glow: true, velocitySensitivity: true, pitchVariation: true, embers: true, shockwave: true, reducedMotion: false });
 let fallingNoteImpactSettings = { ...FALLING_NOTE_IMPACT_DEFAULTS };
-let fallingNoteEffect = 'lightning';
-let fallingNoteVisibility = 'dim';
+let fallingNoteEffect = 'off';
+let fallingNoteVisibility = 'solid';
 let fallingNoteIntensity = 135;
 let fallingNotePattern = 'none';
 let fallingNotePatternStyle = { blend: 'glow', scale: 100, thickness: 100, opacity: 45, speed: 30, direction: 90 };
@@ -753,8 +756,8 @@ stopMusicCenterSetting = getSharedSettings().subscribe((snapshot, change) => {
     shockwave: music.impactShockwave ?? FALLING_NOTE_IMPACT_DEFAULTS.shockwave,
     reducedMotion: snapshot?.accessibility?.reducedMotion === true
   };
-  fallingNoteEffect = music.fallingNoteEffect ?? 'lightning';
-  fallingNoteVisibility = music.fallingNoteVisibility ?? 'dim';
+  fallingNoteEffect = music.fallingNoteEffect ?? 'off';
+  fallingNoteVisibility = music.fallingNoteVisibility ?? 'solid';
   fallingNoteIntensity = music.fallingNoteIntensity ?? 135;
   fallingNotePattern = music.fallingNotePattern ?? 'none';
   fallingNotePatternStyle = {
@@ -1193,10 +1196,10 @@ const topPadIconImages = topPadIconSources.map((src) => {
   return img;
 });
 const topPadVideo = {
-  thumbImg: (() => { const img = new Image(); img.crossOrigin = 'anonymous'; img.decoding = 'async'; img.loading = 'eager'; img.src = assetUrl(MEDIA_CATALOG.music.topPad.thumbnail); img.onload = () => { try { renderTopPadGrid(); } catch { } }; return img; })(),
-  lqVideo: (() => { const v = document.createElement('video'); v.crossOrigin = 'anonymous'; v.src = assetUrl(MEDIA_CATALOG.music.topPad.preview); v.muted = true; v.loop = false; v.preload = 'auto'; v.playsInline = true; v.setAttribute('playsinline', ''); return v; })(),
-  hqVideo: (() => { const v = document.createElement('video'); v.crossOrigin = 'anonymous'; v.src = assetUrl(MEDIA_CATALOG.music.topPad.video); v.muted = true; v.loop = false; v.preload = 'auto'; v.playsInline = true; v.setAttribute('playsinline', ''); return v; })(),
-  audio: (() => { const a = document.createElement('audio'); a.crossOrigin = 'anonymous'; a.src = assetUrl(MEDIA_CATALOG.music.topPad.audio); a.preload = 'auto'; return a; })(),
+  thumbImg: (() => { const img = new Image(); img.crossOrigin = 'anonymous'; img.decoding = 'async'; img.loading = 'eager'; if (!PIANO_ONLY) img.src = assetUrl(MEDIA_CATALOG.music.topPad.thumbnail); img.onload = () => { try { renderTopPadGrid(); } catch { } }; return img; })(),
+  lqVideo: (() => { const v = document.createElement('video'); v.crossOrigin = 'anonymous'; if (!PIANO_ONLY) v.src = assetUrl(MEDIA_CATALOG.music.topPad.preview); v.muted = true; v.loop = false; v.preload = 'auto'; v.playsInline = true; v.setAttribute('playsinline', ''); return v; })(),
+  hqVideo: (() => { const v = document.createElement('video'); v.crossOrigin = 'anonymous'; if (!PIANO_ONLY) v.src = assetUrl(MEDIA_CATALOG.music.topPad.video); v.muted = true; v.loop = false; v.preload = 'auto'; v.playsInline = true; v.setAttribute('playsinline', ''); return v; })(),
+  audio: (() => { const a = document.createElement('audio'); a.crossOrigin = 'anonymous'; if (!PIANO_ONLY) a.src = assetUrl(MEDIA_CATALOG.music.topPad.audio); a.preload = 'auto'; return a; })(),
   mode: 'idle',
   previewTimer: null,
   playing: false,
@@ -5092,7 +5095,7 @@ function remapTextureToUvBounds(mesh, texture) {
       if (z > maxZ) { maxZ = z; iMaxZ = i; }
     }
   }
-  if (TOPPAD_UV_OVERRIDE && Number.isFinite(TOPPAD_UV_OVERRIDE.umin) && Number.isFinite(TOPPAD_UV_OVERRIDE.umax) &&
+  if (!globalThis.SITE_STANDALONE && TOPPAD_UV_OVERRIDE && Number.isFinite(TOPPAD_UV_OVERRIDE.umin) && Number.isFinite(TOPPAD_UV_OVERRIDE.umax) &&
     Number.isFinite(TOPPAD_UV_OVERRIDE.vmin) && Number.isFinite(TOPPAD_UV_OVERRIDE.vmax)) {
     umin = TOPPAD_UV_OVERRIDE.umin;
     umax = TOPPAD_UV_OVERRIDE.umax;
@@ -5165,7 +5168,53 @@ const recorderPreviewImage = new Image();
 recorderPreviewImage.crossOrigin = 'anonymous';
 recorderPreviewImage.decoding = 'async';
 recorderPreviewImage.onload = () => { if (!musicPageDisposed) renderTopPadGrid(); };
-recorderPreviewImage.src = assetUrl('../assets/svg/music-record-layout.png');
+if (!PIANO_ONLY) recorderPreviewImage.src = assetUrl('../assets/svg/music-record-layout.png');
+
+// Standalone piano: the song chooser, shown until a song is picked.
+function drawPianoOnlySongs(ctx, W, H) {
+  const circles = layoutPianoOnlySongs(W, H, TRACK_ICON_KEYS.length);
+  topPadUiRects = { speedButtons: [], playRect: null, stopRect: null, speedCircle: null, trackCircles: [], gridToggle: null, instrumentModeToggle: null, syncSlider: null, volumeSlider: null, sunilCircle: null };
+  if (!musicWelcome) return;
+  topPadUiRects.trackCircles = circles;
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = MUSIC_SCREEN_THEME.fg;
+  ctx.font = `500 ${Math.round(H * .095)}px "Segoe UI", sans-serif`;
+  ctx.fillText('Pick a song', W / 2, H * .115);
+  circles.forEach((circle, index) => {
+    const key = TRACK_ICON_KEYS[index];
+    const hover = topPadHoverUi?.type === 'track' && topPadHoverUi.index === index;
+    drawMusicTrackIcon(ctx, { ...circle, alpha: 1, r: circle.r * (hover ? 1.04 : 1) }, {
+      image: topPadIconImages[index], hover, color: TRACK_ICON_STROKES[key], drawImage: safeDrawImage
+    });
+    const name = MUSIC_TRACK_NAMES[key];
+    const lines = { baby: ['Baby, Just', 'Shut Up:', 'A Lullaby'], raisins: ['Those Raisins', 'Are Mine!'], forests: ['No Forests', 'Left to Give'], 'snow-thanks': ['Who Invited', 'the Flautist!?'] }[key] || [name];
+    ctx.fillStyle = hover ? MUSIC_SCREEN_THEME.accent : MUSIC_SCREEN_THEME.fg;
+    ctx.textAlign = 'left';
+    ctx.font = `500 ${Math.round(H * .058)}px "Segoe UI", sans-serif`;
+    lines.forEach((line, row) => ctx.fillText(line, circle.labelX, circle.y + H * .073 * (row - (lines.length - 1) / 2), circle.labelW));
+  });
+  ctx.textAlign = 'center';
+  ctx.fillStyle = MUSIC_SCREEN_THEME.fg;
+  ctx.font = `400 ${Math.round(H * .043)}px "Segoe UI", sans-serif`;
+  ctx.fillText('Or play the keys and change the sound below.', W / 2, H * .945, W * .94);
+  ctx.restore();
+}
+
+// The bottom strip always shows. The top bar covers the video, so it fades while a song plays.
+function drawPianoOnlyControls(ctx, source, video, playing) {
+  const { width: W, height: H } = source;
+  const stripY = Math.min(video.h, H * (1 - PIANO_ONLY_SCREEN.controlsRatio));
+  ctx.drawImage(source, 0, stripY, W, H - stripY, 0, stripY, W, H - stripY);
+  const idleMs = performance.now() - lastMusicVideoControlsActivityTs;
+  const alpha = playing ? Math.max(0, Math.min(1, (2600 - idleMs) / 400)) : 1;
+  if (alpha <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(source, 0, 0, W, stripY, 0, 0, W, stripY);
+  ctx.restore();
+}
 
 function renderTopPadGrid() {
   if (!topPadCanvas || !topPadCtx || !topPadTexture) return;
@@ -5217,6 +5266,9 @@ function renderTopPadGrid() {
   const greenTertiary = MUSIC_SCREEN_THEME.accent;
   const textLight = MUSIC_SCREEN_THEME.fg;
   const titleY = Math.round(cellH * 0.75);
+  const pianoOnly = globalThis.SITE_STANDALONE?.page === 'piano';
+  if (pianoOnly) drawPianoOnlySongs(ctx, W, H);
+  else {
   withMusicCanvasState(ctx, () => {
     ctx.translate(leftW / 2, H / 2);
     ctx.scale(zones.leftScale, zones.leftScale);
@@ -5357,6 +5409,7 @@ function renderTopPadGrid() {
     ctx.drawImage(recorderPreviewImage, source.x, source.y, source.w, source.h, recorderRect.x, recorderRect.y, recorderRect.w, recorderRect.h);
   }
   ctx.restore();
+  }
 
   // Middle section: thumbnail + info box
   const thumbBounds = {
@@ -5456,14 +5509,16 @@ function renderTopPadGrid() {
           speed: true,
           pitch: false,
           sync: true,
+          ...(pianoOnly ? { sync: false } : {}),
           tablet: false
         }
       };
       trackVideo.ui.setState(s);
       trackVideo.ui.draw(trackVideo.uiCtx, { alpha: 1 });
-      ctx.drawImage(trackVideo.uiCanvas, playerControlsRect.x, playerControlsRect.y, playerControlsRect.w, playerControlsRect.h);
+      if (pianoOnly) drawPianoOnlyControls(ctx, trackVideo.uiCanvas, viewRect, s.playing);
+      else ctx.drawImage(trackVideo.uiCanvas, playerControlsRect.x, playerControlsRect.y, playerControlsRect.w, playerControlsRect.h);
     }
-  } else if (musicWelcome && topPadVideo.mode === 'idle') {
+  } else if (!pianoOnly && musicWelcome && topPadVideo.mode === 'idle') {
     const welcome = getTopPadPlayerRect(W, H);
     ctx.fillStyle = MUSIC_SCREEN_THEME.bg; ctx.fillRect(welcome.x, 0, welcome.w, H);
     const cx = welcome.x + welcome.w / 2;
@@ -5585,14 +5640,16 @@ function renderTopPadGrid() {
       }
     }
   }
-  ctx.save();
-  ctx.strokeStyle = '#eedb51';
-  ctx.lineWidth = Math.max(2, cellW * .025);
-  ctx.beginPath();
-  ctx.moveTo(leftW, 0); ctx.lineTo(leftW, H);
-  ctx.moveTo(rightX, 0); ctx.lineTo(rightX, H);
-  ctx.stroke();
-  ctx.restore();
+  if (!pianoOnly) {
+    ctx.save();
+    ctx.strokeStyle = '#eedb51';
+    ctx.lineWidth = Math.max(2, cellW * .025);
+    ctx.beginPath();
+    ctx.moveTo(leftW, 0); ctx.lineTo(leftW, H);
+    ctx.moveTo(rightX, 0); ctx.lineTo(rightX, H);
+    ctx.stroke();
+    ctx.restore();
+  }
   if (showTopPadGrid) {
     const fontSize = Math.max(12, Math.round(Math.min(cellW, cellH) * 0.4));
     ctx.fillStyle = 'rgba(220, 220, 220, 0.9)';
@@ -6455,6 +6512,11 @@ const TRACKS = {
     }
   }
 };
+// Labs serves small MP3 copies made from these same WAV files (labs/standalone/score-audio),
+// so they keep the WAV timing above. The portfolio keeps using the WAV files.
+if (PIANO_ONLY) for (const [key, name] of [['baby', 'baby'], ['snow-thanks', 'flautist'], ['raisins', 'raisins'], ['forests', 'forests']]) {
+  TRACKS[key].audioCandidates.unshift(assetUrl(`../score-audio/${name}.mp3`));
+}
 let currentTrackKey = 'baby';
 let musicWelcome = true;
 let musicTrackSelectionPending = false;
@@ -6715,7 +6777,8 @@ const pianoModelUrl = usingPianoShapeTester
 loader.load(`${pianoModelUrl}?${MODEL_VERSION}`,
   gltf => {
     root = gltf.scene;
-    growUpperTablet(root);
+    if (PIANO_ONLY) shapeUpperTabletScreen(root, THREE.BufferAttribute);
+    else growUpperTablet(root);
     scene.add(root);
     // Tablet screen content: skip the thumbnail player when using the top pad grid.
     if (!USE_TOPPAD_GRID) {
@@ -7627,7 +7690,10 @@ function getTrackVideoElements(key) {
   lq.setAttribute('playsinline', '');
   const hq = document.createElement('video');
   hq.crossOrigin = 'anonymous';
-  hq.src = track.video.hq;
+  // On Labs, small touch screens play the lighter file.
+  const light = globalThis.SITE_STANDALONE && globalThis.matchMedia?.('(pointer: coarse) and (max-width: 1100px)').matches;
+  hq.src = light ? track.video.lq : track.video.hq;
+  if (globalThis.SITE_STANDALONE) lq.preload = 'metadata';
   hq.muted = true;
   hq.loop = false;
   hq.preload = 'auto';
@@ -7640,7 +7706,7 @@ function getTrackVideoElements(key) {
 
 function getTrackVideoTiming(posSec) {
   const video = TRACKS[currentTrackKey]?.video;
-  const timing = (/\.mp3(?:$|[?#])/i.test(loadedTrackAudioUrl) ? video?.mp3Timing : null) || video?.timing;
+  const timing = (/\.mp3(?:$|[?#])/i.test(loadedTrackAudioUrl) && !loadedTrackAudioUrl.includes('/score-audio/') ? video?.mp3Timing : null) || video?.timing;
   if (!timing) return { scale: 1, offsetMs: 0 };
   const { landmarks } = timing;
   if (!landmarks) return timing;
@@ -7673,7 +7739,7 @@ function syncTrackVideoToPlayback(autoplay, seek = true) {
 
 function ensureTrackVideoUi() {
   if (trackVideo.ui) return;
-  trackVideo.ui = createVideoControlsUI({ enablePointer: true, controlScale: 1.4, seekHitPadding: 18, showVolumeSlider: true, solidBars: true, compact: true, syncLabelLeft: true, feather: true, featherProfile: 'readable', speedMode: 'cycle', shortcutCapabilities: { playerView: false, exit: false, pitch: false }, backAccent: '#c4ee75', theme: MUSIC_PLAYER_THEME });
+  trackVideo.ui = createVideoControlsUI({ enablePointer: true, controlScale: 1.4, seekHitPadding: 18, showVolumeSlider: true, solidBars: true, compact: true, syncLabelLeft: true, feather: true, featherProfile: 'readable', speedMode: 'cycle', ...(globalThis.SITE_STANDALONE ? { barRatio: PIANO_ONLY_SCREEN.controlsRatio } : {}), shortcutCapabilities: { playerView: false, exit: false, pitch: false }, backAccent: '#c4ee75', theme: MUSIC_PLAYER_THEME });
   trackVideo.ui.onAction = (action) => {
     if (action.type === 'togglePlay') {
       togglePlayPause();
@@ -7713,7 +7779,7 @@ function startTrackVideoPlayback(key, { seek = true } = {}) {
   trackVideo.key = key;
   trackVideo.lqVideo = videos.lq;
   trackVideo.hqVideo = videos.hq;
-  trackVideo.followState = {};
+  trackVideo.followState = { starting: true };
   ensureTrackVideoUi();
   // A selected track owns the center screen, even before its audio starts.
   // Showing its decoded first frame prevents a stale Sunil frame from ever
@@ -11007,6 +11073,7 @@ function findKeyFromObject(obj) {
 let suppressRotate = false;
 function onPointerDown(e) {
   if (e.button === 1 || e.button === 2) return;
+  if (trackVideo.active) lastMusicVideoControlsActivityTs = performance.now();
   // Top pad UI hit test (track icons + play + speed buttons)
   try {
     if (topPadMesh && topPadCanvas && topPadUiRects) {

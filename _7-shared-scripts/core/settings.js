@@ -78,6 +78,13 @@ export function createSettingsStore({ preferences = createPreferences(), target 
           if (config.default) preferences.setItem(config.key, config.default);
         }
       }
+      if (version < 4) {
+        // Note effects were on by default, and earlier versions saved that default. They now start off, once.
+        for (const [path, previous] of [['music.impactEffect', 'neon-sparks'], ['music.fallingNoteEffect', 'lightning'], ['music.fallingNoteVisibility', 'dim']]) {
+          const field = SETTINGS_FIELDS[path];
+          if (raw.get(field.key) === previous) preferences.setItem(field.key, field.default);
+        }
+      }
       for (const [path, field] of Object.entries(SETTINGS_FIELDS)) {
         if (field.prop) continue;
         const canonical = field.parse(raw.get(field.key));

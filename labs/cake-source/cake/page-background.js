@@ -61,6 +61,7 @@
       body.style.backgroundBlendMode = 'multiply, normal';
     }
     body.dataset.cakePageBackground = id;
+    if (page === 'home') window.decorateIcing?.(); // rebuild the icing edge from this cake's own crumb
   }
 
   Promise.resolve(menuPromise).then(menu => {

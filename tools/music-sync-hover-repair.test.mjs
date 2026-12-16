@@ -91,7 +91,30 @@ test('large startup lag recovers directly and never repeatedly seeks while decod
   assert.deepEqual(seeks,[20]);
   video.seeking=false;
   followRecordedVideo(video,{targetTime:22,rate:1.0908,playing:true,nowMs:2100},state);
-  assert.deepEqual(seeks,[20,22]);
+  assert.deepEqual(seeks,[20],'a small lag plays faster instead of jumping');
+  assert(video.playbackRate>1.0908*2);
+  followRecordedVideo(video,{targetTime:30,rate:1.0908,playing:true,nowMs:2200},state);
+  assert.deepEqual(seeks,[20,30]);
+});
+
+test('a starting song plays from its first frame and catches up without a jump',()=>{
+  const {video,seeks}=videoFixture(),state={starting:true};
+  followRecordedVideo(video,{targetTime:1.14,rate:1.09,playing:false,seek:true,nowMs:0},state);
+  followRecordedVideo(video,{targetTime:1.2,rate:1.09,playing:true,seek:true,nowMs:20},state);
+  assert.deepEqual(seeks,[]);assert.equal(video.paused,false);assert(video.playbackRate>2);
+  followRecordedVideo(video,{targetTime:2,rate:1.09,playing:false,seek:true,nowMs:40},state);
+  assert.deepEqual(seeks,[2],'a paused position is still shown exactly');
+});
+
+test('a jump that hangs with its data already loaded is restarted; a slow download is left alone',()=>{
+  for(const loaded of [true,false]){
+    const {video,seeks}=videoFixture(),state={};let loads=0;
+    Object.assign(video,{seeking:true,readyState:1,currentTime:3,load(){loads++;this.seeking=false;this.currentTime=0;this.readyState=4;},
+      buffered:{length:1,start:()=>0,end:()=>loaded?30:1}});seeks.length=0;
+    for(let now=0;now<=2600;now+=100)followRecordedVideo(video,{targetTime:3+now/1000,rate:1,playing:true,nowMs:now},state);
+    assert.equal(loads,loaded?1:0);
+    if(loaded){assert.deepEqual(seeks.filter(x=>x>0),[]);assert(video.playbackRate>1.3,'catches up by playing faster');}
+  }
 });
 
 test('ordinary drift uses gentle mapped-rate correction; pause, pre-roll and tail hold still',()=>{

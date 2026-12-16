@@ -1143,7 +1143,8 @@ function decorateIcing() {
   window.CakeMaterialRenderer?.syncSelection();
   const layers = storedState.layers || {};
   const contactRequest = window.CakeContactRenderer.request({
-    presetId: cakePresetFor((storedState.colors || {}).cakePreset).id,
+    // The public page may show a different cake from the saved editor choice; the icing has to match what is visible.
+    presetId: window.CAKE_PRESET_BY_ID?.[document.body.dataset.cakePageBackground]?.id || cakePresetFor((storedState.colors || {}).cakePreset).id,
     blur: clone(storedState.blur || {}),
     icingSoftness: effectiveNumber(layers.icingSoftness ?? .16, .16, 0, 3),
     poreSensitivity: effectiveNumber(layers.pores ?? .42, .42, 0, 1)

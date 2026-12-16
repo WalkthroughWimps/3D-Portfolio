@@ -2,7 +2,11 @@
 import { createAssets } from './core/assets.js';
 import { DEFAULT_ASSET_ORIGIN, isLocalHost } from './core/asset-policy.js';
 
+// Set only by the standalone copies of these pages that Labs builds (labs/standalone/build.js).
+const standalone = globalThis.SITE_STANDALONE || null;
+
 export function isLocalDev() {
+  if (standalone) return false;
   const host = window.location.hostname;
   return isLocalHost(host);
 }
@@ -10,7 +14,8 @@ export function isLocalDev() {
 export const ASSET_ORIGIN = DEFAULT_ASSET_ORIGIN;
 
 const storedBase = (() => { try { return localStorage.getItem('ASSETS_BASE'); } catch { return null; } })();
-const assets = createAssets({ pageUrl: window.location.href, stored: storedBase,
+const assets = createAssets({ pageUrl: standalone ? document.baseURI : window.location.href,
+  stored: standalone ? standalone.assetsBase : storedBase,
   report: issue => console.warn('[assets] invalid base override', issue) });
 export const ASSETS_BASE = assets.assetsBase;
 

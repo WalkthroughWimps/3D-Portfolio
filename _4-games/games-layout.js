@@ -9,7 +9,10 @@ export const GAME_LIST = [
   { id: 'you-be-the-server', label: GAME_NAMES['you-be-the-server'], url: '../games/you-be-the-server/index.html', renderMode: 'blit' }
 ];
 
-export const VIDEO_LIST = [
+// The standalone arcade on Labs shows the games only.
+const ARCADE_ONLY = globalThis.SITE_STANDALONE?.page === 'arcade';
+
+export const VIDEO_LIST = ARCADE_ONLY ? [] : [
   { id: 'reel', label: 'Game Reel', src: assetUrl('../Videos/games-page/video-games-reel-hq.webm') },
   { id: 'christmas', label: 'Christmas', src: assetUrl('../Videos/games-page/christmas-games-hq.webm') }
 ];
@@ -32,7 +35,31 @@ export const MENU_LAYOUT = Object.freeze({
 let loggedMenuRect = false;
 let loggedMenuPositions = false;
 
+// Games-only menu: a title, then rows of three and two round pictures with their names below.
+export function getArcadeMenuRects(rect, list = GAME_LIST) {
+  const titleH = rect.h * 0.12;
+  const titleW = Math.min(rect.w * 0.6, titleH * 8);
+  const titleRect = { x: rect.x + (rect.w - titleW) / 2, y: rect.y + rect.h * 0.035, w: titleW, h: titleH };
+  const top = titleRect.y + titleH + rect.h * 0.02;
+  const perRow = 3;
+  const rows = Math.ceil(list.length / perRow);
+  const rowH = (rect.y + rect.h * 0.985 - top) / rows;
+  const cellW = rect.w * 0.96 / perRow;
+  const labelH = rowH * 0.2;
+  const r = Math.min(cellW * 0.4, (rowH - labelH) / 2 * 0.92);
+  const games = list.map((game, index) => {
+    const row = Math.floor(index / perRow);
+    const inRow = Math.min(perRow, list.length - row * perRow);
+    const cx = rect.x + rect.w / 2 + ((index % perRow) - (inRow - 1) / 2) * cellW;
+    const cy = top + rowH * row + (rowH - labelH) / 2;
+    const pill = { x: cx - cellW * 0.48, y: cy + r + rowH * 0.015, w: cellW * 0.96, h: labelH * 0.9 };
+    return { id: game.id, label: game.label, url: game.url, thumb: { cx, cy, r }, pill };
+  });
+  return { games, videos: [], titleRect, itemHeight: labelH };
+}
+
 export function getMenuRects(rect) {
+  if (ARCADE_ONLY) return getArcadeMenuRects(rect);
   if (!loggedMenuRect) {
     loggedMenuRect = true;
     console.log('[games-layout] getMenuRects', { rect });

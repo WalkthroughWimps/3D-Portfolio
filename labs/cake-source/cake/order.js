@@ -16,6 +16,7 @@
     }
   }
   markFavorites();
+  document.addEventListener('cake-favorites-change',markFavorites);
   const allergenList = document.querySelector('#allergen-list'), otherInput = document.querySelector('#other-allergen'), allergenFeedback = document.querySelector('#allergen-feedback');
   let allergenId = 0;
   function allergenRow(name, custom = false) {

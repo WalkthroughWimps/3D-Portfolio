@@ -9,6 +9,9 @@ main { width: min(84rem, calc(100% - 3rem)); margin: 0 auto; padding: 3rem 0 4re
 h1 { font-size: clamp(2.25rem, 6vw, 4.5rem); line-height: 1; margin: .25rem 0 1rem; }
 .intro { color: var(--muted); font-size: 1.125rem; max-width: 38rem; }
 
+.contact-button { display: inline-block; margin-top: .5rem; padding: .75rem 1.2rem; color: #0c1c2c; background: var(--accent); border-radius: .5rem; font-weight: 800; text-decoration: none; }
+.contact-button:hover, .contact-button:focus-visible { outline: 3px solid #f6f3eb; outline-offset: 2px; }
+
 .settings-button { flex: none; display: inline-flex; align-items: center; gap: .45rem; padding: .55rem .9rem; font: inherit; font-weight: 700; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
 .settings-button:hover, .settings-button:focus-visible { background: var(--card-hover); outline: 3px solid var(--accent); outline-offset: 2px; }
 
@@ -23,6 +26,7 @@ h1 { font-size: clamp(2.25rem, 6vw, 4.5rem); line-height: 1; margin: .25rem 0 1r
 .project-preview { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; background: #0c1c2c; border-bottom: 1px solid var(--line); margin-bottom: .75rem; }
 .project-card > span, .project-card > small { padding: 0 1.2rem; }
 .project-card:not([data-preview]) { padding-top: 1.2rem; }
+.project-label { align-self: flex-start; margin: 0 1.2rem .2rem; color: var(--accent); font-size: .8rem; font-style: normal; font-weight: 700; }
 .project-card span { font-size: 1.3rem; font-weight: 800; }
 .project-card small { color: var(--muted); font-size: .95rem; }
 @media (prefers-reduced-motion: reduce) { .project-card { transition: none; } .project-card:hover { transform: none; } }

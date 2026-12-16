@@ -68,8 +68,15 @@
   function mount(container,{entries=[],group,menu,selectedIds=[],onSelect=()=>{},compact=true,seed=0,layout='huddle',artMax=88,wobble=.85,align='spread'}={}) {
     const layer=document.createElement('div');layer.className='option-huddle';layer.setAttribute('role','group');layer.setAttribute('aria-label','Available '+group);
     container.replaceChildren(layer);let destroyed=false,frame=0,lastSize='';
-    // Favorites saved on Flavors (sessionStorage) are marked in the order builder only.
-    const favs=document.body.dataset.page==='order'?(()=>{try{return JSON.parse(sessionStorage.getItem('cake-favorites-v1')||'{}')[group]||[]}catch{return[]}})():[];
+    // Every choice carries a heart. It saves a favorite without changing the cake; Flavors and the order builder share the list.
+    const favorites=window.CakeFavorites,canFavorite=id=>!!favorites&&id!=='none';
+    const paintFavorite=(el,heart,label,fav)=>{
+      if(fav)el.dataset.fav='1';else delete el.dataset.fav;
+      el.setAttribute('aria-label',fav?label+' (favorite)':label);
+      heart.setAttribute('aria-pressed',String(fav));
+    };
+    const syncFavorites=()=>{for(const heart of layer.querySelectorAll('.option-heart')){const el=heart.previousElementSibling;paintFavorite(el,heart,heart.dataset.label,favorites.has(group,el.dataset.id));}};
+    document.addEventListener('cake-favorites-change',syncFavorites);
     const render=()=>{
       if(destroyed)return;
       const w=container.clientWidth,h=container.clientHeight;if(!w||!h)return;
@@ -78,9 +85,16 @@
       const data=entries.map(([id,label],i)=>{
         const el=document.createElement('button');el.type='button';el.className='huddle-option';el.dataset.id=id;el.style.boxSizing='border-box';el.style.minHeight='44px';
         const visual=window.CakeOptionVisuals.render(group,id,menu),caption=document.createElement('span');caption.className='huddle-label';caption.textContent=label;
-        el.append(visual,caption);const fav=favs.includes(id);el.setAttribute('aria-label',fav?label+' (favorite)':label);if(fav){el.dataset.fav='1';const badge=document.createElement('span');badge.className='option-fav-badge';badge.setAttribute('aria-hidden','true');badge.textContent='♥';el.append(badge);}el.setAttribute('aria-pressed',String(selectedIds.includes(id)));el.classList.toggle('is-selected',selectedIds.includes(id));
+        el.append(visual,caption);el.setAttribute('aria-label',label);el.setAttribute('aria-pressed',String(selectedIds.includes(id)));el.classList.toggle('is-selected',selectedIds.includes(id));
         el.addEventListener('click',()=>onSelect(id,selectedIds.includes(id),el));layer.append(el);
-        return {id,label,i,el,visual,caption,variants:[]};
+        let heart=null;
+        if(canFavorite(id)){
+          heart=document.createElement('button');heart.type='button';heart.className='option-heart';heart.dataset.label=label;heart.setAttribute('aria-label','Favorite '+label);
+          heart.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.2 12.9a4.9 4.9 0 0 1 0-7 5 5 0 0 1 7 0l.8.8.8-.8a5 5 0 0 1 7 0 4.9 4.9 0 0 1 0 7z"/></svg>';
+          heart.addEventListener('click',event=>{event.stopPropagation();favorites.toggle(group,id);});
+          layer.append(heart);paintFavorite(el,heart,label,favorites.has(group,id));
+        }
+        return {id,label,i,el,visual,caption,heart,variants:[]};
       });
       const panel=container.getBoundingClientRect(),pad=6,gap=compact?6:9;
       const obstacles=[...container.parentElement.querySelectorAll('.flavor-arrow')].map(b=>{const r=b.getBoundingClientRect();return{x:r.left-panel.left-2,y:r.top-panel.top-2,w:r.width+4,h:r.height+4};}).filter(r=>r.x<w&&r.x+r.w>0&&r.y<h&&r.y+r.h>0);
@@ -192,13 +206,26 @@
         const rects=data.map(q=>q.el.getBoundingClientRect());let collisions=0;
         for(let i=0;i<rects.length;i++)for(let j=i+1;j<rects.length;j++)if(intersects({x:rects[i].left,y:rects[i].top,w:rects[i].width,h:rects[i].height},{x:rects[j].left,y:rects[j].top,w:rects[j].width,h:rects[j].height}))collisions++;
         layer.dataset.layoutCollisionCount=String(collisions);layer.classList.remove('is-measuring');layer.dataset.layoutImpossible=String(!placed||collisions>0||rects.some(r=>r.width<44||r.height<44||r.left<panel.left||r.right>panel.right+.1||r.top<panel.top||(r.bottom>panel.bottom+.1&&!layer.dataset.scroll)));
-        for(const q of data){const b=q.el.querySelector('.option-fav-badge');if(b){b.style.left=(q.visual.offsetLeft+q.visual.offsetWidth*.86)+'px';b.style.top=(q.visual.offsetTop+q.visual.offsetHeight*.14)+'px';}}
+        // Hearts sit on the top right corner of the picture and turn with it: same transform, same pivot.
+        for(const q of data){if(!q.heart)continue;
+          const size=q.heart.offsetWidth,x=q.el.offsetLeft+q.visual.offsetLeft+q.visual.offsetWidth*.86,y=q.el.offsetTop+q.visual.offsetTop+q.visual.offsetHeight*.14;
+          const left=Math.max(0,Math.min(w-size,x-size/2)),top=Math.max(0,y-size/2);
+          q.heart.style.left=left+'px';q.heart.style.top=top+'px';
+          q.heart.style.transformOrigin=(q.el.offsetLeft+q.el.offsetWidth/2-left)+'px '+(q.el.offsetTop+q.el.offsetHeight/2-top)+'px';
+        }
       }
     };
     const schedule=()=>{if(destroyed||container.clientWidth+'x'+container.clientHeight===lastSize)return;cancelAnimationFrame(frame);frame=requestAnimationFrame(render);};
     const resize=new ResizeObserver(schedule);resize.observe(container);render();
     const update=opts=>{if(opts.selectedIds)selectedIds=opts.selectedIds;if(opts.entries||opts.menu){if(opts.entries)entries=opts.entries;if(opts.menu)menu=opts.menu;render();return;}for(const node of layer.querySelectorAll('.huddle-option')){const selected=selectedIds.includes(node.dataset.id);node.setAttribute('aria-pressed',String(selected));node.classList.toggle('is-selected',selected);}};
-    return {update,destroy(){destroyed=true;cancelAnimationFrame(frame);resize.disconnect();layer.remove();}};
+    return {update,destroy(){destroyed=true;document.removeEventListener('cake-favorites-change',syncFavorites);cancelAnimationFrame(frame);resize.disconnect();layer.remove();}};
   }
+  // Favorites last for this visit and are shared by Flavors and the order builder.
+  const FAVORITES_KEY='cake-favorites-v1';
+  window.CakeFavorites||={
+    read(){try{return JSON.parse(sessionStorage.getItem(FAVORITES_KEY)||'{}')||{};}catch{return{};}},
+    has(group,id){return(this.read()[group]||[]).includes(id);},
+    toggle(group,id){const saved=this.read(),list=saved[group]||[],fav=!list.includes(id);saved[group]=fav?[...list,id]:list.filter(x=>x!==id);try{sessionStorage.setItem(FAVORITES_KEY,JSON.stringify(saved));}catch{}document.dispatchEvent(new CustomEvent('cake-favorites-change',{detail:{group,id,favorite:fav}}));return fav;}
+  };
   window.CakeOptionHuddle={mount};
 })();

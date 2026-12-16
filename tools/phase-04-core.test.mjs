@@ -100,6 +100,22 @@ test('settings migrate stock Oddio pods once and preserve customized pods', asyn
   preserved.dispose();
 });
 
+test('note effects saved by the old defaults turn off once and can be turned back on', async () => {
+  const { createPreferences } = await load('_7-shared-scripts/core/preferences.js');
+  const { createSettingsStore } = await load('_7-shared-scripts/core/settings.js');
+  const raw = storage({ 'site.settings.schemaVersion': '3', 'site.music.impact-effect': 'neon-sparks',
+    'site.music.falling-note-effect': 'lightning', 'site.music.falling-note-visibility': 'dim' });
+  const open = () => createSettingsStore({ preferences: createPreferences(() => raw) });
+  const store = open();
+  const { impactEffect, fallingNoteEffect, fallingNoteVisibility } = store.get().music;
+  assert.deepEqual([impactEffect, fallingNoteEffect, fallingNoteVisibility], ['off', 'off', 'solid']);
+  store.patch({ 'music.fallingNoteEffect': 'lightning' });
+  store.dispose();
+  const reopened = open();
+  assert.equal(reopened.get().music.fallingNoteEffect, 'lightning');
+  reopened.dispose();
+});
+
 test('settings keep failed writes in session and retry explicitly', async () => {
   const { createPreferences } = await load('_7-shared-scripts/core/preferences.js');
   const { createSettingsStore } = await load('_7-shared-scripts/core/settings.js');

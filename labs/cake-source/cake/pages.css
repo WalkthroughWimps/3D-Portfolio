@@ -26,6 +26,7 @@ body { height:100%; min-height:0; margin:0; overflow:hidden; background-color:va
 .page-carousel-controls[hidden] { display:none; }.page-carousel-controls .carousel-arrow { min-height:44px; padding:.55rem .8rem; font-size:.9rem; cursor:pointer; }.page-carousel-controls .carousel-arrow:disabled { opacity:.45; cursor:default; }.carousel-count { min-width:4rem; color:#4b242b; font-size:.9rem; font-weight:700; text-align:center; }
 .button { display:inline-flex; align-items:center; justify-content:center; gap:.55rem; min-width:0; max-width:100%; min-height:48px; padding:.75rem 1.1rem; border:1px solid #6d2034; border-radius:999px; background:#6d2034; color:#fffaf2; font-weight:700; line-height:1.2; text-decoration:none; overflow-wrap:anywhere; }
 .button:hover { background:#52182a; }.button:focus-visible,.page-logo:focus-visible,.page-button:focus-visible { outline:3px solid #ffdf86; outline-offset:3px; box-shadow:0 0 0 5px #45101d; }
+.gallery-sample-note { margin:0 0 .35rem; font-size:.82rem; font-style:italic; }
 .gallery-grid { display:grid; grid-template-columns:minmax(0,1fr); align-items:center; gap:.65rem; min-height:0; margin:0; }
 .gallery-grid figure { min-width:0; margin:0; overflow:hidden; border:3px solid rgb(255 244 223/.82); border-radius:.8rem; background:#f6e9dc; box-shadow:0 6px 18px rgb(40 10 15/.14); }
 .gallery-grid img { display:block; width:100%; height:min(38vh,32dvh); min-height:0; aspect-ratio:3/4; object-fit:cover; }
@@ -52,3 +53,6 @@ body { height:100%; min-height:0; margin:0; overflow:hidden; background-color:va
   .page-button { min-height:3.2rem; }
 }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; transition-duration:.01ms!important; } }
+/* Square gallery pictures show the whole cake instead of cropping its top off. */
+.gallery-grid { justify-items:center; }
+.gallery-grid img { width:auto; max-width:100%; aspect-ratio:1; object-position:center 35%; }

@@ -30,11 +30,13 @@ export function bootstrapPage({ pageId, root = document, mount = () => {}, diagn
   const existing = instances.get(root)?.get(pageId);
   if (existing) return existing;
   const scope = createScope();
+  // A standalone Labs copy has no site header, summary, settings panel or page shortcuts.
+  const standalone = globalThis.SITE_STANDALONE || null;
   const work = (async () => {
     try {
       const settings = getSharedSettings();
       globalThis.__siteSettings = settings;
-      const assets = createAssets({ pageUrl: root.baseURI, stored: (() => { try { return localStorage.getItem('ASSETS_BASE'); } catch { return null; } })() });
+      const assets = createAssets({ pageUrl: root.baseURI, stored: standalone ? standalone.assetsBase : (() => { try { return localStorage.getItem('ASSETS_BASE'); } catch { return null; } })() });
       settings.subscribe(snapshot => {
         applyA11y(snapshot, root);
         if (globalThis.siteConfig) {
@@ -42,12 +44,14 @@ export function bootstrapPage({ pageId, root = document, mount = () => {}, diagn
           globalThis.siteConfig.audioSyncMs = snapshot.audio.syncMs;
         }
       }, { signal: scope.signal, immediate: true });
+      let panels;
+      let shortcuts = { actions: [] };
+      if (!standalone) {
       scope.defer(enhanceHeader(root, settings, { signal: scope.signal }));
       scope.defer(mountPageSummary({ pageId, root, scope }));
       scope.defer(mountNumericInputs(root));
       scope.defer(mountSiteColorPicker(root));
-      let panels;
-      const shortcuts = mountPageShortcuts({ pageId, root, scope, getPanels: () => panels });
+      shortcuts = mountPageShortcuts({ pageId, root, scope, getPanels: () => panels });
       const informationFolds = mountCollapsibleSections(root.body, { scope: `page:${pageId}:information`, group: 'information', headings: false, reorder: false, detailsSelector: '.scene-alternative' });
       scope.defer(() => informationFolds.dispose());
       if (pageId === 'graphics') {
@@ -73,6 +77,7 @@ export function bootstrapPage({ pageId, root = document, mount = () => {}, diagn
       }).catch(error => {
         if (!scope.signal.aborted) console.warn('Sticky notes could not start', error);
       });
+      }
       let mounted;
       let sceneSuspended = false;
       const suspensionReasons = new Set();
@@ -101,7 +106,7 @@ export function bootstrapPage({ pageId, root = document, mount = () => {}, diagn
       if (typeof mounted === 'function') scope.defer(mounted);
       else if (mounted?.dispose) scope.defer(() => mounted.dispose());
       if (suspensionReasons.size || root.hidden) { sceneSuspended = true; mounted?.suspend?.(); }
-      scope.defer(mountKeyboardHints({ actions: shortcuts.actions, pageId, root }));
+      if (!standalone) scope.defer(mountKeyboardHints({ actions: shortcuts.actions, pageId, root }));
       return api;
     } catch (error) {
       root.defaultView?.dispatchEvent(new root.defaultView.Event('site:startup-failed'));

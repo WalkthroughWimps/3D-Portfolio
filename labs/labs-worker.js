@@ -17,11 +17,11 @@
 //   unlisted  left off the landing page; its address still works for anyone who has the link
 //   off       left off the landing page, and its address shows the Labs "Page not found" page
 
-const ROUTED_SITES = ['routemap', 'cake', 'top-fruit', 'shpiffy', 'teachers-game-site', 'remodeling', 'landscaping'] // filled in by the build
+const ROUTED_SITES = ['routemap', 'cake', 'top-fruit', 'shpiffy', 'teachers-game-site', 'arcade', 'piano', 'remodeling', 'landscaping'] // filled in by the build
 
 const STATES = ['listed', 'unlisted', 'off']
 // A site's state until the owner chooses one. Every other site starts out listed.
-const DEFAULT_STATES = { 'teachers-game-site': 'unlisted' }
+const DEFAULT_STATES = { 'teachers-game-site': 'unlisted', routemap: 'unlisted' }
 
 // The Teacher's Game Site comes from a private repository, so its files are not in this public one. They live in a
 // separate private Pages project that answers only requests carrying a shared key (see labs/teachers-game-gate).
@@ -44,6 +44,15 @@ const CONTRACTOR_DEFAULT_UPSTREAM = 'https://local-business-sites-90j.pages.dev'
 // with sample data: nothing is sent anywhere, and this Worker forwards only GET and HEAD requests to it. It has no
 // connection to the real Top Fruit site. Optional setting: TOP_FRUIT_DEMO_UPSTREAM, that project's address.
 const TOP_FRUIT_DEMO_DEFAULT_UPSTREAM = 'https://top-fruit-labs-demo.pages.dev'
+
+// The standalone arcade and piano (labs/standalone) keep their large files on the portfolio's asset host, which lets
+// only the portfolio's own pages read them. Labs fetches the few these pages need and serves them from its own address:
+// /arcade/media/glb/... and /piano/media/...  Optional setting: ASSET_UPSTREAM, the asset host (default below).
+const ASSET_DEFAULT_UPSTREAM = 'https://assets.matthallportfolio.com'
+const MEDIA = {
+  arcade: /^glb\/Arcade-Console\.glb$/,
+  piano: /^(?:glb\/toy-piano\.glb|(?:midi|music|soundfonts|Videos\/music-page)\/[^?#]+)$/,
+}
 const SETTINGS_KEY = 'labs-settings'
 const COOKIE = '__Host-labs-admin'
 const SESSION_SECONDS = 12 * 60 * 60
@@ -151,7 +160,7 @@ function noindex(response) {
 }
 
 // Fetches the same path from another Pages project and returns it as if it came from Labs.
-async function forward(request, url, upstreamAddress, extraHeaders = {}) {
+async function forward(request, url, upstreamAddress, extraHeaders = {}, path = url.pathname) {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return new Response('Method not allowed', { status: 405, headers: { ...quiet, Allow: 'GET, HEAD' } })
   }
@@ -160,7 +169,7 @@ async function forward(request, url, upstreamAddress, extraHeaders = {}) {
   for (const name of ['Accept', 'Accept-Encoding', 'Accept-Language', 'Range', 'If-None-Match', 'If-Modified-Since']) {
     if (request.headers.has(name)) headers.set(name, request.headers.get(name))
   }
-  const response = await fetch(new URL(url.pathname + url.search, upstream), { method: request.method, headers, redirect: 'manual' })
+  const response = await fetch(new URL(path + url.search, upstream), { method: request.method, headers, redirect: 'manual' })
   const out = noindex(response)
   out.headers.delete('Set-Cookie')
   const location = out.headers.get('Location') // keep any redirect on this address, not the other project's
@@ -173,6 +182,18 @@ async function teachersGameSite(request, env, url) {
   if (url.pathname === TEACHERS_PREFIX) return new Response(null, { status: 301, headers: { ...quiet, Location: `${TEACHERS_PREFIX}/${url.search}` } })
   if (!env.TEACHERS_GAME_UPSTREAM_KEY) return new Response('This preview is not set up yet.', { status: 503, headers: quiet })
   return forward(request, url, env.TEACHERS_GAME_UPSTREAM || TEACHERS_DEFAULT_UPSTREAM, { 'X-Labs-Key': env.TEACHERS_GAME_UPSTREAM_KEY })
+}
+
+// One of the arcade's or piano's large files, or null if this is not one of their media addresses.
+async function media(request, env, url, site) {
+  const prefix = `/${site}/media/`
+  if (!MEDIA[site] || !url.pathname.startsWith(prefix)) return null
+  const key = url.pathname.slice(prefix.length)
+  if (!MEDIA[site].test(key)) return new Response('Not found', { status: 404, headers: quiet })
+  const out = await forward(request, url, env.ASSET_UPSTREAM || ASSET_DEFAULT_UPSTREAM, {}, `/${key}`)
+  out.headers.delete('Access-Control-Allow-Origin') // only Labs' own pages use these addresses
+  if (out.ok && !out.headers.has('Cache-Control')) out.headers.set('Cache-Control', 'public, max-age=86400')
+  return out
 }
 
 // ---- Owner session: a signed, HttpOnly cookie. Changing the user name or password signs everyone out. ----
@@ -356,6 +377,8 @@ export default {
     if (site === 'top-fruit') return forward(request, url, env.TOP_FRUIT_DEMO_UPSTREAM || TOP_FRUIT_DEMO_DEFAULT_UPSTREAM)
     if (site === 'teachers-game-site') return teachersGameSite(request, env, url)
     if (CONTRACTOR_SITES.includes(site)) return forward(request, url, env.CONTRACTOR_UPSTREAM || CONTRACTOR_DEFAULT_UPSTREAM)
+    const file = await media(request, env, url, site)
+    if (file) return file
     return noindex(await env.ASSETS.fetch(request))
   },
 }

@@ -272,7 +272,7 @@ export function createVideoControlsUI(options = {}) {
   function getLayout(cw, ch) {
     const controlScale = Number.isFinite(options.controlScale) ? Math.max(1, Math.min(options.solidBars ? 2 : 1.6, options.controlScale)) : 1;
     const compact = options.compact === true;
-    const barH = Math.max(24, Math.round(ch * (compact ? .125 : .11 * controlScale)));
+    const barH = Math.max(24, Math.round(ch * (Number.isFinite(options.barRatio) ? options.barRatio : compact ? .125 : .11 * controlScale)));
     const icon = Math.round(barH * (compact ? .58 : .46));
     const pad = Math.round(barH * (compact ? .22 : .28));
     const topY = 0;

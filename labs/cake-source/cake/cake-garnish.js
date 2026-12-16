@@ -1,16 +1,21 @@
 (() => {
   const assets = {}, assetPromises = {}, stats = {}; let generation = 0, activePromise = Promise.resolve(null), activeKey = null;
   const status = {requested:0,completed:0,commits:0,discarded:0,error:null,last:null,cacheEntries:0};
+  // The home page shows a close-up of a knife-cut cake: toppings are cut in half like the sponge and are so
+  // large that only their lower part fits on screen. The order preview keeps its small, whole toppings.
+  const isCloseUp = () => document.body.dataset.mode !== 'preview';
+  const SLICE_VISIBLE = .3, SLICE_FALLBACK_RATIO = .77;
+  const sliceHeight = strip => Math.max(60, strip / SLICE_VISIBLE);
   async function decode(name, url) {
     const img = new Image(); img.src = url; await img.decode();
-    const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(img.height / img.width * 512);
+    const c = document.createElement('canvas'); c.width = isCloseUp() ? Math.min(1280, img.width) : 512; c.height = Math.round(img.height / img.width * c.width);
     const ctx = c.getContext('2d', {willReadFrequently:true}); ctx.drawImage(img,0,0,c.width,c.height);
     const d = ctx.getImageData(0,0,c.width,c.height); let x0=c.width,y0=c.height,x1=0,y1=0,opaque=0,transparent=0,partial=0,edgeDark=0,darkMaxAlpha=0;
     for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){const i=(y*c.width+x)*4,a=d.data[i+3];if(a>32){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}if(a===0)transparent++;else if(a===255)opaque++;else {partial++;if(Math.max(d.data[i],d.data[i+1],d.data[i+2])<20){edgeDark++;darkMaxAlpha=Math.max(darkMaxAlpha,a);}}}
     stats[name]={width:img.width,height:img.height,transparentFraction:transparent/(c.width*c.height),partialPixels:partial,partialDarkPixels:edgeDark,darkMaxAlpha,corners:[0,c.width-1,(c.height-1)*c.width,c.width*c.height-1].map(i=>d.data[i*4+3]),bounds:{x0,y0,x1,y1}};
     assets[name]={canvas:c,data:d,bounds:{x0,y0,x1,y1}};
   }
-  const assetPaths=Object.fromEntries(Object.entries(window.CakeToppingVisuals).map(([id,v])=>[id==='strawberry'?'berry':id,'assets/images/'+v.image]));
+  const assetPaths=Object.fromEntries(Object.entries(window.CakeToppingVisuals).map(([id,v])=>[id==='strawberry'?'berry':id,'assets/images/'+(isCloseUp()&&v.sliceImage||v.image)]));
   function ensureAssets(){
     const selection=resolvedDecorations(),names=['berry','rosette',selection.topperA,selection.topperB].filter(name=>assetPaths[name]&&!window.CAKE_MATERIAL_CATALOG?.byId[name]);
     return Promise.all([...new Set(names)].map(name=>{
@@ -33,11 +38,16 @@
     const editor=document.querySelector('#desktop-editor'),editorBox=editor?.getBoundingClientRect();
     const editorVisible=editorBox && editorBox.width>40 && editorBox.left>innerWidth*.4 && editorBox.left<innerWidth-20 && getComputedStyle(editor).visibility!=='hidden' && getComputedStyle(editor).display!=='none';
     const visibleWidth=editorVisible?editorBox.left:innerWidth,centerShift=(visibleWidth-innerWidth)/2;
-    const gap = d.topperPattern === 'line' ? 28 : 8;
+    const gap = d.topperPattern === 'line' ? 28 : isCloseUp() ? 2 : 8;
     const nominal = slots.map(item => {
       const material = window.CAKE_MATERIAL_CATALOG?.byId[item.id];
       const width = material ? window.CAKE_MATERIAL_CATALOG.topperNominalWidth(material,d.candyColors?.length||3)
         : item.id==='fondantRibbon'?180:108;
+      if (!material && isCloseUp()) {
+        const asset = assets[item.id==='strawberry'?'berry':item.id], b = asset?.bounds;
+        const strip = parseFloat(getComputedStyle(document.querySelector('.frosting-band-one')).top) || 90;
+        return sliceHeight(strip) / (b ? (b.y1-b.y0+1)/(b.x1-b.x0+1) : SLICE_FALLBACK_RATIO);
+      }
       return width;
     });
     if (d.topperPattern === 'line' && slots.length) {
@@ -51,7 +61,7 @@
     }
     const scaledNominal = nominal.map((width,index)=>width*slots[index].scale);
     const nominalTotal = scaledNominal.reduce((sum, width) => sum + width, 0) + Math.max(0, slots.length - 1) * gap;
-    const fit = Math.min(1, (visibleWidth - 32) / Math.max(1, nominalTotal));
+    const fit = Math.min(1, (isCloseUp() ? visibleWidth * 1.45 : visibleWidth - 32) / Math.max(1, nominalTotal));
     const total = nominalTotal * fit; let cursor = -total / 2 + centerShift;
     slots.forEach((item, index) => { item.width = scaledNominal[index] * fit; item.center = cursor + item.width / 2; item.factor = item.scale * fit; cursor += item.width + gap * fit; });
     return { slots, total, fit, pattern: d.topperPattern, visibleWidth, centerShift };
@@ -115,8 +125,78 @@
     band.prepend(backdrop);band.append(canvas);
     return {seated:!!seatedSource,layout:arrangement,reports,icing,scrollWidth:document.documentElement.scrollWidth};
   }
+  // The painted icing is lighter than its base color near the top, so match what is really on screen.
+  function creamAt(band,geometry,x) {
+    const icing=band.querySelector('.icing-contact-canvas');if(!icing)return null;
+    const size=24,at=clamp(Math.round(x),size,icing.width-size),y=Math.round(geometry.pad+geometry.topAt(at)+10);
+    try{
+      const d=icing.getContext('2d').getImageData(at-size,y,size*2,size).data,sum=[0,0,0];let n=0;
+      for(let i=0;i<d.length;i+=4)if(d[i+3]>250){n++;for(let k=0;k<3;k++)sum[k]+=d[i+k];}
+      return n?sum.map(v=>v/n):null;
+    }catch{return null;}
+  }
+  // Cut-in-half toppings, cropped by the top of the screen. Piped icing is the same cream as the layer
+  // below it, so its cut face runs straight into that layer; fruit sits in a shallow dent.
+  function renderSlices(token) {
+    const band=document.querySelector('.frosting-band-one');
+    band.querySelector('.garnish-seat-canvas')?.remove();
+    const source=band.querySelector('.icing-contact-canvas[data-garnish-hidden]');
+    source?.style.removeProperty('visibility');source?.removeAttribute('data-garnish-hidden');
+    const geometry=CakeContactRenderer.edgeGeometry(band),arrangement=layout(),strip=Math.ceil(geometry.box.top>0?parseFloat(getComputedStyle(band).top):0)+6;
+    const below=64,dpr=Math.min(2,devicePixelRatio||1),icing=rgb(getComputedStyle(document.documentElement).getPropertyValue('--icing')),reports=[];
+    const canvas=document.createElement('canvas');canvas.className='cake-garnish-canvas';canvas.dataset.garnishGeneration=String(token);
+    canvas.width=Math.round(geometry.width*dpr);canvas.height=Math.round((strip+below)*dpr);
+    canvas.style.cssText=`left:0;top:-${strip}px;width:${geometry.width}px;height:${strip+below}px`;
+    const ctx=canvas.getContext('2d');ctx.imageSmoothingQuality='high';
+    for(const slot of arrangement.slots){
+      const profile=window.CakeToppingVisuals[slot.id];
+      if(!profile||window.CAKE_MATERIAL_CATALOG?.byId[slot.id])continue;
+      const asset=assets[slot.id==='strawberry'?'berry':slot.id];if(!asset)continue;
+      const b=asset.bounds,bw=b.x1-b.x0+1,bh=b.y1-b.y0+1,width=slot.width,height=width*bh/bw,left=geometry.width/2+slot.center-width/2;
+      const edge=geometry.topAt(left+width/2),depth=height*(profile.icing?.07:.045),bottom=strip+edge+depth,top=bottom-height;
+      const firstRow=Math.max(0,Math.floor(-top)),rows=Math.ceil(height)-firstRow;if(rows<=0)continue;
+      const piece=document.createElement('canvas');piece.width=Math.max(1,Math.round(width*dpr));piece.height=Math.max(1,Math.round(rows*dpr));
+      const pc=piece.getContext('2d',{willReadFrequently:true});pc.imageSmoothingQuality='high';
+      pc.drawImage(asset.canvas,b.x0,b.y0+firstRow/height*bh,bw,rows/height*bh,0,0,piece.width,piece.height);
+      const image=pc.getImageData(0,0,piece.width,piece.height),px=image.data,w=piece.width,h=piece.height;
+      if(profile.icing){
+        const fade=Math.max(4,depth*dpr),cream=creamAt(band,geometry,left+width/2)||icing,lum=[];
+        for(let i=0;i<px.length;i+=4*97)if(px[i+3]>250)lum.push(.2126*px[i]+.7152*px[i+1]+.0722*px[i+2]);
+        const face=lum.sort((a,b)=>a-b)[lum.length>>1]||232,warmth=[.75,1,1.45]; // cream shadows go golden, not gray
+        for(let y=0;y<h;y++){
+          const melt=clamp((h-1-y)/fade,0,1),soft=melt*melt*(3-2*melt);
+          for(let x=0;x<w;x++){
+            const i=(y*w+x)*4;if(!px[i+3])continue;
+            const v=clamp((.2126*px[i]+.7152*px[i+1]+.0722*px[i+2]-face)/255,-.4,.1);
+            for(let k=0;k<3;k++)px[i+k]=clamp(cream[k]*(1+v*warmth[k]),0,255);
+            px[i+3]*=soft;
+          }
+        }
+      }else{
+        // The icing dries to a thin, uneven line where the fruit presses into it.
+        const lip=Math.max(2,3*dpr);
+        for(let x=0;x<w;x++){
+          let last=-1;for(let y=h-1;y>=0;y--)if(px[(y*w+x)*4+3]>24){last=y;break;}
+          const rise=lip*(1+.5*Math.sin(x/(19*dpr))+.4*Math.sin(x/(7*dpr)+1.7));
+          for(let y=Math.max(0,Math.floor(last-rise-dpr*2));y<=last;y++){const i=(y*w+x)*4+3;px[i]*=clamp((last-rise-y)/(dpr*2)+1,0,1);}
+        }
+      }
+      pc.putImageData(image,0,0);ctx.drawImage(piece,Math.round(left*dpr),Math.round((top+firstRow)*dpr));
+      reports.push({name:slot.id,slot:slot.slot,depth,width,height,visible:Math.min(1,(strip+edge)/height),center:geometry.toViewport(left+width/2,edge)});
+    }
+    if(token!==generation){status.discarded++;return null;}
+    document.querySelector('.top-garnish').hidden=true;
+    band.querySelector('.cake-garnish-canvas')?.remove();band.querySelector('.garnish-charcoal')?.remove();
+    const backdrop=document.createElement('div'),backHeight=innerHeight*2,points=[];
+    for(let x=0;x<geometry.width;x+=8)points.push(`${x}px ${backHeight+geometry.topAt(x)}px`);
+    backdrop.className='garnish-charcoal';backdrop.dataset.garnishGeneration=String(token);
+    backdrop.style.cssText=`top:${-backHeight}px;height:${backHeight+28}px;clip-path:polygon(0 0,100% 0,100% ${backHeight}px,${points.reverse().join(',')})`;
+    band.prepend(backdrop);band.append(canvas);
+    return {seated:true,closeUp:true,layout:arrangement,reports,icing,scrollWidth:document.documentElement.scrollWidth};
+  }
   async function render({seated=true}={}){
     const token=++generation;await ensureAssets();await CakeContactRenderer.whenIdle();if(token!==generation){status.discarded++;return null;}
+    if (isCloseUp()) return renderSlices(token);
     const selection=resolvedDecorations();
     if (document.body.dataset.mode === 'preview' || selection.topperA !== 'strawberry' || selection.topperB !== 'rosette' || selection.topperPattern !== 'cluster' || selection.topperAScale !== selection.topperBScale)
       return renderCustomSlots(token,seated);
