@@ -1,20 +1,24 @@
 import { assetUrl } from '../_7-shared-scripts/assets-config.js';
 import { GAME_NAMES } from './game-names.js';
 
+// The standalone arcade on Labs shows the games and the reel, with no side panels.
+export const ARCADE_ONLY = globalThis.SITE_STANDALONE?.page === 'arcade';
+
+// Three games are newer pages on Labs that mix a canvas with ordinary buttons and dialogs. The cabinet cannot copy
+// those onto its screen, so it lays the real page over the screen ('overlay'). Labs serves them from its own
+// address; the portfolio shows the same pages from Labs in a cross-origin frame.
+const TEACHERS_GAMES = `${ARCADE_ONLY ? '' : 'https://labs.matthallportfolio.com'}/teachers-game-site/games/`;
+
 export const GAME_LIST = [
   { id: 'battleship', label: GAME_NAMES.battleship, url: '../games/battleship/index.html', renderMode: 'blit' },
-  { id: 'plinko', label: GAME_NAMES.plinko, url: '../games/plinko/index.html', renderMode: 'blit' },
-  { id: 'train-mania', label: GAME_NAMES['train-mania'], url: '../games/train-mania/index.html', renderMode: 'blit' },
-  { id: 'pick-a-square', label: GAME_NAMES['pick-a-square'], url: '../games/pick-a-square/index.html', renderMode: 'blit' },
+  { id: 'plinko', label: GAME_NAMES.plinko, url: `${TEACHERS_GAMES}go-plunky-go/`, renderMode: 'overlay' },
+  { id: 'train-mania', label: GAME_NAMES['train-mania'], url: `${TEACHERS_GAMES}train-mania/`, renderMode: 'overlay' },
+  { id: 'pick-a-square', label: GAME_NAMES['pick-a-square'], url: `${TEACHERS_GAMES}pick-a-square/`, renderMode: 'overlay' },
   { id: 'you-be-the-server', label: GAME_NAMES['you-be-the-server'], url: '../games/you-be-the-server/index.html', renderMode: 'blit' }
 ];
 
-// The standalone arcade on Labs shows the games only.
-const ARCADE_ONLY = globalThis.SITE_STANDALONE?.page === 'arcade';
-
-export const VIDEO_LIST = ARCADE_ONLY ? [] : [
-  { id: 'reel', label: 'Game Reel', src: assetUrl('../Videos/games-page/video-games-reel-hq.webm') },
-  { id: 'christmas', label: 'Christmas', src: assetUrl('../Videos/games-page/christmas-games-hq.webm') }
+export const VIDEO_LIST = [
+  { id: 'reel', label: 'Game Reel', src: assetUrl('../Videos/games-page/video-games-reel-hq.webm') }
 ];
 
 export const MENU_LAYOUT = Object.freeze({
@@ -35,27 +39,32 @@ export const MENU_LAYOUT = Object.freeze({
 let loggedMenuRect = false;
 let loggedMenuPositions = false;
 
-// Games-only menu: a title, then rows of three and two round pictures with their names below.
-export function getArcadeMenuRects(rect, list = GAME_LIST) {
+// Labs menu: a title, then rows of three round pictures with their names below. The reel is the last picture.
+export function getArcadeMenuRects(rect, list = GAME_LIST, reels = VIDEO_LIST) {
   const titleH = rect.h * 0.12;
   const titleW = Math.min(rect.w * 0.6, titleH * 8);
   const titleRect = { x: rect.x + (rect.w - titleW) / 2, y: rect.y + rect.h * 0.035, w: titleW, h: titleH };
   const top = titleRect.y + titleH + rect.h * 0.02;
   const perRow = 3;
-  const rows = Math.ceil(list.length / perRow);
+  const items = [...list, ...reels.map(reel => ({ ...reel, reel: true }))];
+  const rows = Math.ceil(items.length / perRow);
   const rowH = (rect.y + rect.h * 0.985 - top) / rows;
   const cellW = rect.w * 0.96 / perRow;
   const labelH = rowH * 0.2;
   const r = Math.min(cellW * 0.4, (rowH - labelH) / 2 * 0.92);
-  const games = list.map((game, index) => {
+  const slots = items.map((game, index) => {
     const row = Math.floor(index / perRow);
-    const inRow = Math.min(perRow, list.length - row * perRow);
+    const inRow = Math.min(perRow, items.length - row * perRow);
     const cx = rect.x + rect.w / 2 + ((index % perRow) - (inRow - 1) / 2) * cellW;
     const cy = top + rowH * row + (rowH - labelH) / 2;
     const pill = { x: cx - cellW * 0.48, y: cy + r + rowH * 0.015, w: cellW * 0.96, h: labelH * 0.9 };
-    return { id: game.id, label: game.label, url: game.url, thumb: { cx, cy, r }, pill };
+    const thumb = { cx, cy, r };
+    if (!game.reel) return { id: game.id, label: game.label, url: game.url, thumb, pill };
+    const left = Math.min(pill.x, cx - r);
+    return { id: game.id, label: game.label, src: game.src, thumb, pill, cx, cy, r,
+      rect: { x: left, y: cy - r, w: Math.max(pill.x + pill.w, cx + r) - left, h: pill.y + pill.h - (cy - r) } };
   });
-  return { games, videos: [], titleRect, itemHeight: labelH };
+  return { games: slots.filter(slot => !slot.src), videos: slots.filter(slot => slot.src), titleRect, itemHeight: labelH };
 }
 
 export function getMenuRects(rect) {
@@ -306,7 +315,11 @@ export function getMenuAction(x, y, rect) {
   }
   for (let i = 0; i < layout.videos.length; i++) {
     const slot = layout.videos[i];
-    if (pointInRect(x, y, slot.rect)) return { type: 'video', index: i };
+    if (slot.thumb && slot.pill) {
+      const dx = x - slot.thumb.cx;
+      const dy = y - slot.thumb.cy;
+      if (pointInRect(x, y, slot.pill) || dx * dx + dy * dy <= slot.thumb.r * slot.thumb.r) return { type: 'video', index: i };
+    } else if (pointInRect(x, y, slot.rect)) return { type: 'video', index: i };
   }
   return null;
 }

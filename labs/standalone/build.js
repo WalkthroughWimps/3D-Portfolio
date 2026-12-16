@@ -13,7 +13,10 @@ const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 
+// Every game has a menu and splash picture; only these two still run from a copy shipped here. Go Plunky, Go!,
+// Train Mania! and Pick a Square! run from the Labs address /teachers-game-site/games/..., so none of their files ship.
 const GAMES = ["battleship", "plinko", "train-mania", "pick-a-square", "you-be-the-server"];
+const LOCAL_GAMES = ["battleship", "you-be-the-server"];
 const SHARED_FILES = [
   "_7-shared-scripts/colors.css",
   "_7-shared-scripts/template.css",
@@ -31,8 +34,8 @@ const SITES = {
     description: "A 3D arcade cabinet with five small games you can play in the browser.",
     entries: ["_4-games/games.js", "_4-games/game-title.js"],
     files: ["_4-games/games.css", "assets/page-icons/games.svg", "assets/overlays/overlay-games-dark.png",
-      "games/images", ...GAMES.map(game => `games/${game}.png`), ...GAMES.map(game => `games/${game}`)],
-    keep: file => !/^games\/images\/(snippet-|text-|game reels)/.test(file) && !/\/(backup|Staging|New folder)\/|\.(bat|cmd|exe|md)$/.test(file),
+      "games/images", ...GAMES.map(game => `games/${game}.png`), ...LOCAL_GAMES.map(game => `games/${game}`)],
+    keep: file => !/^games\/images\/(snippet-|text-|game reels)/.test(file) && !/^games\/you-be-the-server\/media\//.test(file) && !/\/(backup|Staging|New folder)\/|\.(bat|cmd|exe|md)$/.test(file),
     cut: [["<div class=\"header\" id=\"patterned-background\">", "<div id=\"model-stage\""]],
   },
   piano: {
@@ -52,18 +55,23 @@ const SITES = {
     ],
   },
 };
-// Sounds two games ask for under a name that differs from the saved file's. Copied here under the name they ask for.
-const WAITER = "games/you-be-the-server/media";
-const RENAMED = {
-  arcade: {
-    "games/pick-a-square/media/chomp!.webm": "games/pick-a-square/media/backup/chomp!.webm",
-    ...Object.fromEntries(["awww - sound effect [perfect cut]", "buzzer - sound effect", "ding ding - sound effect",
-      "let's a go", "mario_let-sa-go", "yummy sound effect_1"].map(name => [`${WAITER}/${name}.webm`, `${WAITER}/${name}..webm`])),
-    // MP3 data under a .webm name: browsers go by the content, not the name.
-    [`${WAITER}/be chillin.webm`]: `${WAITER}/be chillin.mp3`,
-    [`${WAITER}/04 pizzicato strings.webm`]: `${WAITER}/04 pizzicato strings.mp3`,
-  },
+// Files the code asks for under a name that differs from the saved file's: asked name -> saved file. None are needed
+// now. You Be the Waiter!'s sounds are copyrighted, so Labs neither restores nor ships them and that game plays silent.
+const RENAMED = { arcade: {} };
+// The sounds that game asks for, which it must find or it logs errors. Each becomes a tenth of a second of silence
+// (browsers decode by content, not by the .webm name).
+const SILENT_SOUNDS = {
+  arcade: ["awww - sound effect [perfect cut]", "buzzer - sound effect", "ding ding - sound effect", "let's a go",
+    "mario_let-sa-go", "yummy sound effect_1", "be chillin", "04 pizzicato strings"].map(name => `games/you-be-the-server/media/${name}.webm`),
 };
+function silence() {
+  const samples = 800;
+  const wav = Buffer.alloc(44 + samples, 0x80);
+  wav.write("RIFF", 0); wav.writeUInt32LE(36 + samples, 4); wav.write("WAVEfmt ", 8); wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(8000, 28);
+  wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34); wav.write("data", 36); wav.writeUInt32LE(samples, 40);
+  return wav;
+}
 // Files the code mentions but that are never needed on these pages.
 const OPTIONAL = new Set(["_5-music/intro-tester/current-piano-live.glb"]);
 
@@ -150,6 +158,10 @@ function buildStandalone({ root, output }) {
     for (const [name, saved] of Object.entries(RENAMED[id] || {})) {
       // Once the portfolio's own file has the right name, that one is used.
       if (!files.has(name)) fs.copyFileSync(path.join(root, saved), path.join(target, name));
+    }
+    for (const name of SILENT_SOUNDS[id] || []) {
+      fs.mkdirSync(path.dirname(path.join(target, name)), { recursive: true });
+      fs.writeFileSync(path.join(target, name), silence());
     }
     fs.writeFileSync(path.join(target, "index.html"), buildPage(root, id, site), "utf8");
     fs.copyFileSync(path.join(__dirname, "standalone.css"), path.join(target, "standalone.css"));

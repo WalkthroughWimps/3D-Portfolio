@@ -11,7 +11,8 @@ import { loadDogBarkPlayer } from './instruments/dog-bark-player.js';
 import { PICKER_COLUMNS, createLatestAuditionQueue } from './instruments/picker-state.mjs';
 import { layoutMusicTrackIcons, layoutSelectedMusicTrackIcons, drawMusicTrackIcon, withMusicCanvasState } from './music-track-icon-layout.mjs';
 import { createMusicAfterEffectsPrototype } from './after-effects-prototype/runtime.mjs';
-import { sampleInstrumentSlide, sampleScreenTransition, layoutInstrumentPanels, clipInstrumentHit, instrumentSpace, layoutMusicVideoZones, layoutPianoOnlySongs, PIANO_ONLY_SCREEN, fitRecorderPreview, recorderPreviewSource } from './music-screen-layout.mjs';
+import { createPickerTimeline, createPromptText, layoutPianoPicker, pickerIcons, PICKER_TEXT } from './music-piano-picker.mjs';
+import { sampleInstrumentSlide, sampleScreenTransition, layoutInstrumentPanels, clipInstrumentHit, instrumentSpace, layoutMusicVideoZones, PIANO_ONLY_SCREEN, fitRecorderPreview, recorderPreviewSource } from './music-screen-layout.mjs';
 import { growUpperTablet, shapeUpperTabletScreen } from './music-tablet-proportions.mjs';
 import { mountPianoShapeControls } from './intro-tester/constructor.mjs';
 import { createPianoShapeLinkage } from './intro-tester/shape-linkage.mjs';
@@ -5170,35 +5171,74 @@ recorderPreviewImage.decoding = 'async';
 recorderPreviewImage.onload = () => { if (!musicPageDisposed) renderTopPadGrid(); };
 if (!PIANO_ONLY) recorderPreviewImage.src = assetUrl('../assets/svg/music-record-layout.png');
 
-// Standalone piano: the song chooser, shown until a song is picked.
-function drawPianoOnlySongs(ctx, W, H) {
-  const circles = layoutPianoOnlySongs(W, H, TRACK_ICON_KEYS.length);
+// Standalone piano: the song chooser and its pick / return animation. Timing and
+// text rules live in music-piano-picker.mjs; this only paints them.
+const pickerTimeline = createPickerTimeline({ reduced: () => prefersReducedMotion() });
+const pickerPrompt = createPromptText({ reduced: () => prefersReducedMotion() });
+let pickerSnap = null, pickerSnapKey = null, pickerPickedTitle = null, pickerFrame = null;
+function pickerNeedsFrames() {
+  return PIANO_ONLY && (pickerTimeline.busy() || pickerPrompt.busy(performance.now()));
+}
+// Keep a recent clean picture of the song (no controls) so the return can fade it out
+// after the video has stopped.
+let pickerSnapMs = 0;
+function refreshPickerSnapshot(rect) {
+  const now = performance.now();
+  if (now - pickerSnapMs < 400 && pickerSnapKey === pickerTimeline.key) return;
+  pickerSnapMs = now;
+  if (!pickerSnap) pickerSnap = document.createElement('canvas');
+  pickerSnap.width = Math.max(1, Math.round(rect.w)); pickerSnap.height = Math.max(1, Math.round(rect.h));
+  try { pickerSnap.getContext('2d').drawImage(topPadCanvas, rect.x, rect.y, rect.w, rect.h, 0, 0, pickerSnap.width, pickerSnap.height); pickerSnapKey = pickerTimeline.key; } catch { }
+}
+function updatePickerFrame(now) {
+  pickerTimeline.setActive(!musicWelcome, now, currentTrackKey);
+  const f = pickerTimeline.sample(now);
+  if (!musicWelcome && f.direction === 1 && f.t <= 1) pickerSnapKey = null;
+  const picked = !musicWelcome ? MUSIC_TRACK_NAMES[currentTrackKey] : null;
+  const hovered = f.interactive && topPadHoverUi?.type === 'track' ? MUSIC_TRACK_NAMES[TRACK_ICON_KEYS[topPadHoverUi.index]] : null;
+  pickerPrompt.request(picked || hovered, now, { force: picked !== pickerPickedTitle });
+  pickerPickedTitle = picked;
+  return (pickerFrame = f);
+}
+function drawPickerSnapshot(ctx, W, H, rect, f) {
+  if (!pickerSnap || pickerSnapKey !== f.key || f.videoAlpha <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = f.videoAlpha;
+  ctx.drawImage(pickerSnap, rect.x, rect.y, rect.w, rect.h);
+  ctx.restore();
+}
+function drawPianoOnlySongs(ctx, W, H, f) {
+  const rest = layoutPianoPicker(W, H, TRACK_ICON_KEYS.length);
+  const selectedIndex = f.key ? TRACK_ICON_KEYS.indexOf(f.key) : -1;
+  const icons = pickerIcons(rest, f, selectedIndex, W, H);
   topPadUiRects = { speedButtons: [], playRect: null, stopRect: null, speedCircle: null, trackCircles: [], gridToggle: null, instrumentModeToggle: null, syncSlider: null, volumeSlider: null, sunilCircle: null };
-  if (!musicWelcome) return;
-  topPadUiRects.trackCircles = circles;
+  topPadUiRects.trackCircles = icons.map(c => ({ x: f.interactive ? c.x : -1e6, y: c.y, r: c.r }));
+  if (!f.picker) return;
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = MUSIC_SCREEN_THEME.fg;
-  ctx.font = `500 ${Math.round(H * .095)}px "Segoe UI", sans-serif`;
-  ctx.fillText('Pick a song', W / 2, H * .115);
-  circles.forEach((circle, index) => {
+  // The fading video sits under everything the picker paints.
+  ctx.globalAlpha = f.textAlpha;
+  ctx.font = `500 ${Math.round(H * .09)}px "Segoe UI", sans-serif`;
+  ctx.fillText(PICKER_TEXT.heading, W / 2, H * .115, W * .9);
+  ctx.globalAlpha = 1;
+  icons.forEach((c, index) => {
     const key = TRACK_ICON_KEYS[index];
-    const hover = topPadHoverUi?.type === 'track' && topPadHoverUi.index === index;
-    drawMusicTrackIcon(ctx, { ...circle, alpha: 1, r: circle.r * (hover ? 1.04 : 1) }, {
-      image: topPadIconImages[index], hover, color: TRACK_ICON_STROKES[key], drawImage: safeDrawImage
+    const hover = f.interactive && topPadHoverUi?.type === 'track' && topPadHoverUi.index === index;
+    withMusicCanvasState(ctx, () => {
+      ctx.translate(c.x, c.y);
+      ctx.rotate(c.rotation);
+      drawMusicTrackIcon(ctx, { x: 0, y: 0, r: c.r * (hover ? 1.04 : 1), alpha: c.alpha }, {
+        image: topPadIconImages[index], hover, color: TRACK_ICON_STROKES[key], drawImage: safeDrawImage
+      });
     });
-    const name = MUSIC_TRACK_NAMES[key];
-    const lines = { baby: ['Baby, Just', 'Shut Up:', 'A Lullaby'], raisins: ['Those Raisins', 'Are Mine!'], forests: ['No Forests', 'Left to Give'], 'snow-thanks': ['Who Invited', 'the Flautist!?'] }[key] || [name];
-    ctx.fillStyle = hover ? MUSIC_SCREEN_THEME.accent : MUSIC_SCREEN_THEME.fg;
-    ctx.textAlign = 'left';
-    ctx.font = `500 ${Math.round(H * .058)}px "Segoe UI", sans-serif`;
-    lines.forEach((line, row) => ctx.fillText(line, circle.labelX, circle.y + H * .073 * (row - (lines.length - 1) / 2), circle.labelW));
   });
-  ctx.textAlign = 'center';
+  const line = pickerPrompt.sample(performance.now());
   ctx.fillStyle = MUSIC_SCREEN_THEME.fg;
-  ctx.font = `400 ${Math.round(H * .043)}px "Segoe UI", sans-serif`;
-  ctx.fillText('Or play the keys and change the sound below.', W / 2, H * .945, W * .94);
+  ctx.font = `400 ${Math.round(H * .068)}px "Segoe UI", sans-serif`;
+  if (line.text) { ctx.globalAlpha = f.promptAlpha * line.alpha; ctx.fillText(line.text, W / 2, H * .91, W * .94); }
+  if (line.incoming) { ctx.globalAlpha = f.promptAlpha * line.incomingAlpha; ctx.fillText(line.incoming, W / 2, H * .91, W * .94); }
   ctx.restore();
 }
 
@@ -5211,7 +5251,7 @@ function drawPianoOnlyControls(ctx, source, video, playing) {
   const alpha = playing ? Math.max(0, Math.min(1, (2600 - idleMs) / 400)) : 1;
   if (alpha <= 0) return;
   ctx.save();
-  ctx.globalAlpha = alpha;
+  ctx.globalAlpha *= alpha;
   ctx.drawImage(source, 0, 0, W, stripY, 0, 0, W, stripY);
   ctx.restore();
 }
@@ -5267,7 +5307,8 @@ function renderTopPadGrid() {
   const textLight = MUSIC_SCREEN_THEME.fg;
   const titleY = Math.round(cellH * 0.75);
   const pianoOnly = globalThis.SITE_STANDALONE?.page === 'piano';
-  if (pianoOnly) drawPianoOnlySongs(ctx, W, H);
+  const pf = pianoOnly ? updatePickerFrame(performance.now()) : null;
+  if (pianoOnly) { /* the picker is painted after the video, below */ }
   else {
   withMusicCanvasState(ctx, () => {
     ctx.translate(leftW / 2, H / 2);
@@ -5462,19 +5503,22 @@ function renderTopPadGrid() {
     const viewRect = getTopPadPlayerRect(W, H);
     if (videoEl && !videoEl.seeking) {
       ctx.save();
+      if (pianoOnly) ctx.globalAlpha = pf.videoAlpha;
       ctx.beginPath();
       ctx.rect(viewRect.x, viewRect.y, viewRect.w, viewRect.h);
       ctx.clip();
       drawImageCover(videoEl, viewRect, TRACKS[currentTrackKey]?.videoCrop);
       ctx.restore();
+      if (pianoOnly && pf.videoAlpha >= .999) refreshPickerSnapshot(viewRect);
     }
-    if (!videoEl) {
+    if (!videoEl && pianoOnly) drawPickerSnapshot(ctx, W, H, viewRect, pf);
+    else if (!videoEl) {
       ctx.fillStyle = MUSIC_SCREEN_THEME.bg; ctx.fillRect(viewRect.x, viewRect.y, viewRect.w, viewRect.h);
       ctx.fillStyle = greenPrimary; ctx.font = `400 ${cellH * 1.5}px "Segoe UI", sans-serif`;
       ctx.textAlign = 'center'; ctx.fillText(TRACKS[currentTrackKey]?.label || 'Music', viewRect.x + viewRect.w / 2, viewRect.y + viewRect.h / 2);
     }
     topPadVideo.videoRect = viewRect;
-    topPadVideo.controlsRect = playerControlsRect;
+    topPadVideo.controlsRect = pianoOnly && pf.videoAlpha < .98 ? null : playerControlsRect;
     ensureTrackVideoUi();
     if (trackVideo.ui) {
       if (!trackVideo.uiCanvas) {
@@ -5515,9 +5559,11 @@ function renderTopPadGrid() {
       };
       trackVideo.ui.setState(s);
       trackVideo.ui.draw(trackVideo.uiCtx, { alpha: 1 });
-      if (pianoOnly) drawPianoOnlyControls(ctx, trackVideo.uiCanvas, viewRect, s.playing);
+      if (pianoOnly) { ctx.save(); ctx.globalAlpha = pf.videoAlpha; drawPianoOnlyControls(ctx, trackVideo.uiCanvas, viewRect, s.playing); ctx.restore(); }
       else ctx.drawImage(trackVideo.uiCanvas, playerControlsRect.x, playerControlsRect.y, playerControlsRect.w, playerControlsRect.h);
     }
+  } else if (pianoOnly) {
+    if (musicWelcome) drawPickerSnapshot(ctx, W, H, getTopPadPlayerRect(W, H), pf);
   } else if (!pianoOnly && musicWelcome && topPadVideo.mode === 'idle') {
     const welcome = getTopPadPlayerRect(W, H);
     ctx.fillStyle = MUSIC_SCREEN_THEME.bg; ctx.fillRect(welcome.x, 0, welcome.w, H);
@@ -5534,6 +5580,7 @@ function renderTopPadGrid() {
     topPadVideo.infoRect = null;
   }
 
+  if (pianoOnly) drawPianoOnlySongs(ctx, W, H, pf);
   if (topPadVideo.mode !== 'idle' && !trackVideo.active) {
     const showingFocusedVideo = topPadVideo.mode === 'playing' || topPadVideo.mode === 'zooming';
     const videoEl = showingFocusedVideo ? topPadVideo.hqVideo : topPadVideo.lqVideo;
@@ -6735,6 +6782,13 @@ function animate() {
     updateTrackVideoSync();
     if (topPadVideo.mode !== 'idle' || trackVideo.active || (!musicWelcome && (audioPlaying || playingMIDI))
       || musicVideoLayoutTransition.duration > 0 || musicTrackIconTransition.duration > 0) {
+      const nowMs = performance.now();
+      if ((nowMs - topPadLastDrawMs) >= (1000 / TOPPAD_MAX_FPS)) {
+        renderTopPadGrid();
+        topPadLastDrawMs = nowMs;
+      }
+    } else if (pickerNeedsFrames()) {
+      // Standalone piano: the picker's animation and text cooldown need frames of their own.
       const nowMs = performance.now();
       if ((nowMs - topPadLastDrawMs) >= (1000 / TOPPAD_MAX_FPS)) {
         renderTopPadGrid();

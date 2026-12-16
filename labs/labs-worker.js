@@ -50,7 +50,7 @@ const TOP_FRUIT_DEMO_DEFAULT_UPSTREAM = 'https://top-fruit-labs-demo.pages.dev'
 // /arcade/media/glb/... and /piano/media/...  Optional setting: ASSET_UPSTREAM, the asset host (default below).
 const ASSET_DEFAULT_UPSTREAM = 'https://assets.matthallportfolio.com'
 const MEDIA = {
-  arcade: /^glb\/Arcade-Console\.glb$/,
+  arcade: /^(?:glb\/Arcade-Console\.glb|Videos\/games-page\/video-games-reel(?:-hq\.webm|-lq\.webm|\.opus|\.png))$/,
   piano: /^(?:glb\/toy-piano\.glb|(?:midi|music|soundfonts|Videos\/music-page)\/[^?#]+)$/,
 }
 const SETTINGS_KEY = 'labs-settings'

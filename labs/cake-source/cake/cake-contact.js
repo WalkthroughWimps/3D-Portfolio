@@ -220,7 +220,9 @@
       const mixer = document.createElement('div'); document.body.append(mixer);
       const mix = (color, percent) => { mixer.style.color = `color-mix(in srgb,${icing},${color} ${percent}%)`; return getComputedStyle(mixer).color; };
       const shoulderLight = mix('white', clamp(18 * (1 - icingSoftness / 5), 10, 18));
-      const bodyLight = mix('white', 9), bodyShade = mix('#8f6238', 9), lowerShade = mix('#6f4526', 19); // warm shade: black turned cream gray
+      const [ir, ig, ib] = toRGB(icing), darkIcing = ir * .2126 + ig * .7152 + ib * .0722 < 110;
+      const bodyLight = mix('white', darkIcing ? 5 : 9); // warm shade below: black turned cream gray
+      const bodyShade = mix(darkIcing ? '#1c0b06' : '#8f6238', darkIcing ? 16 : 9), lowerShade = mix(darkIcing ? '#1c0b06' : '#6f4526', darkIcing ? 34 : 19);
       mixer.remove();
       gradient.addColorStop(0, shoulderLight); gradient.addColorStop(.09, bodyLight);
       gradient.addColorStop(.24, icing); gradient.addColorStop(.48, icing);

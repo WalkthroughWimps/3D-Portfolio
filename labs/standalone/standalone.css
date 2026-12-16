@@ -21,9 +21,8 @@
 /* The piano's text note is only useful when 3D graphics are unavailable. */
 .labs-piano:not(.music-webgl-unavailable) .scene-alternative { display: none; }
 
-/* While a game is open, the game's own back button returns to the arcade; these two would cover its controls. */
-.labs-arcade:has(iframe) :is(.labs-back, .scene-alternative) { display: none; }
-.labs-arcade > button[aria-label="Back to games"] { top: 12px; right: 12px; bottom: auto !important; left: auto !important; }
+/* While a game or the reel is open, the cabinet's own back button (top left of the screen) returns to the arcade; these two would cover it. */
+.labs-arcade.arcade-content-open :is(.labs-back, .scene-alternative) { display: none; }
 
 .labs-turn { display: none; }
 @media (orientation: portrait) and (max-width: 600px) {
@@ -43,6 +42,5 @@
 
   /* The arcade menu reads well upright; only an open game needs the width. */
   .labs-arcade .labs-turn { bottom: 4.5rem; padding: .6rem; background: rgba(12, 14, 13, .82); }
-  .labs-arcade:not(:has(iframe)) .labs-turn { display: none; }
-  .labs-arcade > button[aria-label="Back to games"] { top: auto; bottom: 1rem !important; }
+  .labs-arcade:not(.arcade-content-open) .labs-turn { display: none; }
 }

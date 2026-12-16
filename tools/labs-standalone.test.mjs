@@ -45,6 +45,22 @@ test('arcade and piano pages are built from the portfolio without its header, se
   }
 });
 
+test('the arcade ships only the games it still runs itself, and no copyrighted waiter sounds', () => {
+  const output = fs.mkdtempSync(path.join(os.tmpdir(), 'labs-arcade-'));
+  try {
+    buildStandalone({root, output});
+    const games = path.join(output, 'arcade', 'games');
+    for (const gone of ['plinko', 'train-mania', 'pick-a-square']) assert.ok(!fs.existsSync(path.join(games, gone)), `${gone} is not shipped`);
+    for (const kept of ['battleship', 'you-be-the-server']) assert.ok(fs.existsSync(path.join(games, kept, 'index.html')), `${kept} is shipped`);
+    for (const picture of ['plinko', 'train-mania', 'pick-a-square']) assert.ok(fs.existsSync(path.join(games, `${picture}.png`)), `${picture} menu picture`);
+    for (const sound of fs.readdirSync(path.join(games, 'you-be-the-server', 'media'))) {
+      assert.ok(fs.statSync(path.join(games, 'you-be-the-server', 'media', sound)).size < 2000, `${sound} is only silence`);
+    }
+  } finally {
+    fs.rmSync(output, {recursive: true, force: true, maxRetries: 5});
+  }
+});
+
 test('the 16:10 piano screen gives the full width to a 16:9 video and the rest to controls', () => {
   const zones = layoutMusicVideoZones(2048, 1280, 1, true);
   assert.deepEqual([zones.video.x, zones.video.y, zones.video.w, zones.video.h], [0, 0, 2048, 1152]);
@@ -83,6 +99,17 @@ test('standalone pages ask Labs for large files, and Labs forwards only the ones
       const answer = await get(blocked);
       assert.ok(answer.status === 404 || (await answer.text()) === 'page', blocked);
     }
+    asked.length = 0;
+    for (const file of ['video-games-reel-hq.webm', 'video-games-reel-lq.webm', 'video-games-reel.opus', 'video-games-reel.png']) {
+      assert.equal((await get(`/arcade/media/Videos/games-page/${file}`)).status, 206, file);
+    }
+    assert.equal(asked.length, 4);
+    for (const blocked of ['christmas-games-hq.webm', 'video-games-reel-hq.mp4', 'other.webm']) {
+      const answer = await get(`/arcade/media/Videos/games-page/${blocked}`);
+      assert.ok(answer.status === 404 || (await answer.text()) === 'page', blocked);
+    }
+    assert.equal(asked.length, 4);
+    asked.length = 1;
     assert.equal((await get('/piano/media/midi/a.mid', {method: 'POST', body: 'x'})).status, 405);
     assert.equal(asked.length, 1);
     assert.equal(await (await get('/arcade/')).text(), 'page');

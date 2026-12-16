@@ -2,8 +2,9 @@
   const assets = {}, assetPromises = {}, stats = {}; let generation = 0, activePromise = Promise.resolve(null), activeKey = null;
   const status = {requested:0,completed:0,commits:0,discarded:0,error:null,last:null,cacheEntries:0};
   // The home page shows a close-up of a knife-cut cake: toppings are cut in half like the sponge and are so
-  // large that only their lower part fits on screen. The order preview keeps its small, whole toppings.
+  // large that the top of the screen crops them. The order preview keeps its small, whole toppings.
   const isCloseUp = () => document.body.dataset.mode !== 'preview';
+  const COLUMN_WIDTH = 540; // .home-screen's width
   const SLICE_VISIBLE = .3, SLICE_FALLBACK_RATIO = .77;
   const sliceHeight = strip => Math.max(60, strip / SLICE_VISIBLE);
   async function decode(name, url) {
@@ -61,7 +62,11 @@
     }
     const scaledNominal = nominal.map((width,index)=>width*slots[index].scale);
     const nominalTotal = scaledNominal.reduce((sum, width) => sum + width, 0) + Math.max(0, slots.length - 1) * gap;
-    const fit = Math.min(1, (isCloseUp() ? visibleWidth * 1.45 : visibleWidth - 32) / Math.max(1, nominalTotal));
+    // Close-up toppings span the home column (one phone screen), running just past the edges of a real phone.
+    const plainTotal = nominal.reduce((sum, width) => sum + width, 0) + Math.max(0, slots.length - 1) * gap;
+    const fit = isCloseUp()
+      ? Math.min(Math.min(COLUMN_WIDTH, visibleWidth * 1.15) / Math.max(1, plainTotal), visibleWidth * 1.45 / Math.max(1, nominalTotal))
+      : Math.min(1, (visibleWidth - 32) / Math.max(1, nominalTotal));
     const total = nominalTotal * fit; let cursor = -total / 2 + centerShift;
     slots.forEach((item, index) => { item.width = scaledNominal[index] * fit; item.center = cursor + item.width / 2; item.factor = item.scale * fit; cursor += item.width + gap * fit; });
     return { slots, total, fit, pattern: d.topperPattern, visibleWidth, centerShift };
@@ -162,7 +167,7 @@
       if(profile.icing){
         const fade=Math.max(4,depth*dpr),cream=creamAt(band,geometry,left+width/2)||icing,lum=[];
         for(let i=0;i<px.length;i+=4*97)if(px[i+3]>250)lum.push(.2126*px[i]+.7152*px[i+1]+.0722*px[i+2]);
-        const face=lum.sort((a,b)=>a-b)[lum.length>>1]||232,warmth=[.75,1,1.45]; // cream shadows go golden, not gray
+        const face=lum.sort((a,b)=>a-b)[lum.length>>1]||232,dark=.2126*cream[0]+.7152*cream[1]+.0722*cream[2]<110,warmth=dark?[3,3.2,3.2]:[.75,1,1.45]; // cream shadows go golden, not gray; chocolate needs stronger shading to show
         for(let y=0;y<h;y++){
           const melt=clamp((h-1-y)/fade,0,1),soft=melt*melt*(3-2*melt);
           for(let x=0;x<w;x++){

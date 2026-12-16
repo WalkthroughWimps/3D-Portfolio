@@ -56,3 +56,42 @@ body { height:100%; min-height:0; margin:0; overflow:hidden; background-color:va
 /* Square gallery pictures show the whole cake instead of cropping its top off. */
 .gallery-grid { justify-items:center; }
 .gallery-grid img { width:auto; max-width:100%; aspect-ratio:1; object-position:center 35%; }
+/* About: the words sit straight on one thick layer of icing (page-icing.js places and draws it). */
+body[data-page="about"] { background-color:var(--cake-tint); background-image:var(--cake-texture,url("assets/images/backgrounds/red-velvet-cake-crumb-v2.webp")); background-position:var(--cake-texture-position,center center); background-size:var(--cake-texture-size,cover); background-repeat:var(--cake-texture-repeat,no-repeat); background-attachment:var(--cake-texture-attachment,fixed); background-blend-mode:var(--cake-texture-blend,normal); }
+.frosting-band { position:fixed; z-index:-1; left:50%; top:14vh; width:calc(100vw + 8rem); height:64vh; transform:translateX(-50%) rotate(-.14deg); background:var(--icing); pointer-events:none; }
+.frosting-band.contact-rendered { background:none; }.icing-contact-canvas { position:absolute; left:0; top:-28px; pointer-events:none; }
+body[data-page="about"] .page-content { align-self:center; justify-content:safe center; max-height:100%; overflow-y:auto; scrollbar-width:thin; padding:clamp(1rem,3.4vh,2.2rem) clamp(.75rem,3vw,1.5rem); border:0; border-radius:0; background:none; box-shadow:none; gap:clamp(.5rem,1.9vh,1.1rem); }
+body[data-page="about"] .eyebrow { margin:0; color:var(--eyebrow-color,#672231); }
+body[data-page="about"] h1 { color:var(--title-color,var(--accent)); font-size:clamp(1.9rem,min(8vw,6.4vh),3.4rem); text-shadow:var(--title-shadow,none); }
+body[data-page="about"] .page-intro { color:var(--copy-color,#3d2025); }
+.about-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.8rem; margin:0; padding:0; list-style:none; counter-reset:step; }
+.about-steps li { position:relative; padding:.75rem .85rem; border:1px solid var(--icing-line,rgb(105 43 52/.24)); border-radius:1rem; background:var(--icing-wash,rgb(255 255 255/.34)); counter-increment:step; }
+.about-steps h2 { margin:0 0 .25rem; color:var(--title-color,#642333); font:500 1.08rem/1.25 Georgia,serif; }
+.about-steps h2::before { content:counter(step) ". "; }
+.about-steps p { margin:0; color:var(--copy-color,#492b30); font-size:.9rem; line-height:1.4; }
+.about-menu { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:.3rem .9rem; margin:0; color:var(--copy-color,#492b30); font-size:.92rem; line-height:1.4; }
+.about-menu[hidden] { display:none; }.about-menu dt { font-weight:700; }.about-menu dd { margin:0; }
+body[data-page="about"] .button { border-color:var(--icing-button,#6d2034); background:var(--icing-button,#6d2034); color:var(--icing-button-ink,#fffaf2); }
+body[data-page="about"] .button:hover { background:var(--icing-button-hover,#52182a); }
+body[data-page="about"] .button-quiet { background:transparent; color:var(--title-color,#6d2034); }
+body[data-page="about"] .button-quiet:hover { background:var(--icing-wash,rgb(255 255 255/.34)); }
+@media (max-width:620px) {
+  .about-steps { grid-template-columns:minmax(0,1fr); gap:.45rem; }
+  .about-steps li { padding:0; border:0; background:none; }
+  .about-steps h2 { margin-bottom:.1rem; font-size:1rem; }.about-steps p { font-size:.86rem; line-height:1.35; }
+  .about-menu { grid-template-columns:minmax(0,1fr); gap:0; font-size:.84rem; }.about-menu div { display:block; }
+}
+@media (max-width:620px) {
+  body[data-page="about"] .page-actions { flex-wrap:nowrap; gap:.5rem; }
+  body[data-page="about"] .page-actions .button { padding:.6rem .8rem; font-size:.9rem; }
+}
+/* Short screens keep the story and the buttons; the full list of choices is one tap away on Flavors. */
+@media (max-height:640px),(max-width:620px) and (max-height:820px) { .about-menu { display:none; } }
+@media (max-height:500px) {
+  .about-steps li { padding:.4rem .6rem; }.about-steps h2 { font-size:.95rem; }.about-steps p { font-size:.78rem; line-height:1.3; }
+  body[data-page="about"] .page-content { padding-block:.7rem; gap:.35rem; }
+}
+@media (max-width:620px) { body[data-page="about"] .page-content { padding-block:.8rem; gap:.5rem; } }
+/* High contrast darkens text everywhere else; words on the icing follow the icing instead. */
+html.cake-high-contrast body[data-page="about"] .eyebrow { color:var(--eyebrow-color)!important; }
+html.cake-high-contrast body[data-page="about"] h1 { color:var(--title-color)!important; }

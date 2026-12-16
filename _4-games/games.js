@@ -17,7 +17,7 @@ import { installGameMouseGestures } from './game-mouse-gestures.js';
 import { createGameInstructionZoom } from './game-instruction-zoom.js';
 import { createCabinetCameraCollision } from './cabinet-camera-collision.js';
 import { createSceneStickyAdapter, createSceneInputOwnership } from '../_7-shared-scripts/sticky-notes/scene-adapter.js';
-import { GAME_LIST, VIDEO_LIST, MENU_LAYOUT, getMenuAction, getMenuRects } from './games-layout.js';
+import { GAME_LIST, VIDEO_LIST, MENU_LAYOUT, ARCADE_ONLY, getMenuAction, getMenuRects } from './games-layout.js';
 import { assetUrl, safeDrawImage, markBroken, isBroken, corsProbe, isLocalDev } from '../_7-shared-scripts/assets-config.js';
 import { ensureAudioConsentPrompt, isAudioAllowed, onAudioConsentChange } from '../_7-shared-scripts/audio-consent.js';
 import { applyStandardGlbMouseControlMode, installStandardGlbMouseControls, createPanAwareCenterProjection } from '../_7-shared-scripts/shared-glb-mouse-controls.js';
@@ -50,9 +50,9 @@ const SHOW_GAME_AUDIO_PANEL = false;
 const GAME_AUDIO_MAX = 1.5;
 const GAME_SPLASH_DURATIONS_MS = {
   battleship: 8000,
-  'train-mania': 10000,
-  plinko: 7000,
-  'pick-a-square': 15000,
+  'train-mania': 2500, // the live pages load behind the splash, so it need not pretend to load
+  plinko: 2500,
+  'pick-a-square': 2500,
   'you-be-the-server': 7000
 };
 const GAME_THUMBS = {
@@ -64,8 +64,7 @@ const GAME_THUMBS = {
 };
 
 const VIDEO_THUMBS = {
-  reel: assetUrl('../Videos/games-page/video-games-reel.png'),
-  christmas: assetUrl('../Videos/games-page/christmas-games.png')
+  reel: assetUrl('../Videos/games-page/video-games-reel.png')
 };
 const VIDEO_TITLE_IMAGES = {
   reels: '../games/images/game reels.png',
@@ -101,12 +100,10 @@ function ensureVideoTitleImage(key) {
   return img;
 }
 const VIDEO_LQ = {
-  reel: assetUrl('../Videos/games-page/video-games-reel-lq.webm'),
-  christmas: assetUrl('../Videos/games-page/christmas-games-lq.webm')
+  reel: assetUrl('../Videos/games-page/video-games-reel-lq.webm')
 };
 const VIDEO_AUDIO = {
-  reel: assetUrl('../Videos/games-page/video-games-reel.opus'),
-  christmas: assetUrl('../Videos/games-page/christmas-games.opus')
+  reel: assetUrl('../Videos/games-page/video-games-reel.opus')
 };
 const GAME_SPLASH_FAST_PORTION = 0.78; // progress quickly then slow near the end
 const DEFAULT_CAMERA = {
@@ -284,9 +281,10 @@ let renderer;
 let sceneFrameId = null;
 let sceneSuspended = false;
 let sceneDisposed = false;
-const setVideoPresentation = active => window.dispatchEvent(new CustomEvent('site:video-presentation-change', {
-  detail: { source: 'games', active }
-}));
+const setVideoPresentation = active => {
+  document.body.classList.toggle('arcade-content-open', !!active);
+  window.dispatchEvent(new CustomEvent('site:video-presentation-change', { detail: { source: 'games', active } }));
+};
 let sceneAbortSignal = null;
 let stageResizeObserver = null;
 let originalScreenMaterial = null;
@@ -362,6 +360,8 @@ let cssGameActive = false;
 let lastGameCanvasByUrl = new Map();
 let overlayContainer = null;
 let overlayActive = false;
+let overlayPlane = null;
+let overlaySize = null;
 let gameMediaCache = [];
 let gameMediaLastScan = 0;
 let lastGameAudioSync = 0;
@@ -482,6 +482,7 @@ void bootstrapPage({
         sceneSuspended = true;
         stickyAdapter?.suspend();
         if (reelBackButton) reelBackButton.hidden = true;
+        if (overlayContainer) overlayContainer.style.visibility = 'hidden';
         setVideoPresentation(false);
         if (sceneFrameId !== null) cancelAnimationFrame(sceneFrameId);
         sceneFrameId = null;
@@ -1161,7 +1162,7 @@ function setupMenu() {
     // document.querySelector('#gameFrame')?.contentWindow?.C3Audio_DOMInterface
     try {
       const target = new URL(url, window.location.href);
-      if (target.origin !== window.location.origin) {
+      if (target.origin !== window.location.origin && renderMode !== 'overlay') {
         console.warn('[games] game iframe is cross-origin; audio bridge disabled', target.origin);
       }
     } catch  { /* ignore */ }
@@ -1193,10 +1194,12 @@ function setupMenu() {
   userReturnTransform = captureCameraSnapshot();
   console.log('[camera] startGame() preset userReturnTransform=', userReturnTransform);
   enterContentView(poiMotion);
-  overlayActive = false;
+  overlayActive = renderMode === 'overlay';
   cssGameActive = renderMode === 'css3d';
   if (cssGameActive) {
     ensureCssGameObject();
+  } else if (overlayActive) {
+    ensureOverlayContainer();
   } else {
     ensureGameContainer();
   }
@@ -1235,7 +1238,17 @@ function setupMenu() {
   gameIframe.style.background = 'transparent';
   gameIframe.style.width = '100%';
   gameIframe.style.height = '100%';
-  if (cssGameActive && cssGameElement) {
+  if (overlayActive) {
+    // The real page sits over the screen: it is shown once the splash is done, and always answers the mouse itself.
+    gameIframe.style.width = '100%';
+    gameIframe.style.height = '100%';
+    gameIframe.title = getCurrentGameTitle();
+    gameIframe.style.pointerEvents = 'auto';
+    overlayContainer.textContent = '';
+    overlayContainer.appendChild(gameIframe);
+    overlaySize = null;
+    setOverlayActive(true);
+  } else if (cssGameActive && cssGameElement) {
     cssGameElement.innerHTML = '';
     cssGameElement.appendChild(gameIframe);
   } else {
@@ -1291,8 +1304,9 @@ function ensureOverlayContainer() {
   overlayContainer.style.opacity = '1';
   overlayContainer.style.pointerEvents = 'none';
   overlayContainer.style.zIndex = '3';
-  overlayContainer.style.background = 'transparent';
+  overlayContainer.style.background = '#000';
   overlayContainer.style.overflow = 'hidden';
+  overlayContainer.style.transformOrigin = '0 0';
   overlayContainer.style.display = 'none';
   document.body.appendChild(overlayContainer);
 }
@@ -1379,7 +1393,8 @@ function setOverlayActive(active) {
   if (!overlayContainer) return;
   overlayContainer.style.display = active ? 'block' : 'none';
   overlayContainer.style.pointerEvents = active ? 'auto' : 'none';
-  renderer.domElement.style.pointerEvents = active ? 'none' : 'auto';
+  overlayContainer.style.visibility = 'hidden'; // shown by updateOverlayPosition once it knows where the screen is
+  if (!active) overlayContainer.textContent = '';
 }
 
 function ensureCssGameObject() {
@@ -1424,15 +1439,99 @@ function setScreenMeshHidden(hidden) {
   }
 }
 
+// Where a point of the screen's canvas lands in the page, found from the screen mesh's own texture coordinates.
+function screenCanvasPointToClient(x, y) {
+  const geometry = screenMesh.geometry;
+  if (!overlayPlane || overlayPlane.geometry !== geometry) {
+    const uv = geometry.attributes.uv;
+    const position = geometry.attributes.position;
+    if (!uv || !position) return null;
+    const corner = (u, v) => {
+      let best = 0;
+      let bestDistance = Infinity;
+      for (let i = 0; i < uv.count; i++) {
+        const distance = (uv.getX(i) - u) ** 2 + (uv.getY(i) - v) ** 2;
+        if (distance < bestDistance) { bestDistance = distance; best = i; }
+      }
+      return { u: uv.getX(best), v: uv.getY(best), at: new THREE.Vector3().fromBufferAttribute(position, best) };
+    };
+    const uMin = Math.min(...Array.from({ length: uv.count }, (_, i) => uv.getX(i)));
+    const uMax = Math.max(...Array.from({ length: uv.count }, (_, i) => uv.getX(i)));
+    const vMin = Math.min(...Array.from({ length: uv.count }, (_, i) => uv.getY(i)));
+    const vMax = Math.max(...Array.from({ length: uv.count }, (_, i) => uv.getY(i)));
+    if (!(uMax > uMin) || !(vMax > vMin)) return null;
+    const origin = corner(uMin, vMin);
+    const alongU = corner(uMax, vMin);
+    const alongV = corner(uMin, vMax);
+    overlayPlane = {
+      geometry, uMin, vMin,
+      origin: origin.at,
+      du: alongU.at.clone().sub(origin.at).divideScalar(Math.max(1e-9, alongU.u - origin.u)),
+      dv: alongV.at.clone().sub(origin.at).divideScalar(Math.max(1e-9, alongV.v - origin.v))
+    };
+  }
+  const W = screenCanvas.width;
+  const H = screenCanvas.height;
+  const u = DISPLAY_FLIP_U ? 1 - x / W : x / W;
+  const v = DISPLAY_FLIP_V ? 1 - y / H : y / H;
+  const point = overlayPlane.origin.clone()
+    .addScaledVector(overlayPlane.du, u - overlayPlane.uMin)
+    .addScaledVector(overlayPlane.dv, v - overlayPlane.vMin)
+    .applyMatrix4(screenMesh.matrixWorld)
+    .project(activeCamera);
+  const canvasRect = renderer.domElement.getBoundingClientRect();
+  return { x: (point.x * 0.5 + 0.5) * canvasRect.width + canvasRect.left, y: (-point.y * 0.5 + 0.5) * canvasRect.height + canvasRect.top, z: point.z };
+}
+
+// Keeps the real game page exactly over the game area of the screen: the page is given the size the screen appears
+// at, then tilted with a CSS matrix so its corners follow the screen's corners as the camera moves.
 function updateOverlayPosition() {
-  if (!overlayActive || !overlayContainer || !screenMesh || !activeCamera) return;
-  const rect = getScreenMeshRect();
-  if (!rect) return;
-  const fitted = fitRectToAspect(rect, GAME_FRAME_ASPECT);
-  overlayContainer.style.left = `${fitted.x}px`;
-  overlayContainer.style.top = `${fitted.y}px`;
-  overlayContainer.style.width = `${fitted.w}px`;
-  overlayContainer.style.height = `${fitted.h}px`;
+  if (!overlayContainer) return;
+  const open = overlayActive && contentMode === 'game' && !!gameIframe;
+  if (!open || !screenMesh || !activeCamera || !screenCanvas) {
+    if (!open && overlayContainer.style.display !== 'none') {
+      overlayActive = false;
+      setOverlayActive(false);
+      overlaySize = null;
+    }
+    return;
+  }
+  screenMesh.updateWorldMatrix(true, false);
+  activeCamera.updateMatrixWorld(true);
+  const area = computeGameUiLayout({ x: 0, y: 0, w: screenCanvas.width, h: screenCanvas.height }, GAME_FRAME_ASPECT).gameRect;
+  const corners = [[area.x, area.y], [area.x + area.w, area.y], [area.x + area.w, area.y + area.h], [area.x, area.y + area.h]]
+    .map(([x, y]) => screenCanvasPointToClient(x, y));
+  const style = overlayContainer.style;
+  const [p0, p1, p2, p3] = corners;
+  const area2 = corners.every(Boolean)
+    ? (p1.x - p0.x) * (p2.y - p0.y) - (p2.x - p0.x) * (p1.y - p0.y) + (p2.x - p0.x) * (p3.y - p0.y) - (p3.x - p0.x) * (p2.y - p0.y)
+    : 0;
+  const width = corners.every(Boolean) ? (Math.hypot(p1.x - p0.x, p1.y - p0.y) + Math.hypot(p2.x - p3.x, p2.y - p3.y)) / 2 : 0;
+  const height = corners.every(Boolean) ? (Math.hypot(p3.x - p0.x, p3.y - p0.y) + Math.hypot(p2.x - p1.x, p2.y - p1.y)) / 2 : 0;
+  // Hidden while the splash is up, when the screen faces away, is behind the camera or is too small to use.
+  if (splashActive || !(area2 > 0) || corners.some(point => point.z > 1) || width < 60 || height < 40) {
+    style.visibility = 'hidden';
+    return;
+  }
+  const animating = !!cameraAnimId;
+  if (!overlaySize || (!animating && (Math.abs(width / overlaySize.w - 1) > 0.1 || Math.abs(height / overlaySize.h - 1) > 0.1))) {
+    overlaySize = { w: Math.round(width), h: Math.round(height) };
+    style.width = `${overlaySize.w}px`;
+    style.height = `${overlaySize.h}px`;
+  }
+  const { w, h } = overlaySize;
+  const [x0, y0, x1, y1, x2, y2, x3, y3] = [p0.x, p0.y, p1.x, p1.y, p2.x, p2.y, p3.x, p3.y];
+  const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3;
+  const dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
+  const det = dx1 * dy2 - dy1 * dx2;
+  const g = Math.abs(det) < 1e-9 ? 0 : (dx3 * dy2 - dy3 * dx2) / det;
+  const k = Math.abs(det) < 1e-9 ? 0 : (dx1 * dy3 - dy1 * dx3) / det;
+  const a = x1 - x0 + g * x1, b = y1 - y0 + g * y1;
+  const c = x3 - x0 + k * x3, d = y3 - y0 + k * y3;
+  style.left = '0';
+  style.top = '0';
+  style.transform = `matrix3d(${a / w},${b / w},0,${g / w},${c / h},${d / h},0,${k / h},0,0,1,0,${x0},${y0},0,1)`;
+  style.visibility = 'visible';
 }
 
 function clearSplashAnimation() {
@@ -1453,6 +1552,7 @@ function showGameSplash() {
 }
 
 function hideGameSplash() {
+  if (overlayActive && gameIframe) setTimeout(() => { try { gameIframe?.focus(); } catch { /* best effort */ } }, 0);
   clearSplashAnimation();
   splashActive = false;
   splashReady = false;
@@ -1719,6 +1819,7 @@ function getUiPointFromHit(hit) {
   gameInputEnabled = false;
   currentGameId = null;
   if (cameraPanelInputBtn) cameraPanelInputBtn.textContent = 'Game input: off';
+  overlaySize = null;
   setOverlayActive(false);
   clearSplashAnimation();
   splashActive = false;
@@ -2038,7 +2139,7 @@ function drawScreen() {
     }
   }
 
-    const canDrawGame = contentMode === 'game' && !cssGameActive && !overlayActive && !splashActive && isCanvasUsable(gameCanvas);
+    const canDrawGame = contentMode === 'game' && !cssGameActive && !splashActive && (overlayActive || isCanvasUsable(gameCanvas));
     if (splashActive) {
       const screenRect = surface;
       const uiLayout = computeGameUiLayout(screenRect, GAME_FRAME_ASPECT);
@@ -2074,7 +2175,9 @@ function drawScreen() {
           player.drawMuteButton(uiLayout.muteRect, audioState.muted, theme.fg, audioState.volume);
         }
       }
-      if (audioState.available) {
+      if (overlayActive) {
+        // A live page has its own sound controls; there is nothing here to show.
+      } else if (audioState.available) {
         const vol = audioState.muted ? 0 : Math.max(0, Math.min(1, (audioState.volume || 0) / GAME_AUDIO_MAX));
         ctx.save();
         ctx.globalAlpha = 0.35;
@@ -2089,7 +2192,7 @@ function drawScreen() {
         ctx.arc(dotX, uiLayout.sliderRect.y + uiLayout.sliderRect.h / 2, Math.max(4, Math.round(uiLayout.sliderRect.h * 0.6)), 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
-      } else {
+      } else if (!overlayActive) {
         ctx.save();
         ctx.globalAlpha = 0.75;
         ctx.fillStyle = theme.fg;
@@ -2110,10 +2213,12 @@ function drawScreen() {
           lastGameAudioSync = now;
           applyGameMediaSettings();
         }
-        const gameRect = rectRound(fitRectContain(gameCanvas.width || GAME_FRAME_WIDTH, gameCanvas.height || GAME_FRAME_HEIGHT, uiLayout.gameRect));
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(gameCanvas, gameRect.x, gameRect.y, gameRect.w, gameRect.h);
-        ctx.imageSmoothingEnabled = true;
+        const gameRect = rectRound(fitRectContain(gameCanvas?.width || GAME_FRAME_WIDTH, gameCanvas?.height || GAME_FRAME_HEIGHT, uiLayout.gameRect));
+        if (!overlayActive) {
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(gameCanvas, gameRect.x, gameRect.y, gameRect.w, gameRect.h);
+          ctx.imageSmoothingEnabled = true;
+        }
 
       const theme = { bg: getCssVar('--controls-bg', '#0b0f1a'), fg: getCssVar('--controls-fg', '#fff'), alpha: parseFloat(getCssVar('--controls-bg-alpha', '0.9')) };
       ctx.save();
@@ -2138,10 +2243,12 @@ function drawScreen() {
         }
 
         const audioState = getGameAudioState();
-        if (audioState.available && player) {
+        if (audioState.available && player && !overlayActive) {
           player.drawMuteButton(uiLayout.muteRect, audioState.muted, theme.fg, audioState.volume);
         }
-      if (audioState.available) {
+      if (overlayActive) {
+        // A live page has its own sound controls; there is nothing here to show.
+      } else if (audioState.available) {
           const vol = audioState.muted ? 0 : Math.max(0, Math.min(1, (audioState.volume || 0) / GAME_AUDIO_MAX));
           ctx.save();
           ctx.globalAlpha = 0.35;
@@ -2156,7 +2263,7 @@ function drawScreen() {
           ctx.arc(dotX, uiLayout.sliderRect.y + uiLayout.sliderRect.h / 2, Math.max(4, Math.round(uiLayout.sliderRect.h * 0.6)), 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
-        } else {
+        } else if (!overlayActive) {
           ctx.save();
           ctx.globalAlpha = 0.75;
           ctx.fillStyle = theme.fg;
@@ -2166,8 +2273,8 @@ function drawScreen() {
           ctx.fillText('Volume controls unavailable for this embed.', uiLayout.sliderRect.x, uiLayout.bottom.y + uiLayout.bottom.h / 2);
           ctx.restore();
         }
-      if (currentGameId === 'pick-a-square') instructionZoom.draw(ctx, uiLayout, theme);
-      if (!loggedGameRect) {
+      if (currentGameId === 'pick-a-square' && !overlayActive) instructionZoom.draw(ctx, uiLayout, theme);
+      if (!loggedGameRect && !overlayActive) {
         loggedGameRect = true;
         const gw = gameCanvas.width || GAME_FRAME_WIDTH;
         const gh = gameCanvas.height || GAME_FRAME_HEIGHT;
@@ -2175,7 +2282,7 @@ function drawScreen() {
         const ch = screenCanvas.height;
         console.log(`[games-game] gameCanvas=${gw}x${gh} gameAR=${(gw / gh).toFixed(3)} screenCanvas=${cw}x${ch} screenAR=${(cw / ch).toFixed(3)} gameRect=${JSON.stringify(gameRect)}`);
       }
-      if (!loggedDrawSuccess) {
+      if (!loggedDrawSuccess && !overlayActive) {
         console.log('[games] drawImage ok', { size: `${gameCanvas.width}x${gameCanvas.height}` });
         loggedDrawSuccess = true;
       }
@@ -2260,18 +2367,29 @@ function drawArcadeMenu(ctx, rect, layout) {
   ctx.fillStyle = '#ffffff';
   ctx.font = `${Math.round(layout.titleRect.h * 0.72)}px "Arvo", "Times New Roman", serif`;
   ctx.fillText('Pick a game', rect.x + rect.w / 2, layout.titleRect.y + layout.titleRect.h / 2, layout.titleRect.w);
-  layout.games.forEach(slot => {
+  [...layout.games, ...layout.videos].forEach(slot => {
     const { cx, cy, r } = slot.thumb;
-    const hover = hoveredGameId === slot.id;
+    const reel = !!slot.src;
+    const hover = (reel ? hoveredVideoId : hoveredGameId) === slot.id;
     const radius = r * (hover ? 1.05 : 1);
-    const thumb = ensureGameThumb(slot.id);
+    const thumb = reel ? ensureVideoThumb(slot.id) : ensureGameThumb(slot.id);
+    const preview = reel && hover ? videoPreviewVideos.get(slot.id) : null;
+    const source = preview && !preview.paused && preview.readyState >= 2 ? preview : thumb;
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.fillStyle = getCssVar('--secondary-color', '#5a2a86');
     ctx.fill();
     ctx.clip();
-    if (thumb) safeDrawImage(ctx, thumb, cx - radius, cy - radius, radius * 2, radius * 2);
+    // Fill the circle with the middle of the picture, so a wide reel picture is cropped rather than squashed.
+    const sourceW = source?.videoWidth || source?.naturalWidth || 0;
+    const sourceH = source?.videoHeight || source?.naturalHeight || 0;
+    if (sourceW && sourceH) {
+      const side = Math.min(sourceW, sourceH);
+      const crop = [(sourceW - side) / 2, (sourceH - side) / 2, side, side, cx - radius, cy - radius, radius * 2, radius * 2];
+      if (source instanceof HTMLVideoElement) safeDrawVideo(ctx, source, ...crop);
+      else safeDrawImage(ctx, source, ...crop);
+    }
     ctx.restore();
     ctx.save();
     if (hover) { ctx.shadowColor = 'rgba(63, 255, 120, 0.85)'; ctx.shadowBlur = r * 0.12; }
@@ -2290,7 +2408,7 @@ function drawArcadeMenu(ctx, rect, layout) {
 
 function drawMenu(ctx, rect) {
   const layout = getMenuRects(rect);
-  if (!VIDEO_LIST.length) { drawArcadeMenu(ctx, rect, layout); return; }
+  if (ARCADE_ONLY) { drawArcadeMenu(ctx, rect, layout); return; }
   ctx.save();
   ctx.fillStyle = 'rgba(10, 10, 10, 0.55)';
   ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
@@ -2470,15 +2588,16 @@ function ensureExitControl() {
   if (reelBackButton?.isConnected) return reelBackButton;
   reelBackButton = document.createElement('button');
   reelBackButton.type = 'button';
+  reelBackButton.className = 'games-exit-link';
   reelBackButton.textContent = 'Back to games';
   reelBackButton.setAttribute('aria-label', 'Back to games');
   reelBackButton.hidden = true;
-  reelBackButton.style.cssText = 'position:fixed;left:1rem;bottom:1rem;z-index:10020;min-height:44px;padding:.65rem 1rem;border:2px solid var(--hl-secondary-color,#1ca36b);border-radius:.6rem;background:#16111f;color:#fff;font:inherit;cursor:pointer;outline-offset:3px;';
   reelBackButton.addEventListener('click', () => {
     if (contentMode === 'game') exitGameImmediate();
     else if (contentMode === 'video') stopVideoReel();
   });
-  document.body.append(reelBackButton);
+  // Shown only while it has keyboard focus. It comes before the page laid over the screen, so Shift+Tab from inside that page reaches it.
+  document.body.insertBefore(reelBackButton, overlayContainer?.parentNode === document.body ? overlayContainer : null);
   return reelBackButton;
 }
 

@@ -32,6 +32,47 @@
     return [...new Set(bases)];
   }
 
+  // Icing changes along with the cake. Look-alike creams share one turn so pink and chocolate come up as often.
+  const toRGB = hex => /^#[\da-f]{6}$/i.test(hex || '') ? [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16)) : null;
+  const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const luminance = rgb => rgb.map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+  const contrast = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + .05) / (lo + .05); };
+  const usesIcing = ['home', 'about', 'gallery', 'custom'].includes(page);
+  let selectedIcing = null;
+
+  function chooseIcing(menu, cakeId) {
+    const cake = window.CAKE_PRESET_BY_ID?.[cakeId]?.medianRGB || [113, 7, 6];
+    const colors = (Array.isArray(menu?.icings) ? menu.icings : [])
+      .filter(entry => Array.isArray(entry) && entry[3] !== false)
+      .map(entry => menu.visuals?.icings?.[entry[0]]?.color || entry[2]).filter(toRGB);
+    const looks = [];
+    for (const color of colors) {
+      const look = looks.find(group => distance(toRGB(group[0]), toRGB(color)) < 60);
+      if (look) look.push(color); else looks.push([color]);
+    }
+    const visible = looks.filter(group => distance(toRGB(group[0]), cake) >= 70); // chocolate on chocolate would vanish
+    const look = visible[Math.floor(Math.random() * visible.length)];
+    return look ? look[Math.floor(Math.random() * look.length)] : null;
+  }
+
+  // Everything that sits on the icing takes its colors from here, so it stays readable on any of them.
+  function applyIcing() {
+    const root = document.documentElement, rgb = toRGB(selectedIcing);
+    if (!usesIcing || !rgb) return;
+    const pick = (...choices) => choices.find(color => contrast(toRGB(color), rgb) >= 5.5) || choices.sort((a, b) => contrast(toRGB(b), rgb) - contrast(toRGB(a), rgb))[0];
+    const dark = contrast([255, 244, 223], rgb) > contrast([76, 32, 40], rgb);
+    root.style.setProperty('--icing', selectedIcing);
+    root.style.setProperty('--copy-color', pick('#591123', '#3d0a17', '#fff4df'));
+    root.style.setProperty('--title-color', pick('#77152a', '#5a0d1d', '#fff4df'));
+    root.style.setProperty('--eyebrow-color', pick('#5e1021', '#3d0a17', '#fff4df'));
+    root.style.setProperty('--icing-button', dark ? '#fff4df' : '#6d2034');
+    root.style.setProperty('--icing-button-hover', dark ? '#ffffff' : '#52182a');
+    root.style.setProperty('--icing-button-ink', dark ? '#4c2028' : '#fffaf2');
+    root.style.setProperty('--icing-line', dark ? 'rgb(255 244 223 / .34)' : 'rgb(105 43 52 / .24)');
+    root.style.setProperty('--icing-wash', dark ? 'rgb(255 244 223 / .1)' : 'rgb(255 255 255 / .34)');
+    root.style.setProperty('--title-shadow', dark ? '0 1px 2px rgb(20 5 2 / .5)' : '0 1px 0 rgb(255 255 255 / .4)');
+  }
+
   function apply(id) {
     const preset = window.CAKE_PRESET_BY_ID?.[id];
     if (!preset) return;
@@ -50,8 +91,8 @@
     root.style.setProperty('--cake-nav-ink', light ? '#39251d' : '#fff4df');
     root.style.setProperty('--cake-nav-surface', light ? 'rgb(255 244 223 / .88)' : 'rgb(35 20 23 / .88)');
 
-    // Content pages and the order form use a cover image; the home scene keeps its calibrated repeating crumb tile.
-    if (page !== 'home') {
+    // Content pages and the order form use a cover image; home and About keep the calibrated crumb tile their icing edge is built from.
+    if (page !== 'home' && page !== 'about') {
       body.style.backgroundColor = preset.tint;
       body.style.backgroundImage = `linear-gradient(rgb(20 15 18 / .08), rgb(20 15 18 / .08)), url("${preset.texture}")`;
       body.style.backgroundPosition = 'center, center';
@@ -61,13 +102,16 @@
       body.style.backgroundBlendMode = 'multiply, normal';
     }
     body.dataset.cakePageBackground = id;
-    if (page === 'home') window.decorateIcing?.(); // rebuild the icing edge from this cake's own crumb
+    applyIcing();
+    if (page === 'home' || page === 'about') window.decorateIcing?.(); // rebuild the icing edge from this cake's own crumb
   }
 
   Promise.resolve(menuPromise).then(menu => {
     const settings = settingsApi?.normalize ? settingsApi.normalize(menu?.appearance ?? defaultSettings) : (menu?.appearance || defaultSettings);
     const allowed = availableBases(menu);
     const id = settingsApi?.choose ? settingsApi.choose(settings, page, Math.random, allowed) : settings.pages?.[page] || settings.defaultCake || 'redVelvet';
+    // A studio that turned random cakes off keeps its own icing color too.
+    if (settings.random !== false) selectedIcing = chooseIcing(menu, id);
     apply(id);
   }).catch(() => apply(defaultSettings.pages?.[page] || defaultSettings.defaultCake || 'redVelvet'));
 

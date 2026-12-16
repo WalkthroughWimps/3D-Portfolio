@@ -10,11 +10,17 @@
 <link rel="stylesheet" href="/cake/labs.css"></head>
 <body data-page="about">
   <main class="page-shell">
-    <div class="page-frosting one" aria-hidden="true"></div><div class="page-frosting two" aria-hidden="true"></div>
+    <div class="frosting-band" aria-hidden="true"></div>
     <section class="page-content" aria-labelledby="page-heading">
       <p class="eyebrow">A little about the studio</p>
       <h1 id="page-heading" data-site-content="aboutHeading">About</h1>
       <p class="page-intro" data-site-section="aboutText" data-site-content="aboutText">A small cake studio for big little moments. Thoughtful flavors, soft finishes, and custom details made by hand.</p>
+      <ol class="about-steps" aria-label="How ordering works">
+        <li><h2>Build your cake</h2><p>Choose a flavor, icing, filling and toppings, and watch the preview change as you go.</p></li>
+        <li><h2>Send your request</h2><p>Add your date, any allergies and the details that make it yours.</p></li>
+        <li><h2>Hear from us</h2><p>We’ll review your request and get in touch to talk it through.</p></li>
+      </ol>
+      <dl class="about-menu" aria-label="What you can choose" hidden></dl>
       <div class="info-grid">
         <section class="info-card" data-site-section="serviceArea" hidden><h2>Where we bake</h2><p data-site-content="serviceArea"></p></section>
         <section class="info-card" data-site-section="hours" hidden><h2>Studio hours</h2><p data-site-content="hours"></p></section>
@@ -22,11 +28,16 @@
         <section class="info-card" data-site-section="email" hidden><h2>Email the studio</h2><p><a data-site-link="email" hidden href="mailto:"></a></p></section>
         <section class="info-card" data-site-section="phone" hidden><h2>Call or text</h2><p><a data-site-link="phone" hidden href="tel:"></a></p></section>
       </div>
-      <div class="page-actions"><a class="button" href="order.html"><span data-site-content="requestButtonLabel">Start a cake request</span><span aria-hidden="true">↗</span></a></div>
+      <div class="page-actions"><a class="button" href="order.html"><span data-site-content="requestButtonLabel">Start a cake request</span><span aria-hidden="true">↗</span></a><a class="button button-quiet" href="flavors.html">See every flavor</a></div>
     </section>
     <a class="page-logo" href="index.html" aria-label="Sample Cake Studio home"><span data-site-content="businessName">Sample Cake Studio</span></a>
   </main>
+  <script src="appearance-settings.js"></script>
+  <script src="cake-presets.js"></script>
+  <script src="cake-contact.js"></script>
+  <script src="page-icing.js"></script>
+  <script src="page-background.js"></script>
   <script src="navigation.js"></script>
   <script src="page-carousel.js"></script>
-<script src="appearance-settings.js"></script><script src="cake-presets.js"></script><script src="page-background.js"></script></body>
+</body>
 </html>

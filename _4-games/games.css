@@ -152,3 +152,29 @@ header {
     font: 500 11px/1.2 "Segoe UI", Arial, sans-serif;
     opacity: 0.75;
 }
+
+/* The keyboard way back from a game or the reel: out of sight until it has focus, then shown at the top left. */
+.games-exit-link:not(:focus) {
+    position: fixed;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+.games-exit-link:focus {
+    position: fixed;
+    top: max(12px, env(safe-area-inset-top, 0px));
+    left: max(12px, env(safe-area-inset-left, 0px));
+    z-index: 10020;
+    min-height: 44px;
+    padding: .65rem 1rem;
+    border: 2px solid var(--hl-secondary-color, #1ca36b);
+    border-radius: .6rem;
+    background: #16111f;
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+    outline: 3px solid #fff;
+    outline-offset: 2px;
+}

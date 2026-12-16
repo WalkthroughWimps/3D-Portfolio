@@ -15,7 +15,7 @@ html[data-labs-preview] #draft-notice{display:none!important}
 html[data-labs-preview] body[data-mode="public"][data-long-site-copy] .hero-title{top:calc(11.5svh + clamp(.9rem,2.6svh,1.6rem))}
 html[data-labs-preview] body[data-mode="public"][data-long-site-copy] .hero-title h1{max-height:none;font-size:min(clamp(2rem,10vw,3.8rem),7svh)}
 html[data-labs-preview] body[data-mode="public"][data-long-site-copy] .hero-description{top:66svh;height:18.5svh;display:grid;align-content:center;justify-items:start;gap:clamp(.35rem,1.2svh,.7rem);width:auto;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
-html[data-labs-preview] body[data-mode="public"][data-long-site-copy] .hero-description .intro{max-height:none;margin:0;color:#4a0e1c;font-size:clamp(.95rem,3.4vw,1.15rem);font-weight:500;line-height:1.35}
+html[data-labs-preview] body[data-mode="public"][data-long-site-copy] .hero-description .intro{max-height:none;margin:0;color:var(--copy-color,#4a0e1c);font-size:clamp(.95rem,3.4vw,1.15rem);font-weight:500;line-height:1.35}
 html[data-labs-preview] body[data-mode="public"][data-long-site-copy] .hero-description .home-request-button{margin-top:0}
 @media (max-height:720px){
   html[data-labs-preview] body[data-mode="public"][data-long-site-copy] .hero-description{gap:.3rem}
@@ -47,7 +47,7 @@ html[data-labs-preview] body[data-page="order"][data-order-section="allergens"] 
 .labs-gallery-link:focus-visible,.labs-gallery-add:focus-visible{outline:3px solid #6d2034;outline-offset:2px}
 .labs-gallery-note{max-width:32rem;margin:0;color:#4a2530;font-size:.8rem;line-height:1.4}
 /* Home eyebrow: darker, heavier and a touch larger so it holds up on the icing band. */
-html[data-labs-preview] body[data-mode="public"] .hero-title .eyebrow{color:#3f0a17;font-weight:700;font-size:clamp(.78rem,2.3vw,.95rem);letter-spacing:.16em}
+html[data-labs-preview] body[data-mode="public"] .hero-title .eyebrow{color:var(--eyebrow-color,#3f0a17);font-weight:700;font-size:clamp(.78rem,2.3vw,.95rem);letter-spacing:.16em}
 /* Home bottom nav: its surface follows the cake texture, so the current/hovered label follows the nav ink instead of fixed white. Inner pages keep their always-dark nav. */
 html[data-labs-preview] body[data-mode] .page-button:is(:hover,.is-current){color:var(--cake-nav-ink,#fff4df);background:color-mix(in srgb,var(--cake-nav-ink,#fff4df) 12%,transparent)}
 /* Inner pages: the studio name sat in cream text straight on the texture. Put it on the same surface as the nav. */
