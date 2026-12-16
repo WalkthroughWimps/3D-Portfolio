@@ -48,13 +48,16 @@ const DEBUG_SHOW_CSS3D_FRAME = false;
 const GAME_SPLASH_DURATION_MS = 3000;
 const SHOW_GAME_AUDIO_PANEL = false;
 const GAME_AUDIO_MAX = 1.5;
+// The play button unlocks as soon as the game behind the splash is ready. These are only the longest waits: after
+// them it unlocks anyway, and the game shows its own loading picture.
 const GAME_SPLASH_DURATIONS_MS = {
   battleship: 8000,
-  'train-mania': 2500, // the live pages load behind the splash, so it need not pretend to load
-  plinko: 2500,
-  'pick-a-square': 2500,
+  'train-mania': 6000,
+  plinko: 6000,
+  'pick-a-square': 6000,
   'you-be-the-server': 7000
 };
+const GAME_SPLASH_MIN_MS = 1000;
 const GAME_THUMBS = {
   battleship: '../games/images/battleship.png',
   plinko: '../games/images/plinko.png',
@@ -384,6 +387,9 @@ let splashPlayRect = null;
 let splashImage = null;
 let splashImages = new Map();
 let splashDurationMs = GAME_SPLASH_DURATION_MS;
+let splashGameReadyAt = null; // when the game behind the splash became playable
+let splashProbeAt = 0;
+let splashProbe = null;
 let currentGameId = null;
 let userReturnTransform = null;
 
@@ -816,6 +822,15 @@ function findScreenMesh(root) {
   return fallback;
 }
 
+// Reads the screen picture as sRGB, as three.js does for video textures.
+function decodeScreenColor(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+    vec4 screenColor = texture2D( map, vMapUv );
+    screenColor.rgb = mix( pow( screenColor.rgb * 0.9478672986 + vec3( 0.0521327014 ), vec3( 2.4 ) ),
+      screenColor.rgb * 0.0773993808, vec3( lessThanEqual( screenColor.rgb, vec3( 0.04045 ) ) ) );
+    diffuseColor *= screenColor;`);
+}
+
 function setupScreenCanvas(mesh) {
   originalScreenMaterial = mesh.material;
   mesh.geometry.computeBoundingBox();
@@ -842,7 +857,9 @@ function setupScreenCanvas(mesh) {
   screenCtx = screenCanvas.getContext('2d');
 
   screenTexture = new THREE.CanvasTexture(screenCanvas);
-  screenTexture.colorSpace = THREE.SRGBColorSpace;
+  // The screen is copied to the graphics card on every drawn frame. Browsers are very slow (about 40 ms) to copy a canvas
+  // into an sRGB texture, so it goes into a plain one and decodeScreenColor() converts the colour while drawing.
+  screenTexture.colorSpace = THREE.NoColorSpace;
   screenTexture.flipY = false;
   screenTexture.wrapS = THREE.RepeatWrapping;
   screenTexture.wrapT = THREE.RepeatWrapping;
@@ -855,6 +872,7 @@ function setupScreenCanvas(mesh) {
     opacity: 1,
     side: THREE.DoubleSide
   });
+  mat.onBeforeCompile = decodeScreenColor;
   mat.toneMapped = false;
   mat.depthWrite = false;
   mesh.material = mat;
@@ -1210,6 +1228,7 @@ function setupMenu() {
     gameIframe.src = url;
     gameIframe.addEventListener('load', () => {
       if (gameIframe !== frame || !frame.isConnected) return;
+      if (overlayActive) splashGameReadyAt ??= performance.now(); // the live pages are playable once loaded
       try {
         childGameKeyTarget = frame.contentWindow;
         childGameKeyHandler = event => {
@@ -1547,6 +1566,8 @@ function showGameSplash() {
   splashReady = false;
   splashPlayRect = null;
   splashStart = performance.now();
+  splashGameReadyAt = null;
+  splashProbeAt = splashStart;
   ensureSplashImage(currentGameId);
   needsRedraw = true;
 }
@@ -1637,9 +1658,33 @@ function ensureGameThumb(gameId) {
 
 
 
+// A Construct game starts black, then fades to the engine's dark grey logo screen (59, 64, 69) and back. Both games
+// have a lighter background than that, so it is ready once the left edge of its picture is no longer dark.
+const isGameLoadingColor = ([r, g, b, a]) => a < 250 || Math.max(r, g, b) < 80;
+
+function checkGameBehindSplash(nowMs) {
+  if (splashGameReadyAt !== null || overlayActive || nowMs < splashProbeAt || !isCanvasUsable(gameCanvas)) return;
+  splashProbeAt = nowMs + 250;
+  try {
+    if (!splashProbe) {
+      splashProbe = document.createElement('canvas');
+      splashProbe.width = splashProbe.height = 1;
+    }
+    const probe = splashProbe.getContext('2d', { willReadFrequently: true });
+    probe.clearRect(0, 0, 1, 1);
+    probe.drawImage(gameCanvas, gameCanvas.width * 0.02, gameCanvas.height * 0.4, 1, 1, 0, 0, 1, 1);
+    if (!isGameLoadingColor(probe.getImageData(0, 0, 1, 1).data)) splashGameReadyAt = nowMs;
+  } catch { /* the longest wait still applies */ }
+}
+
 function getSplashProgress(nowMs) {
   if (!splashActive) return 1;
+  checkGameBehindSplash(nowMs);
   const elapsed = Math.max(0, nowMs - splashStart);
+  if (splashGameReadyAt !== null && elapsed >= GAME_SPLASH_MIN_MS) {
+    splashReady = true;
+    return 1;
+  }
   const duration = splashDurationMs || GAME_SPLASH_DURATION_MS;
   const t = Math.min(1, elapsed / duration);
   let eased;

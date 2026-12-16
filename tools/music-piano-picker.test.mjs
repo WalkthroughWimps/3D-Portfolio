@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { createPickerTimeline, createPromptText, layoutPianoPicker, pickerIcons, PICKER_TEXT } from '../_5-music/music-piano-picker.mjs';
 
 const run = (timeline, from, to, step = 16) => { let f; for (let t = from; t < to; t += step) timeline.sample(t); return timeline.sample(to); };
@@ -137,4 +138,13 @@ test('icon placement follows the frame', () => {
   const icons = pickerIcons(rest, f, 2, 1600, 1000);
   assert.equal(icons[2].x, 800); assert.equal(icons[2].y, 500); assert.ok(icons[2].r >= rest[2].r);
   assert.equal(icons[0].r, 0); assert.equal(icons[0].alpha, 0);
+});
+
+test('only the left button, touch or pen presses anything on the piano', () => {
+  const source = readFileSync(new URL('../_5-music/music-piano-controls.v2.js', import.meta.url), 'utf8');
+  const start = source.indexOf('function onPointerDown(e) {');
+  const guard = source.slice(start, source.indexOf('if (trackVideo.active)', start));
+  const pressed = button => new Function('e', `${guard}\nreturn true; }\nreturn onPointerDown(e);`)({ button });
+  assert.equal(pressed(0), true);
+  for (const button of [1, 2, 3, 4]) assert.equal(pressed(button), undefined, `button ${button}`);
 });

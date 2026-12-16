@@ -11126,7 +11126,7 @@ function findKeyFromObject(obj) {
 }
 let suppressRotate = false;
 function onPointerDown(e) {
-  if (e.button === 1 || e.button === 2) return;
+  if (e.button > 0) return; // left button, touch or pen only: the side buttons (3 and 4) do nothing here
   if (trackVideo.active) lastMusicVideoControlsActivityTs = performance.now();
   // Top pad UI hit test (track icons + play + speed buttons)
   try {

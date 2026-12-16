@@ -53,6 +53,8 @@ const MEDIA = {
   arcade: /^(?:glb\/Arcade-Console\.glb|Videos\/games-page\/video-games-reel(?:-hq\.webm|-lq\.webm|\.opus|\.png))$/,
   piano: /^(?:glb\/toy-piano\.glb|(?:midi|music|soundfonts|Videos\/music-page)\/[^?#]+)$/,
 }
+// The Teacher's Game Site's pictures, sounds and scripts, which browsers may keep for an hour. Pages are always checked.
+const TEACHERS_KEEP = /^\/teachers-game-site\/.+\.(?:png|webp|jpe?g|svg|gif|webm|mp3|ogg|m4a|woff2?|css|js)$/
 const SETTINGS_KEY = 'labs-settings'
 const COOKIE = '__Host-labs-admin'
 const SESSION_SECONDS = 12 * 60 * 60
@@ -181,7 +183,10 @@ async function forward(request, url, upstreamAddress, extraHeaders = {}, path = 
 async function teachersGameSite(request, env, url) {
   if (url.pathname === TEACHERS_PREFIX) return new Response(null, { status: 301, headers: { ...quiet, Location: `${TEACHERS_PREFIX}/${url.search}` } })
   if (!env.TEACHERS_GAME_UPSTREAM_KEY) return new Response('This preview is not set up yet.', { status: 503, headers: quiet })
-  return forward(request, url, env.TEACHERS_GAME_UPSTREAM || TEACHERS_DEFAULT_UPSTREAM, { 'X-Labs-Key': env.TEACHERS_GAME_UPSTREAM_KEY })
+  const out = await forward(request, url, env.TEACHERS_GAME_UPSTREAM || TEACHERS_DEFAULT_UPSTREAM, { 'X-Labs-Key': env.TEACHERS_GAME_UPSTREAM_KEY })
+  // A game has over 100 small pictures. Without this the browser asks about every one again each time it is opened.
+  if ((out.status === 200 || out.status === 304) && TEACHERS_KEEP.test(url.pathname)) out.headers.set('Cache-Control', 'private, max-age=3600')
+  return out
 }
 
 // One of the arcade's or piano's large files, or null if this is not one of their media addresses.

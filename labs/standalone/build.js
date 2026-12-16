@@ -133,6 +133,8 @@ function buildPage(root, id, site) {
   swap(/<\/head>/, `    <link rel="stylesheet" href="/${id}/standalone.css">\n</head>`);
   swap(/<body data-has-glb="true">/, `<body data-has-glb="true" class="labs-standalone labs-${id}">\n    <a class="labs-back" href="/"><span aria-hidden="true">←</span> Labs</a>`);
   if (id === "arcade") {
+    // Start the cabinet's 12 MB model with the page instead of after all its scripts.
+    swap(/<\/title>/, `</title>\n    <link rel="preload" as="fetch" crossorigin="anonymous" href="/arcade/media/glb/Arcade-Console.glb">`);
     swap(/<summary>Games: text and links<\/summary>/, "<summary>Play without the cabinet</summary>");
     swap(/<details class="scene-alternative">/, "<p class=\"labs-turn\">Turn your phone sideways to play.</p>\n    <details class=\"scene-alternative\">");
   }

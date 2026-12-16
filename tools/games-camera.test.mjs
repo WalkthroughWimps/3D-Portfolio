@@ -60,3 +60,20 @@ test('viewing stays available in menu, game and video, including zoomed views', 
     assert.equal(enabled, false);
   }
 });
+
+test('the play button waits for the game itself, not a fixed time', () => {
+  const start = games.indexOf('const isGameLoadingColor'), end = games.indexOf('\nfunction getScreenMeshRect(');
+  const run = (pixel, elapsed, extra = {}) => {
+    const ctx = { clearRect(){}, drawImage(){}, getImageData: () => ({data: pixel}) };
+    const context = { splashActive:true, splashReady:false, splashStart:0, splashGameReadyAt:null, splashProbeAt:0, splashProbe:null,
+      splashDurationMs:8000, GAME_SPLASH_DURATION_MS:3000, GAME_SPLASH_MIN_MS:1000, GAME_SPLASH_FAST_PORTION:.5, overlayActive:false,
+      gameCanvas:{width:10, height:10}, isCanvasUsable:Boolean, document:{createElement: () => ({getContext: () => ctx})}, ...extra };
+    vm.runInNewContext(`${games.slice(start, end)}\ngetSplashProgress(${elapsed});`, context);
+    return context.splashReady;
+  };
+  assert.equal(run([94, 94, 94, 255], 2000), true, 'game picture');
+  for (const loading of [[0, 0, 0, 255], [30, 32, 35, 255], [59, 64, 69, 255], [0, 0, 0, 0]]) assert.equal(run(loading, 2000), false);
+  assert.equal(run([59, 64, 69, 255], 8000), true, 'longest wait');
+  assert.equal(run([94, 94, 94, 255], 500), false, 'shortest wait');
+  assert.equal(run([0, 0, 0, 0], 2000, {overlayActive:true, splashGameReadyAt:1500}), true, 'live page loaded');
+});
