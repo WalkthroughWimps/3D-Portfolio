@@ -59,6 +59,14 @@ const SETTINGS_KEY = 'labs-settings'
 const COOKIE = '__Host-labs-admin'
 const SESSION_SECONDS = 12 * 60 * 60
 const API = '/labs-admin/api/'
+// The Shpiffy style picker (/shpiffy/styles/) saves one client's choices in LABS_SETTINGS. Its private links carry a
+// random code; only the codes' SHA-256 hashes are here, so neither the links nor the answers are in this public file.
+const STYLES_API = '/shpiffy/styles/api'
+const STYLES_KEY = 'shpiffy-styles'
+const STYLES_CODES = {
+  edit: '32962a7ae4aad6c3f6ef3a4a27984620c4f0a6971257c09bbd56e0ff9a853bde',
+  view: '90a4cd6d91b3656809c90eecbfc695561b4aa4b477d5b7ecfcb8f41e09721de2',
+}
 // Preview pictures for cards that have none in labs/index.html. Top Fruit's shows the client's photos, so it is served
 // by the Top Fruit demo project (made by its build), not stored in this public repository.
 const PREVIEWS = { remodeling: '/previews/remodeling.webp', landscaping: '/previews/landscaping.webp', 'top-fruit': '/top-fruit/labs-card.webp' }
@@ -360,6 +368,32 @@ async function api(request, env, url) {
   return json({ error: 'Not found' }, 404)
 }
 
+// ---- Shpiffy style picker: GET and PUT the client's choices ----
+
+function cleanStyles(body) {
+  const ids = list => [...new Set(Array.isArray(list) ? list : [])].filter(id => typeof id === 'string' && /^[a-z]{1,20}$/.test(id)).slice(0, 40)
+  const texts = (object, limit) => Object.fromEntries(Object.entries(object && typeof object === 'object' ? object : {})
+    .filter(([id, text]) => /^[a-z]{1,20}$/.test(id) && typeof text === 'string').slice(0, 40).map(([id, text]) => [id, text.slice(0, limit)]))
+  return { fav: ids(body.fav), hide: ids(body.hide), note: texts(body.note, 2000), answer: texts(body.answer, 4000), done: body.done === true, at: Number(body.at) || 0 }
+}
+
+async function stylesApi(request, env, url) {
+  if (!env.LABS_SETTINGS) return json({ error: 'Saving is not set up yet.' }, 503)
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(request.headers.get('X-Review-Code') ?? '')))
+  const hash = [...digest].map(byte => byte.toString(16).padStart(2, '0')).join('')
+  const role = Object.keys(STYLES_CODES).find(name => STYLES_CODES[name] === hash)
+  if (!role) return json({ error: 'This link is not complete.' }, 403)
+  if (request.method === 'GET') return json({ role, state: await env.LABS_SETTINGS.get(STYLES_KEY, 'json') })
+  if (request.method !== 'PUT') return json({ error: 'Not found' }, 404)
+  if (role !== 'edit' || request.headers.get('Origin') !== url.origin) return json({ error: 'This link can only view.' }, 403)
+  const text = await request.text()
+  let body = null
+  if (text.length <= 100_000) try { body = JSON.parse(text) } catch { /* refused below */ }
+  if (!body || typeof body !== 'object') return json({ error: 'Nothing to save.' }, 400)
+  await env.LABS_SETTINGS.put(STYLES_KEY, JSON.stringify(cleanStyles(body)))
+  return json({ saved: true })
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
@@ -378,6 +412,14 @@ export default {
 
     const site = siteOf(path)
     if (site && ROUTED_SITES.includes(site) && stateOf(await readSettings(env), site) === 'off') return notFound(request, env)
+
+    if (path === STYLES_API) {
+      try {
+        return await stylesApi(request, env, url)
+      } catch {
+        return json({ error: 'Something went wrong. Please try again.' }, 500)
+      }
+    }
 
     if (site === 'top-fruit') return forward(request, url, env.TOP_FRUIT_DEMO_UPSTREAM || TOP_FRUIT_DEMO_DEFAULT_UPSTREAM)
     if (site === 'teachers-game-site') return teachersGameSite(request, env, url)

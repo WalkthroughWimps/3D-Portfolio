@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>Shpiffy styles</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="picker.css">
+</head>
+<body>
+<header class="bar">
+  <span class="mark">shpiffy</span>
+  <nav aria-label="Sections">
+    <a data-view="styles-1">Styles 1–10</a>
+    <a data-view="styles-2"><span>Styles </span>11–20</a>
+    <a data-view="questions">Questions</a>
+    <a data-view="finalists">Finalists <b id="left"></b></a>
+  </nav>
+  <span id="status" role="status"></span>
+</header>
+
+<main>
+  <section id="styles-1" hidden>
+    <div class="head"><h1 tabindex="-1">Which ones do you like?</h1><p>Open a style to see it full size. Heart your favorites and hide the ones that aren’t for you.</p></div>
+    <div class="grid"></div>
+    <div class="next"><a data-view="styles-2">Next ten styles</a></div>
+  </section>
+  <section id="styles-2" hidden>
+    <div class="head"><h1 tabindex="-1">Ten bolder ones</h1><p>Stronger color and simpler shapes. Several borrow from the candy packaging.</p></div>
+    <div class="grid"></div>
+    <div class="next"><a data-view="styles-1">First ten styles</a><a data-view="questions">A few questions</a></div>
+  </section>
+  <section id="questions" hidden>
+    <div class="head"><h1 tabindex="-1">A few questions</h1><p>Short answers are fine, and so is “not sure yet.”</p></div>
+    <div id="form"></div>
+    <div class="next"><a data-view="styles-2">Styles 11–20</a><a data-view="finalists">See your finalists</a></div>
+  </section>
+  <section id="finalists" hidden>
+    <div class="head"><h1 tabindex="-1">Your finalists</h1><p id="final-text"></p></div>
+    <div class="grid"></div>
+    <div class="done"><button id="done" type="button"></button><p id="done-text"></p></div>
+  </section>
+</main>
+
+<div id="full" role="dialog" aria-modal="true" aria-labelledby="f-name" hidden>
+  <div class="f-bar">
+    <button id="f-back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span></span></button>
+    <span class="f-nav">
+      <button id="f-prev" type="button" aria-label="Previous style"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <span id="f-count"></span>
+      <button id="f-next" type="button" aria-label="Next style"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    </span>
+    <span class="f-act">
+      <button id="f-fav" class="fav" type="button"></button>
+      <button id="f-hide" type="button">Hide</button>
+    </span>
+  </div>
+  <div class="f-stage"><div class="f-body">
+    <div class="f-pic">
+      <img id="f-img" width="1728" height="1216" alt="">
+    </div>
+    <aside>
+      <h2 id="f-name" tabindex="-1"></h2>
+      <p id="f-text"></p>
+      <label for="f-note">Your comments</label>
+      <textarea id="f-note" rows="4" maxlength="2000"></textarea>
+      <details><summary>About this style</summary><dl id="f-info"></dl><ul id="f-colors"></ul></details>
+    </aside>
+  </div></div>
+</div>
+<div id="toast" role="status"><span></span><button type="button">Undo</button></div>
+<noscript>This page needs JavaScript turned on.</noscript>
+<script src="picker.js"></script>
+</body>
+</html>
