@@ -2,8 +2,8 @@
 // Without a code everything still works, but stays in this browser.
 {
   const $ = id => document.getElementById(id)
-  const VIEWS = ['styles-1', 'styles-2', 'questions', 'finalists']
-  const TITLES = { 'styles-1': 'Styles 1–10', 'styles-2': 'Styles 11–20', questions: 'Questions', finalists: 'Finalists' }
+  const VIEWS = ['round-2', 'styles-1', 'styles-2', 'questions', 'finalists']
+  const TITLES = { 'round-2': 'New designs', 'styles-1': 'Styles 1–10', 'styles-2': 'Styles 11–20', questions: 'Questions', finalists: 'Finalists' }
   const QUESTIONS = [
     ['brands', 'Are you the official importer or distributor for Tiny Poke and Top Fruit? Can we use their logos and packaging art?'],
     ['amazon', 'Are the current Amazon listings yours, or does someone else run them?'],
@@ -19,7 +19,7 @@
   const CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
 
   const empty = () => ({ fav: [], hide: [], note: {}, answer: {}, done: false, at: 0 })
-  let STYLES = [], byId = {}
+  let STYLES = [], SECOND = [], byId = {} // SECOND: the second round, kept apart from the first round's count and finalists
   let code = '', role = 'local', state = empty()
   let view = '', full = null // full = { id, from }
   let order = [] // the finalists' order, fixed while that page is open
@@ -128,7 +128,7 @@
          <button class="icon" type="button" data-do="hide"${lock} aria-label="Hide ${s.name}" title="Hide">${CROSS}</button>`
     return `<div class="card${off ? ' gone' : ''}${on ? ' loved' : ''}" data-id="${s.id}">
       <button class="open" type="button" data-do="open"${off ? ' disabled' : ''} aria-label="Open ${s.name} full size"><img src="thumb/${s.id}.webp" width="640" height="450" alt=""></button>
-      <div class="row"><strong>${STYLES.indexOf(s) + 1}. ${s.name}${state.note[s.id] ? '<small>Has a comment</small>' : ''}</strong>${buttons}</div></div>`
+      <div class="row"><strong>${(s.round === 2 ? SECOND : STYLES).indexOf(s) + 1}. ${s.name}${state.note[s.id] ? '<small>Has a comment</small>' : ''}</strong>${buttons}</div></div>`
   }
   function draw() {
     const active = document.activeElement?.closest?.('.card [data-do]')
@@ -138,7 +138,7 @@
     document.querySelectorAll('[data-view]').forEach(a => { a.href = link(a.dataset.view) })
     document.querySelectorAll('nav a').forEach(a => a.dataset.view === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'))
     if (view !== 'finalists') order = [...left().filter(loved), ...left().filter(id => !loved(id))]
-    for (const [v, list] of [['styles-1', STYLES.slice(0, 10)], ['styles-2', STYLES.slice(10)], ['finalists', finalists().map(id => byId[id])]]) {
+    for (const [v, list] of [['round-2', SECOND], ['styles-1', STYLES.slice(0, 10)], ['styles-2', STYLES.slice(10)], ['finalists', finalists().map(id => byId[id])]]) {
       $(v).querySelector('.grid').innerHTML = list.map(card).join('') || '<p class="empty">Everything is hidden right now. You can bring styles back from the first two pages.</p>'
     }
     if (spot) {
@@ -146,6 +146,7 @@
       ;(same?.querySelector(`[data-do="${spot.what}"]:enabled`) ?? same?.querySelector('.row button:enabled') ?? grid?.querySelector('button:enabled'))?.focus({ preventScroll: true })
     }
     drawFinalists(count)
+    drawSecond()
     fit()
     if (full) drawFull()
   }
@@ -180,8 +181,16 @@
   }
   const sized = new ResizeObserver(() => fit())
   document.querySelectorAll('.grid').forEach(grid => sized.observe(grid))
+  function drawSecond() {
+    const viewing = role === 'view', done = !!state.answer.roundtwo
+    $('done-2').hidden = viewing
+    $('done-2').textContent = done ? 'Keep editing' : 'I’m finished'
+    $('done-2-text').textContent = done
+      ? viewing ? 'Marked as finished.' : 'Thank you! We’ll take it from here.'
+      : viewing ? 'Not marked as finished yet.' : 'Everything saves as you go. This just lets us know you’re done.'
+  }
   function drawFinalists(count) {
-    const f = state.fav.length, viewing = role === 'view'
+    const f = STYLES.filter(s => loved(s.id)).length, viewing = role === 'view'
     $('final-text').textContent = count === STYLES.length
       ? 'Nothing is hidden yet, so all twenty are here. Hide the ones that aren’t for you to narrow it down.'
       : `${count} still in the running${f ? `, including ${f === 1 ? 'one favorite' : `${f} favorites`}` : ''}. You can keep narrowing it down here.`
@@ -203,9 +212,15 @@
   })
   $('done').onclick = () => { state.done = !state.done; changed(); send(); draw() }
 
+  $('done-2').onclick = () => {
+    if (state.answer.roundtwo) delete state.answer.roundtwo; else state.answer.roundtwo = 'Finished'
+    changed(); send(); draw()
+  }
+
   // ---- Full size: hidden styles are skipped ----
+  const lineup = () => full.from === 'finalists' ? finalists() : (full.from === 'round-2' ? SECOND : STYLES).map(s => s.id)
   function beside(by) {
-    const line = full.from === 'finalists' ? finalists() : STYLES.map(s => s.id)
+    const line = lineup()
     let i = line.indexOf(full.id) + by
     while (line[i] && gone(line[i])) i += by
     return line[i]
@@ -215,20 +230,20 @@
     if (id) location.replace(link(full.from === 'finalists' ? 'finalists' : pageOf(id), id))
     return !!id
   }
-  // Past the last style come the questions. Finalists is the last page, so its styles just end.
+  // Past the last of the twenty come the questions. The finalists and the second round just end.
   let onward = false
   function step(by) {
-    if (move(by) || by < 0 || full.from === 'finalists') return
+    if (move(by) || by < 0 || full.from !== 'styles') return
     onward = true
     location.replace(link('questions'))
   }
-  const pageOf = id => STYLES.indexOf(byId[id]) < 10 ? 'styles-1' : 'styles-2'
+  const pageOf = id => byId[id].round === 2 ? 'round-2' : STYLES.indexOf(byId[id]) < 10 ? 'styles-1' : 'styles-2'
   const close = () => { location.hash = link(full.from === 'finalists' ? 'finalists' : pageOf(full.id)) }
   function drawFull() {
-    const s = byId[full.id], list = full.from === 'finalists' ? finalists() : left(), off = gone(s.id), viewing = role === 'view'
+    const s = byId[full.id], list = lineup().filter(id => !gone(id)), off = gone(s.id), viewing = role === 'view'
     $('full').classList.toggle('loved', loved(s.id))
-    $('f-back').lastElementChild.textContent = full.from === 'finalists' ? 'Finalists' : 'All styles'
-    $('f-back').setAttribute('aria-label', full.from === 'finalists' ? 'Back to finalists' : 'Back to all styles')
+    $('f-back').lastElementChild.textContent = full.from === 'finalists' ? 'Finalists' : full.from === 'round-2' ? 'New designs' : 'All styles'
+    $('f-back').setAttribute('aria-label', full.from === 'finalists' ? 'Back to finalists' : full.from === 'round-2' ? 'Back to the new designs' : 'Back to all styles')
     $('f-count').textContent = off ? 'Hidden' : `${list.indexOf(s.id) + 1} of ${list.length}`
     $('f-fav').innerHTML = HEART + '<span>Favorite</span>'
     $('f-fav').setAttribute('aria-pressed', loved(s.id))
@@ -236,14 +251,17 @@
     $('f-hide').textContent = off ? 'Bring back' : 'Hide'
     $('f-fav').disabled = $('f-hide').disabled = $('f-note').readOnly = viewing
     $('f-prev').disabled = !beside(-1)
-    $('f-next').disabled = !beside(1) && full.from === 'finalists'
+    $('f-next').disabled = !beside(1) && full.from !== 'styles'
     $('f-next').setAttribute('aria-label', beside(1) ? 'Next style' : 'On to the questions')
     const was = $('f-img').dataset.id
     if (was === s.id) return
-    const line = full.from === 'finalists' ? order : STYLES.map(x => x.id)
+    const line = full.from === 'finalists' ? order : lineup()
     const slide = was && passBy(line.indexOf(s.id) > line.indexOf(was) ? 1 : -1)
     $('f-img').dataset.id = s.id
-    $('f-img').style.background = `center/cover url(thumb/${s.id}.webp)`
+    $('f-img').style.background = `top/100% auto no-repeat url(thumb/${s.id}.webp)`
+    $('f-pic').classList.toggle('tall', s.round === 2) // whole homepages, which scroll
+    $('f-pic').tabIndex = s.round === 2 ? 0 : -1
+    $('f-pic').scrollTop = 0
     $('f-img').src = `img/${s.id}.webp`
     $('f-img').alt = `${s.name} homepage design. ${s.text}`
     $('f-name').textContent = s.name
@@ -387,13 +405,15 @@
     leaving?.remove()
     leaving = null
     if (still.matches) return () => {}
-    const body = stage.firstElementChild, old = body.cloneNode(true)
+    const body = stage.firstElementChild, old = body.cloneNode(true), tops = [body.scrollTop, $('f-pic').scrollTop]
     old.querySelector('textarea').value = $('f-note').value
     old.querySelectorAll('[id]').forEach(e => { if (e.id === 'f-img') e.className = loved(e.dataset.id) ? 'pic loved' : 'pic'; e.removeAttribute('id') })
     old.inert = true
     old.ariaHidden = 'true'
     return () => {
       stage.append(old)
+      old.scrollTop = tops[0]
+      old.querySelector('.f-pic').scrollTop = tops[1]
       leaving = old
       const how = { duration: SLIDE_MS, easing: 'cubic-bezier(.65,0,.35,1)' }
       body.getAnimations().forEach(a => a.cancel())
@@ -405,7 +425,7 @@
     if (event.altKey || event.ctrlKey || event.metaKey) return
     if (full && event.key === 'Escape') return close()
     if (full && event.key === 'Tab') {
-      const stops = [...$('full').querySelectorAll('button:enabled,textarea,summary')].filter(e => e.checkVisibility())
+      const stops = [...$('full').querySelectorAll('button:enabled,textarea,summary,.tall')].filter(e => e.checkVisibility())
       const [edge, wrap] = event.shiftKey ? [stops[0], stops.at(-1)] : [stops.at(-1), stops[0]]
       if (document.activeElement === edge || document.activeElement === document.body) { event.preventDefault(); wrap.focus() }
       return
@@ -430,7 +450,7 @@
     onward = false
     if (to.key !== code) return start()
     if (to.view !== view || (to.id && !full)) $('toast').classList.remove('on')
-    full = to.id ? { id: to.id, from: to.view === 'finalists' ? to.view : 'styles' } : null
+    full = to.id ? { id: to.id, from: to.view === 'finalists' ? to.view : byId[to.id].round === 2 ? 'round-2' : 'styles' } : null
     $('full').hidden = !full
     if (to.view !== view) {
       view = to.view
@@ -459,7 +479,8 @@
     route()
   }
   fetch('styles.json').then(r => r.json()).then(list => {
-    STYLES = list
+    STYLES = list.filter(s => s.round !== 2)
+    SECOND = list.filter(s => s.round === 2)
     byId = Object.fromEntries(list.map(s => [s.id, s]))
     addEventListener('hashchange', route)
     return start()

@@ -15,7 +15,8 @@
 <header class="bar">
   <span class="mark">shpiffy</span>
   <nav aria-label="Sections">
-    <a data-view="styles-1">Styles 1–10</a>
+    <a data-view="round-2">New<span class="wide"> designs</span></a>
+    <a data-view="styles-1"><span>Styles </span>1–10</a>
     <a data-view="styles-2"><span>Styles </span>11–20</a>
     <a data-view="questions">Questions</a>
     <a data-view="finalists">Finalists <b id="left"></b></a>
@@ -24,6 +25,11 @@
 </header>
 
 <main>
+  <section id="round-2" hidden>
+    <div class="head"><h1 tabindex="-1">Your favorites, combined</h1><p>Four new homepages based on the styles you liked. Open one and scroll to see the whole page.</p></div>
+    <div class="grid"></div>
+    <div class="done"><button id="done-2" type="button"></button><p id="done-2-text"></p></div>
+  </section>
   <section id="styles-1" hidden>
     <div class="head"><h1 tabindex="-1">Which ones do you like?</h1><p>Open a style to see it full size. Heart your favorites and hide the ones that aren’t for you.</p></div>
     <div class="grid"></div>
@@ -60,7 +66,7 @@
     </span>
   </div>
   <div class="f-stage"><div class="f-body">
-    <div class="f-pic">
+    <div class="f-pic" id="f-pic">
       <img id="f-img" width="1728" height="1216" alt="">
     </div>
     <aside>

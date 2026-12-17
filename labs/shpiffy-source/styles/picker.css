@@ -15,6 +15,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 nav{display:flex;gap:4px;margin:auto}
 nav a{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 16px;border-radius:22px;color:var(--soft);font-weight:600;text-decoration:none;white-space:nowrap}
 nav a span{margin-right:-3px}
+nav a .wide{margin:0 0 0 -3px}
 nav a:hover{color:var(--ink);background:#f1f2f5}
 nav a[aria-current]{background:var(--ink);color:#fff}
 nav b{font-weight:600;font-variant-numeric:tabular-nums}
@@ -79,6 +80,8 @@ textarea:read-only{background:#f4f5f7}
 .f-pic{position:relative;min-height:0;display:grid;place-items:center;container-type:size}
 #f-img,.pic{display:block;width:min(100cqw,calc(100cqh*1728/1216));height:auto;aspect-ratio:1728/1216;border-radius:16px;box-shadow:0 0 0 1px #17181b1f;transition:box-shadow .2s}
 #full.loved #f-img,.pic.loved{box-shadow:0 0 0 4px var(--red),0 4px 18px 2px #d4213a66}
+.f-pic.tall{display:block;overflow:hidden auto;overscroll-behavior:contain;padding:5px}
+.f-pic.tall #f-img,.f-pic.tall .pic{width:100%;aspect-ratio:1440/1660}
 .f-nav{display:flex;align-items:center;gap:6px}
 .f-nav button{width:44px;padding:0;justify-content:center}
 .f-nav button:disabled{opacity:.3}
@@ -139,14 +142,15 @@ li i{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 1px #17181b
   .head p{margin-top:8px}
   #form{grid-template-columns:minmax(0,1fr)}
   .f-body{display:block;overflow:auto;padding-inline:0}
-  .f-pic{display:block;container-type:inline-size}
+  .f-pic,.f-pic.tall{display:block;container-type:inline-size;overflow:visible;padding:0}
   #f-img,.pic{width:100%;border-radius:0}
   #full.loved #f-img,.pic.loved{box-shadow:0 4px 0 var(--red),0 8px 20px #d4213a66}
   aside{overflow:visible;padding:22px 16px 90px}
 }
 @media(max-width:560px){
   .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  nav a{padding:0 10px;font-size:15px}
+  nav{gap:0}
+  nav a{padding:0 8px;font-size:14px;gap:4px}
   nav a span{display:none}
   .row{flex-wrap:wrap}
   .row strong{flex-basis:100%}
