@@ -146,8 +146,40 @@
       ;(same?.querySelector(`[data-do="${spot.what}"]:enabled`) ?? same?.querySelector('.row button:enabled') ?? grid?.querySelector('button:enabled'))?.focus({ preventScroll: true })
     }
     drawFinalists(count)
+    fit()
     if (full) drawFull()
   }
+  // On anything wider than a phone, thumbnails take the largest size that shows the whole page at once.
+  const roomy = matchMedia('(min-width: 861px)')
+  function fit() {
+    for (const grid of document.querySelectorAll('.grid')) {
+      const n = grid.querySelectorAll('.card').length, W = grid.clientWidth, H = grid.clientHeight
+      grid.classList.remove('small', 'tiny')
+      grid.style.gridTemplateColumns = ''
+      if (!roomy.matches || !n || !W) continue
+      const best = (gap, label) => {
+        let top = { score: 0 }
+        for (let cols = Math.min(2, n); cols <= Math.max(5, n); cols++) {
+          const rows = Math.ceil(n / cols)
+          const width = Math.min((W - gap * (cols - 1)) / cols, ((H - gap * (rows - 1)) / rows - label) * 64 / 45, 480)
+          const score = width * (n % cols ? 1 : 1.2) // full rows look tidier
+          if (score > top.score) top = { score, cols, width }
+        }
+        return top
+      }
+      let size = best(20, 52)
+      const small = !(size.width >= 230)
+      if (small) size = best(12, 46)
+      grid.classList.toggle('small', small)
+      const width = Math.max(120, Math.floor(size.width || 0)) // any smaller and the page scrolls instead
+      const cols = width === 120 ? Math.max(2, Math.floor((W + 12) / 132)) : size.cols
+      grid.classList.toggle('tiny', width < 150)
+      grid.style.gridTemplateColumns = `repeat(${cols}, ${width}px)`
+      grid.style.justifyContent = W - cols * width > 70 * (cols - 1) ? 'center' : '' // a few finalists stay together
+    }
+  }
+  const sized = new ResizeObserver(() => fit())
+  document.querySelectorAll('.grid').forEach(grid => sized.observe(grid))
   function drawFinalists(count) {
     const f = state.fav.length, viewing = role === 'view'
     $('final-text').textContent = count === STYLES.length
@@ -178,10 +210,17 @@
     while (line[i] && gone(line[i])) i += by
     return line[i]
   }
-  function step(by) {
+  function move(by) {
     const id = beside(by)
     if (id) location.replace(link(full.from === 'finalists' ? 'finalists' : pageOf(id), id))
     return !!id
+  }
+  // Past the last style come the questions. Finalists is the last page, so its styles just end.
+  let onward = false
+  function step(by) {
+    if (move(by) || by < 0 || full.from === 'finalists') return
+    onward = true
+    location.replace(link('questions'))
   }
   const pageOf = id => STYLES.indexOf(byId[id]) < 10 ? 'styles-1' : 'styles-2'
   const close = () => { location.hash = link(full.from === 'finalists' ? 'finalists' : pageOf(full.id)) }
@@ -197,7 +236,8 @@
     $('f-hide').textContent = off ? 'Bring back' : 'Hide'
     $('f-fav').disabled = $('f-hide').disabled = $('f-note').readOnly = viewing
     $('f-prev').disabled = !beside(-1)
-    $('f-next').disabled = !beside(1)
+    $('f-next').disabled = !beside(1) && full.from === 'finalists'
+    $('f-next').setAttribute('aria-label', beside(1) ? 'Next style' : 'On to the questions')
     const was = $('f-img').dataset.id
     if (was === s.id) return
     const line = full.from === 'finalists' ? order : STYLES.map(x => x.id)
@@ -223,7 +263,7 @@
   $('f-hide').onclick = () => {
     const id = full.id
     if (gone(id)) { revive(id); return draw() }
-    if (!step(1) && !step(-1)) close()
+    if (!move(1) && !move(-1)) close()
     hide(id)
   }
   $('f-note').oninput = event => {
@@ -246,18 +286,24 @@
       const ends = jump && (i === jump.from || i === jump.to)
       const p = ends ? (i - position) / Math.abs(jump.to - jump.from) : i - position
       $(v).style.setProperty('--p', p.toFixed(4))
-      $(v).style.visibility = (!jump || ends) && Math.abs(p) < 1 ? 'visible' : 'hidden'
+      $(v).style.visibility = (!jump || ends) && (Math.abs(p) < 1 || v === view) ? 'visible' : 'hidden'
     })
   }
-  function slideTo(index, instant) {
+  function slideTo(index, instant, cover) { // cover: the full-size view, when it slides away with the page under it
     cancelAnimationFrame(frame)
     frame = 0
+    $('full').style.transform = ''
+    $('full').hidden = !full && !cover
     const from = position, begin = performance.now()
     jump = Number.isInteger(from) && Math.abs(index - from) > 1 ? { from, to: index } : null // far pages pass straight by
     const run = now => {
       const t = instant || still.matches || from === index ? 1 : Math.min(1, Math.max(0, now - begin) / SLIDE_MS)
       position = t === 1 ? index : from + (index - from) * smooth(t)
       if (t === 1) { jump = null; frame = 0 } else frame = requestAnimationFrame(run)
+      if (cover) {
+        cover.style.transform = t === 1 ? '' : `translateX(${-100 * smooth(t)}%)`
+        cover.hidden = t === 1
+      }
       place()
     }
     run(begin)
@@ -269,8 +315,8 @@
   }
 
   // After a change the wheel is ignored until it has been quiet for a moment, which swallows a trackpad's momentum.
+  let sum = 0, locked = false, quiet = 0 // shared, so one flick can't carry from the full-size view into the pages
   function onFlick(area, go) {
-    let sum = 0, locked = false, quiet = 0
     area.addEventListener('wheel', event => {
       if (event.ctrlKey) return // the browser's zoom
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1
@@ -371,7 +417,7 @@
   })
 
   // ---- Questions ----
-  $('form').innerHTML = QUESTIONS.map(([id, text, links]) => `<div><label for="q-${id}">${text}</label>${links ? `<p>Some places to look: ${links.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${n}</a>`).join(', ')}</p>` : ''}<textarea id="q-${id}" rows="3" maxlength="4000"></textarea></div>`).join('')
+  $('form').innerHTML = QUESTIONS.map(([id, text, links]) => `<div><span><label for="q-${id}">${text}</label>${links ? `<p>Some places to look: ${links.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${n}</a>`).join(', ')}</p>` : ''}</span><textarea id="q-${id}" rows="3" maxlength="4000"></textarea></div>`).join('')
   $('form').addEventListener('input', event => {
     const id = event.target.id.slice(2), text = event.target.value
     if (text.trim()) state.answer[id] = text; else delete state.answer[id]
@@ -380,25 +426,26 @@
 
   // ---- Moving around ----
   function route() {
-    const to = here(), was = view, wasFull = full
+    const to = here(), was = view, wasFull = full, cover = onward && wasFull && !to.id ? $('full') : null
+    onward = false
     if (to.key !== code) return start()
     if (to.view !== view || (to.id && !full)) $('toast').classList.remove('on')
+    full = to.id ? { id: to.id, from: to.view === 'finalists' ? to.view : 'styles' } : null
+    $('full').hidden = !full
     if (to.view !== view) {
       view = to.view
       for (const v of VIEWS) { $(v).hidden = false; $(v).inert = v !== view }
       const index = VIEWS.indexOf(view)
       if (index > VIEWS.indexOf(was)) $(view).scrollTop = 0
-      slideTo(index, !was || !!to.id || !!wasFull)
+      slideTo(index, !was || !!to.id || (!!wasFull && !cover), cover)
       for (const [id] of QUESTIONS) { $(`q-${id}`).value = state.answer[id] ?? ''; $(`q-${id}`).readOnly = role === 'view' }
     }
-    full = to.id ? { id: to.id, from: view === 'finalists' ? view : 'styles' } : null
-    $('full').hidden = !full
     document.querySelector('.bar').inert = document.querySelector('main').inert = !!full
     if (!full) { delete $('f-img').dataset.id; leaving?.remove() }
     draw()
     document.title = `${full ? byId[full.id].name : TITLES[view]} | Shpiffy styles`
     if (full && !wasFull) $('f-name').focus()
-    else if (!full && wasFull) ($(view).querySelector(`[data-id="${wasFull.id}"] .open:enabled`) ?? $(view).querySelector('h1')).focus()
+    else if (!full && wasFull && !cover) ($(view).querySelector(`[data-id="${wasFull.id}"] .open:enabled`) ?? $(view).querySelector('h1')).focus()
     else if (was && was !== view) $(view).querySelector('h1').focus({ preventScroll: true })
   }
   async function start() {
