@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shpiffy</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..800&display=swap">
-<link rel="stylesheet" href="slides.css?v=6">
+<link rel="stylesheet" href="slides.css?v=14">
 <style>
-.empty{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;text-align:center;padding:var(--top) var(--pad) var(--bottom)}
-.empty h1{font-size:min(9vh,14vw)}
+.empty{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2dvh;text-align:center;padding:var(--top) var(--pad) var(--bottom)}
+.empty h1{font-size:min(9dvh,14vw)}
 .empty p{max-width:30em}
 </style>
 <link rel="stylesheet" href="comments.css">
@@ -18,7 +18,7 @@
 <canvas id="bands" aria-hidden="true"></canvas>
 <main id="stage"></main>
 <script src="site.js?v=2"></script>
-<script src="slides.js?v=8"></script>
+<script src="slides.js?v=10"></script>
 <script>
 // The page renderer: index.html?p=<page id>#<slide number>
 //   &still=<n> or ?s=<slide id>&still=1 draws one slide at rest for thumbnails; ?tpl=<template id>&still=1 draws a template.
@@ -57,6 +57,15 @@
   }
   if (!still) Site.mountMapButton()
   await (document.fonts ? document.fonts.ready : 0)
+  // Portrait hero slides: the big circle at the bottom shrinks so it never runs into the text above it (short browser windows).
+  const fitHero = () => document.querySelectorAll('.slide.hero').forEach(sl => {
+    sl.style.removeProperty('--d')
+    const sun = sl.querySelector('.sun'), head = sl.querySelector('.head')
+    if (!sun || !head || innerHeight <= innerWidth) return
+    const d0 = sun.offsetWidth, edge = sun.offsetTop + d0, room = edge - (head.offsetTop + head.offsetHeight) - 10
+    if (room < d0) sl.style.setProperty('--d', Math.max(84, room) + 'px')
+  })
+  fitHero(); addEventListener('resize', fitHero)
   startSlides({ page: page.id, still })
 })()
 </script>

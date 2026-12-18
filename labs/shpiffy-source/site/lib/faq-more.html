@@ -1,10 +1,14 @@
 <link rel="stylesheet" href="../comments.css">
 <script src="../comments.js"></script>
 <style>
-#faq-more .a{top:11vh;height:17vh}#faq-more .b{top:28vh;height:18vh}#faq-more .c{top:46vh;height:18vh}#faq-more .d{top:64vh;height:18vh}#faq-more .e{top:82vh;height:10vh}
+#faq-more .a{top:11dvh;height:17dvh}#faq-more .b{top:28dvh;height:18dvh}#faq-more .c{top:46dvh;height:18dvh}#faq-more .d{top:64dvh;height:18dvh}#faq-more .e{top:82dvh;height:10dvh}
 @media (max-aspect-ratio:1/1){#faq-more .e{flex-direction:row;align-items:center;gap:16px}#faq-more .e>*{flex:none!important}}
+@media (min-aspect-ratio:1/1) and (max-height:480px){
+ #faq-more{--R:calc((100dvh - var(--top) - var(--bottom))/5)}
+ #faq-more .a{top:var(--top);height:var(--R)}#faq-more .b{top:calc(var(--top) + var(--R));height:var(--R)}#faq-more .c{top:calc(var(--top) + 2*var(--R));height:var(--R)}#faq-more .d{top:calc(var(--top) + 3*var(--R));height:var(--R)}#faq-more .e{top:calc(var(--top) + 4*var(--R));height:var(--R)}
+}
 </style>
-<section class="slide stripes" id="faq-more" data-layout='{"a":0,"wave":[0,1,0],"bands":[["yellow",0.28],["red",0.18],["white",0.18],["blue",0.18],["yellow",0.18]]}' data-name="More questions" data-tuck="left">
+<section class="slide stripes" id="faq-more" data-layout='{"a":0,"wave":[0,1,0],"bands":[["yellow",0.28],["red",0.18],["white",0.18],["blue",0.18],["yellow",0.18]]}' data-layout-short='{"a":0,"wave":[0,1,0],"bands":[["yellow",0.28],["red",0.15],["white",0.15],["blue",0.15],["yellow",0.27]]}' data-name="More questions" data-tuck="left">
   <div class="bit row a "><h3>Do you make private-label candy?</h3><p>Yes, for other companies. See our private label page.</p></div>
   <div class="bit row b w"><h3>What is in it? Any allergens?</h3><p>[Ingredients and allergens from the bag label]</p></div>
   <div class="bit row c "><h3>How should I store it?</h3><p>[Storage notes from the bag label]</p></div>

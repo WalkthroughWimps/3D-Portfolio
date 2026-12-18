@@ -1,25 +1,27 @@
 <link rel="stylesheet" href="../comments.css">
 <script src="../comments.js"></script>
 <style>
-#home-wholesale .top{left:6vw;top:13vh;width:60vw}
-#home-wholesale .top p{margin:calc(2*var(--v)) 0 calc(3*var(--v));font-size:max(15px,calc(2.4*var(--v)));max-width:32em}
-#home-wholesale .col{top:62vh;width:26vw}
-#home-wholesale .col p{margin:calc(1*var(--v)) 0 calc(2*var(--v));font-size:max(15px,calc(2*var(--v)))}
+#home-wholesale .top{left:6vw;top:13dvh;width:60vw}
+#home-wholesale .top p{margin:calc(2*var(--v)) 0 calc(3*var(--v));font-size:max(calc(15px*var(--fs,1)),calc(2.4*var(--v)));max-width:32em}
+#home-wholesale .col{top:62dvh;width:26vw}
+#home-wholesale .col p{margin:calc(1*var(--v)) 0 calc(2*var(--v));font-size:max(calc(15px*var(--fs,1)),calc(2*var(--v)))}
 #home-wholesale .c1{left:6vw}#home-wholesale .c2{left:37vw}#home-wholesale .c3{left:68vw}
-#home-wholesale .tiny{left:6vw;bottom:2.6vh;font-size:max(12px,calc(1.6*var(--v)));color:#4a5375}
+#home-wholesale .tiny{left:6vw;bottom:2.6dvh;font-size:max(calc(12px*var(--fs,1)),calc(1.6*var(--v)));color:#4a5375}
 @media (max-aspect-ratio:1/1){
  #home-wholesale{--zx:calc(56vw + 3vw + 8px);--wl:calc(46vw - 3vw - 6px)}
  #home-wholesale .top{left:var(--zx);right:var(--pad);width:auto;top:calc(var(--top) - 4px)}
- #home-wholesale .top h2{font-size:max(26px,min(calc(7*var(--v)),7.6vw))}
- #home-wholesale .top p{margin:1.2vh 0 2vh;font-size:max(14px,min(var(--fp),3.8vw))}
+ #home-wholesale .top h2{font-size:max(calc(26px*var(--fs,1)),min(calc(7*var(--v)),7.6vw))}
+ #home-wholesale .top p{margin:1.2dvh 0 2dvh;font-size:max(calc(14px*var(--fs,1)),min(var(--fp),3.8vw))}
  #home-wholesale .col{left:var(--pad);right:auto;width:calc(var(--wl) - var(--pad));display:block}
- #home-wholesale .col h3{font-size:max(17px,4.6vw)}
- #home-wholesale .col p{margin:2px 0 8px;font-size:max(13px,3.5vw);line-height:1.25}
- #home-wholesale .top .pill{font-size:max(14px,1.9vw);padding:0 14px}
- #home-wholesale .col .pill{font-size:max(14px,1.9vw);min-height:40px;padding:0 16px}
- #home-wholesale .c1{top:calc(var(--top) + 48px)}#home-wholesale .c2{top:calc(var(--top) + 48px + (100vh - var(--top) - var(--bottom) - 48px)/3)}#home-wholesale .c3{top:calc(var(--top) + 48px + (100vh - var(--top) - var(--bottom) - 48px)*2/3)}
- #home-wholesale .tiny{left:var(--pad);right:auto;bottom:auto;top:calc(var(--top) - 4px);width:calc(var(--wl) - var(--pad));font-size:max(11px,1.6vw);line-height:1.3}
+ #home-wholesale .col h3{font-size:max(calc(17px*var(--fs,1)),4.6vw)}
+ #home-wholesale .col p{margin:2px 0 8px;font-size:max(calc(13px*var(--fs,1)),3.5vw);line-height:1.25}
+ #home-wholesale .top .pill{font-size:max(calc(14px*var(--fs,1)),1.9vw);padding:0 14px}
+ #home-wholesale .col .pill{font-size:max(calc(14px*var(--fs,1)),1.9vw);min-height:40px;padding:0 16px}
+ #home-wholesale .c1{top:calc(var(--top) + 48px)}#home-wholesale .c2{top:calc(var(--top) + 48px + (100dvh - var(--top) - var(--bottom) - 48px)/3)}#home-wholesale .c3{top:calc(var(--top) + 48px + (100dvh - var(--top) - var(--bottom) - 48px)*2/3)}
+ #home-wholesale .tiny{left:var(--pad);right:auto;bottom:auto;top:calc(var(--top) - 4px);width:calc(var(--wl) - var(--pad));font-size:max(calc(11px*var(--fs,1)),1.6vw);line-height:1.3}
 }
+@media (max-aspect-ratio:1/1) and (max-height:640px){#home-wholesale .col p{display:none}}
+@media (min-aspect-ratio:1/1) and (max-height:320px){#home-wholesale .col p{display:none}#home-wholesale .col{top:57dvh}}
 </style>
 <section class="slide" id="home-wholesale" data-layout='{"a":0,"wave":[-0.03,0.5,1.5708],"bands":[["red",0.44],["blue",0.05],["yellow",0.05],["white",0.46]]}' data-layout-portrait='{"a":-90,"wave":[-0.03,0.5,1.5708],"bands":[["red",0.44],["blue",0.05],["yellow",0.05],["white",0.46]]}' data-name="Wholesale" data-tuck="down" data-tuck-portrait="right">
   <div class="bit top w"><h2>Buying by the case?</h2><p>Tell us how many and we'll send a price. Everything ships from our Texas warehouse.</p><a class="pill white" href="#">Ask for a quote</a></div>

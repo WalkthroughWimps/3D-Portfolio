@@ -1,9 +1,13 @@
 <link rel="stylesheet" href="../comments.css">
 <script src="../comments.js"></script>
 <style>
-#faq-buying .a{top:11vh;height:20vh}#faq-buying .b{top:31vh;height:23vh}#faq-buying .c{top:54vh;height:23vh}#faq-buying .d{top:77vh;height:15vh}
+#faq-buying .a{top:11dvh;height:20dvh}#faq-buying .b{top:31dvh;height:23dvh}#faq-buying .c{top:54dvh;height:23dvh}#faq-buying .d{top:77dvh;height:15dvh}
+@media (min-aspect-ratio:1/1) and (max-height:480px){
+ #faq-buying{--R:calc((100dvh - var(--top) - var(--bottom))/4)}
+ #faq-buying .a{top:var(--top);height:var(--R)}#faq-buying .b{top:calc(var(--top) + var(--R));height:var(--R)}#faq-buying .c{top:calc(var(--top) + 2*var(--R));height:var(--R)}#faq-buying .d{top:calc(var(--top) + 3*var(--R));height:var(--R)}
+}
 </style>
-<section class="slide stripes" id="faq-buying" data-layout='{"a":0,"wave":[0,1,0],"bands":[["blue",0.31],["yellow",0.23],["white",0.23],["red",0.23]]}' data-name="Buying" data-tuck="left">
+<section class="slide stripes" id="faq-buying" data-layout='{"a":0,"wave":[0,1,0],"bands":[["blue",0.31],["yellow",0.23],["white",0.23],["red",0.23]]}' data-layout-short='{"a":0,"wave":[0,1,0],"bands":[["blue",0.31],["yellow",0.19],["white",0.19],["red",0.31]]}' data-name="Buying" data-tuck="left">
   <div class="bit row a w"><h3>Do you sell by the case?</h3><p>Yes. Every case holds six bags.</p></div>
   <div class="bit row b "><h3>How much is wholesale?</h3><p>Prices are by quote. Ask and we'll send one.</p></div>
   <div class="bit row c "><h3>Where does it ship from?</h3><p>Our Texas warehouse.</p></div>

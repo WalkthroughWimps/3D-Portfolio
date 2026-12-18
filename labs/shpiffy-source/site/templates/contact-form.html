@@ -1,23 +1,29 @@
 <link rel="stylesheet" href="../comments.css">
 <script src="../comments.js"></script>
 <style>
-#__ID__ .top{left:6vw;top:14vh;width:60vw}
-#__ID__ .top p{margin-top:calc(1.6*var(--v));font-size:max(15px,calc(2.4*var(--v)))}
-#__ID__ form{left:6vw;top:44vh;width:62vw;display:grid;grid-template-columns:1fr 1fr;gap:calc(1.6*var(--v)) 1.4vw}
-#__ID__ input,#__ID__ textarea{width:100%;font:500 max(16px,calc(2.2*var(--v))) Outfit,sans-serif;color:#12205A;background:#fff;border:max(2px,calc(.3*var(--v))) solid #12205A;border-radius:calc(1.6*var(--v));min-height:44px;padding:calc(1.2*var(--v)) 1.4vw}
+#__ID__ .top{left:6vw;top:14dvh;width:60vw}
+#__ID__ .top p{margin-top:calc(1.6*var(--v));font-size:max(calc(15px*var(--fs,1)),calc(2.4*var(--v)))}
+#__ID__ form{left:6vw;top:44dvh;width:62vw;display:grid;grid-template-columns:1fr 1fr;gap:calc(1.6*var(--v)) 1.4vw}
+#__ID__ input,#__ID__ textarea{width:100%;font:500 max(calc(16px*var(--fs,1)),calc(2.2*var(--v))) Outfit,sans-serif;color:#12205A;background:#fff;border:max(2px,calc(.3*var(--v))) solid #12205A;border-radius:calc(1.6*var(--v));min-height:44px;padding:calc(1.2*var(--v)) 1.4vw}
 #__ID__ textarea{grid-column:1/3;height:calc(11*var(--v));resize:none}
 #__ID__ form .pill{grid-column:1/3;justify-self:start;border:0;cursor:pointer;font-family:inherit}
-#__ID__ .side{left:72vw;top:46vh;width:22vw;font-size:max(15px,calc(2.2*var(--v)))}
+#__ID__ .side{left:72vw;top:46dvh;width:22vw;font-size:max(calc(15px*var(--fs,1)),calc(2.2*var(--v)))}
 @media (max-aspect-ratio:1/1){
  #__ID__{--zl:54;--zx:calc(var(--zl)*1vw + 2vw + 8px)}
  #__ID__ .top{left:var(--zx);right:var(--pad);width:auto;top:calc(var(--top) - 4px)}
- #__ID__ .top h2{font-size:max(26px,min(calc(7*var(--v)),7.4vw))}
- #__ID__ .top p{margin-top:1vh;font-size:max(14px,min(var(--fp),3.8vw))}
+ #__ID__ .top h2{font-size:max(calc(26px*var(--fs,1)),min(calc(7*var(--v)),7.4vw))}
+ #__ID__ .top p{margin-top:1dvh;font-size:max(calc(14px*var(--fs,1)),min(var(--fp),3.8vw))}
  #__ID__ form{left:var(--pad);right:auto;width:calc(var(--zl)*1vw - var(--pad) - 10px);top:calc(var(--top) - 4px);grid-template-columns:1fr;gap:10px}
  #__ID__ input,#__ID__ textarea{border-radius:14px;padding:0 14px}
- #__ID__ textarea{grid-column:1/-1;height:max(72px,9vh);padding:10px 14px}
+ #__ID__ textarea{grid-column:1/-1;height:max(72px,9dvh);padding:10px 14px}
  #__ID__ form .pill{grid-column:1/-1}
- #__ID__ .side{left:var(--pad);right:auto;width:calc(var(--zl)*1vw - var(--pad) - 10px);top:auto;bottom:var(--bottom);font-size:max(13px,3.5vw)}
+ #__ID__ .side{left:var(--pad);right:auto;width:calc(var(--zl)*1vw - var(--pad) - 10px);top:auto;bottom:var(--bottom);font-size:max(calc(13px*var(--fs,1)),3.5vw)}
+}
+@media (min-aspect-ratio:1/1) and (max-height:480px){
+ #__ID__ form{top:calc(var(--top) + 56px);gap:6px 1.4vw}
+ #__ID__ input,#__ID__ textarea{min-height:32px;height:32px;padding-top:0;padding-bottom:0;font-size:max(13px,calc(1.8*var(--v)))}
+ #__ID__ textarea{padding-top:6px}
+ #__ID__ .side{top:calc(var(--top) + 60px)}
 }
 </style>
 <section class="slide" id="__ID__" data-layout='{"a":0,"wave":[-0.04,0.5,1.5708],"bands":[["red",0.36],["white",0.64]]}' data-layout-portrait='{"a":-90,"wave":[-0.04,0.5,1.5708],"bands":[["red",0.46],["white",0.54]]}' data-name="Contact form" data-tuck="down" data-tuck-portrait="right">

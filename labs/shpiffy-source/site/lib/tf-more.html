@@ -1,12 +1,23 @@
 <link rel="stylesheet" href="../comments.css">
 <script src="../comments.js"></script>
 <style>
-#tf-more .r1{top:11vh;height:20vh}
-#tf-more .r2{top:31vh;height:23vh}
-#tf-more .r3{top:54vh;height:23vh}
-#tf-more .r4{top:77vh;height:15vh}
+#tf-more .r1{top:11dvh;height:20dvh}
+#tf-more .r2{top:31dvh;height:23dvh}
+#tf-more .r3{top:54dvh;height:23dvh}
+#tf-more .r4{top:77dvh;height:15dvh}
+@media (max-aspect-ratio:1/1){
+ #tf-more{--R:calc((100dvh - var(--top) - var(--bottom))/4)}
+ #tf-more .r1{top:var(--top);height:var(--R)}
+ #tf-more .r2{top:calc(var(--top) + var(--R));height:var(--R)}
+ #tf-more .r3{top:calc(var(--top) + 2*var(--R));height:var(--R)}
+ #tf-more .r4{top:calc(var(--top) + 3*var(--R));height:var(--R)}
+}
+@media (min-aspect-ratio:1/1) and (max-height:480px){
+ #tf-more{--R:calc((100dvh - var(--top) - var(--bottom))/4)}
+ #tf-more .r1{top:var(--top);height:var(--R)}#tf-more .r2{top:calc(var(--top) + var(--R));height:var(--R)}#tf-more .r3{top:calc(var(--top) + 2*var(--R));height:var(--R)}#tf-more .r4{top:calc(var(--top) + 3*var(--R));height:var(--R)}
+}
 </style>
-<section class="slide stripes" id="tf-more" data-layout='{"a":0,"wave":[0,1,0],"bands":[["red",0.31],["blue",0.23],["white",0.23],["yellow",0.23]]}' data-name="More from allsomeday" data-tuck="left">
+<section class="slide stripes" id="tf-more" data-layout='{"a":0,"wave":[0,1,0],"bands":[["red",0.31],["blue",0.23],["white",0.23],["yellow",0.23]]}' data-layout-portrait='{"a":0,"wave":[0,1,0],"bands":[["red",0.3],["blue",0.2],["white",0.2],["yellow",0.3]]}' data-layout-short='{"a":0,"wave":[0,1,0],"bands":[["red",0.31],["blue",0.19],["white",0.19],["yellow",0.31]]}' data-name="More from allsomeday" data-tuck="left">
   <div class="bit row r1 w"><h2>Buy by the case.</h2><p>Six bags in every case. Prices by quote.</p></div>
   <div class="bit row r2 w"><h2>Also from allsomeday</h2><p><a class="pill white" href="index.html?p=tiny-poke">Tiny Poke: toffee and caramel &rarr;</a></p></div>
   <div class="bit row r3"><h2>Find us on Amazon.</h2><p><a class="pill navy" href="#">Visit our Amazon store</a></p></div>

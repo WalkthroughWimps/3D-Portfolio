@@ -1,17 +1,17 @@
 <link rel="stylesheet" href="../comments.css">
 <script src="../comments.js"></script>
 <style>
-#home-welcome .duo{right:12vw;top:20vh;width:calc(46*var(--v));filter:drop-shadow(0 calc(2*var(--v)) calc(2*var(--v)) #0003)}
-#home-welcome .jel{right:3vw;top:38vh;width:calc(26*var(--v));filter:drop-shadow(0 calc(2*var(--v)) calc(2*var(--v)) #0003)}
-#home-welcome .tags{left:6vw;bottom:9vh;display:flex;gap:1.2vw}
-#home-welcome .tags span{padding:calc(1.4*var(--v)) calc(2.2*var(--v));border-radius:calc(1.4*var(--v));background:#fff;font-size:max(13px,calc(1.9*var(--v)))}
-#home-welcome .tags b{display:block;font-size:max(13px,calc(2.1*var(--v)))}
+#home-welcome .duo{right:12vw;top:20dvh;width:calc(46*var(--v));filter:drop-shadow(0 calc(2*var(--v)) calc(2*var(--v)) #0003)}
+#home-welcome .jel{right:3vw;top:38dvh;width:calc(26*var(--v));filter:drop-shadow(0 calc(2*var(--v)) calc(2*var(--v)) #0003)}
+#home-welcome .tags{left:6vw;bottom:9dvh;display:flex;gap:1.2vw}
+#home-welcome .tags span{padding:calc(1.4*var(--v)) calc(2.2*var(--v));border-radius:calc(1.4*var(--v));background:#fff;font-size:max(calc(13px*var(--fs,1)),calc(1.9*var(--v)))}
+#home-welcome .tags b{display:block;font-size:max(calc(13px*var(--fs,1)),calc(2.1*var(--v)))}
 @media (max-aspect-ratio:1/1){
  #home-welcome .duo{right:auto;left:calc(var(--cx) - var(--d)*.46);top:calc(var(--cy) - var(--d)*.34);width:calc(var(--d)*.78)}
  #home-welcome .jel{right:auto;left:calc(var(--cx) + var(--d)*.12);top:calc(var(--cy) + var(--d)*.02);width:calc(var(--d)*.36)}
  #home-welcome .tags{left:var(--pad);right:auto;top:var(--top);bottom:auto;width:calc(var(--zl)*1vw - var(--pad) - 8px);display:grid;grid-template-columns:1fr;gap:8px}
- #home-welcome .tags span{padding:7px 9px;border-radius:12px;font-size:max(12px,1.7vw);line-height:1.25}
- #home-welcome .tags b{font-size:max(13px,1.9vw)}
+ #home-welcome .tags span{padding:7px 9px;border-radius:12px;font-size:max(calc(12px*var(--fs,1)),1.7vw);line-height:1.25}
+ #home-welcome .tags b{font-size:max(calc(13px*var(--fs,1)),1.9vw)}
 }
 </style>
 <section class="slide hero" id="home-welcome" data-layout='{"a":0,"wave":[-0.05,0.5,1.5708],"bands":[["white",0.66],["red",0.34]]}' data-layout-portrait='{"a":-90,"wave":[-0.05,0.5,1.5708],"bands":[["white",0.66],["red",0.34]]}' data-name="Welcome" data-tuck="down" data-tuck-portrait="right">

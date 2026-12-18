@@ -1,44 +1,45 @@
 <link rel="stylesheet" href="../comments.css">
 <script src="../comments.js"></script>
 <style>
-#__ID__ .cell{width:25vw;height:33.333vh;padding:10vh 2vw 2vh;display:flex;flex-direction:column;gap:calc(1*var(--v))}
-#__ID__ .cell p{font-size:max(15px,calc(2*var(--v)))}
-#__ID__ .cell h2{font-size:max(24px,calc(5.4*var(--v)))}
-#__ID__ .pic{display:flex;align-items:center;justify-content:center;padding:9vh 2vw 1vh}
+#__ID__ .cell{width:25vw;height:33.333dvh;padding:10dvh 2vw 2dvh;display:flex;flex-direction:column;gap:calc(1*var(--v))}
+#__ID__ .cell p{font-size:max(calc(15px*var(--fs,1)),calc(2*var(--v)))}
+#__ID__ .cell h2{font-size:max(calc(24px*var(--fs,1)),calc(5.4*var(--v)))}
+#__ID__ .pic{display:flex;align-items:center;justify-content:center;padding:9dvh 2vw 1dvh}
 #__ID__ .pic img{max-height:100%;max-width:80%;width:auto;filter:drop-shadow(0 calc(1.5*var(--v)) calc(1.5*var(--v)) #0003)}
-#__ID__ .row2{padding-top:4vh}#__ID__ .row3{padding-top:4vh}
-#__ID__ .cell:nth-child(1){left:0vw;top:0.0vh}
-#__ID__ .cell:nth-child(2){left:25vw;top:0.0vh}
-#__ID__ .cell:nth-child(3){left:50vw;top:0.0vh}
-#__ID__ .cell:nth-child(4){left:75vw;top:0.0vh}
-#__ID__ .cell:nth-child(5){left:0vw;top:33.333vh}
-#__ID__ .cell:nth-child(6){left:25vw;top:33.333vh}
-#__ID__ .cell:nth-child(7){left:50vw;top:33.333vh}
-#__ID__ .cell:nth-child(8){left:75vw;top:33.333vh}
-#__ID__ .cell:nth-child(9){left:0vw;top:66.666vh}
-#__ID__ .cell:nth-child(10){left:25vw;top:66.666vh}
-#__ID__ .cell:nth-child(11){left:50vw;top:66.666vh}
-#__ID__ .cell:nth-child(12){left:75vw;top:66.666vh}
+#__ID__ .row2{padding-top:4dvh}#__ID__ .row3{padding-top:4dvh}
+#__ID__ .cell:nth-child(1){left:0vw;top:0.0dvh}
+#__ID__ .cell:nth-child(2){left:25vw;top:0.0dvh}
+#__ID__ .cell:nth-child(3){left:50vw;top:0.0dvh}
+#__ID__ .cell:nth-child(4){left:75vw;top:0.0dvh}
+#__ID__ .cell:nth-child(5){left:0vw;top:33.333dvh}
+#__ID__ .cell:nth-child(6){left:25vw;top:33.333dvh}
+#__ID__ .cell:nth-child(7){left:50vw;top:33.333dvh}
+#__ID__ .cell:nth-child(8){left:75vw;top:33.333dvh}
+#__ID__ .cell:nth-child(9){left:0vw;top:66.666dvh}
+#__ID__ .cell:nth-child(10){left:25vw;top:66.666dvh}
+#__ID__ .cell:nth-child(11){left:50vw;top:66.666dvh}
+#__ID__ .cell:nth-child(12){left:75vw;top:66.666dvh}
 @media (max-aspect-ratio:1/1){
  #__ID__ .cell{width:33.334vw!important;padding:10px 10px!important;justify-content:center;gap:4px}
- #__ID__ .cell h2{font-size:max(22px,5.6vw)}
- #__ID__ .cell h3{font-size:max(16px,4.4vw);line-height:1.05}
- #__ID__ .cell p{font-size:max(13px,3.4vw);line-height:1.25}
+ #__ID__ .cell h2{font-size:max(calc(22px*var(--fs,1)),5.6vw)}
+ #__ID__ .cell h3{font-size:max(calc(16px*var(--fs,1)),4.4vw);line-height:1.05}
+ #__ID__ .cell p{font-size:max(calc(13px*var(--fs,1)),3.4vw);line-height:1.25}
  #__ID__ .pic{padding:10px 6px!important}
  #__ID__ .pic img{max-width:92%}
- #__ID__ .cell:nth-child(1){left:0.000vw!important;top:0vh!important;height:27vh!important;padding-top:var(--top)!important}
- #__ID__ .cell:nth-child(2){left:0.000vw!important;top:27vh!important;height:23vh!important}
- #__ID__ .cell:nth-child(3){left:0.000vw!important;top:50vh!important;height:23vh!important}
- #__ID__ .cell:nth-child(4){left:0.000vw!important;top:73vh!important;height:27vh!important;padding-bottom:var(--bottom)!important}
- #__ID__ .cell:nth-child(5){left:33.333vw!important;top:0vh!important;height:27vh!important;padding-top:var(--top)!important}
- #__ID__ .cell:nth-child(6){left:33.333vw!important;top:27vh!important;height:23vh!important}
- #__ID__ .cell:nth-child(7){left:33.333vw!important;top:50vh!important;height:23vh!important}
- #__ID__ .cell:nth-child(8){left:33.333vw!important;top:73vh!important;height:27vh!important;padding-bottom:var(--bottom)!important}
- #__ID__ .cell:nth-child(9){left:66.667vw!important;top:0vh!important;height:27vh!important;padding-top:var(--top)!important}
- #__ID__ .cell:nth-child(10){left:66.667vw!important;top:27vh!important;height:23vh!important}
- #__ID__ .cell:nth-child(11){left:66.667vw!important;top:50vh!important;height:23vh!important}
- #__ID__ .cell:nth-child(12){left:66.667vw!important;top:73vh!important;height:27vh!important;padding-bottom:var(--bottom)!important}
+ #__ID__ .cell:nth-child(1){left:0.000vw!important;top:0dvh!important;height:27dvh!important;padding-top:var(--top)!important}
+ #__ID__ .cell:nth-child(2){left:0.000vw!important;top:27dvh!important;height:23dvh!important}
+ #__ID__ .cell:nth-child(3){left:0.000vw!important;top:50dvh!important;height:23dvh!important}
+ #__ID__ .cell:nth-child(4){left:0.000vw!important;top:73dvh!important;height:27dvh!important;padding-bottom:var(--bottom)!important}
+ #__ID__ .cell:nth-child(5){left:33.333vw!important;top:0dvh!important;height:27dvh!important;padding-top:var(--top)!important}
+ #__ID__ .cell:nth-child(6){left:33.333vw!important;top:27dvh!important;height:23dvh!important}
+ #__ID__ .cell:nth-child(7){left:33.333vw!important;top:50dvh!important;height:23dvh!important}
+ #__ID__ .cell:nth-child(8){left:33.333vw!important;top:73dvh!important;height:27dvh!important;padding-bottom:var(--bottom)!important}
+ #__ID__ .cell:nth-child(9){left:66.667vw!important;top:0dvh!important;height:27dvh!important;padding-top:var(--top)!important}
+ #__ID__ .cell:nth-child(10){left:66.667vw!important;top:27dvh!important;height:23dvh!important}
+ #__ID__ .cell:nth-child(11){left:66.667vw!important;top:50dvh!important;height:23dvh!important}
+ #__ID__ .cell:nth-child(12){left:66.667vw!important;top:73dvh!important;height:27dvh!important;padding-bottom:var(--bottom)!important}
 }
+@media (min-aspect-ratio:1/1) and (max-height:480px){#__ID__ .cell:nth-child(-n+4){padding-top:calc(var(--top) + 2px)}}
 </style>
 <section class="slide" id="__ID__" data-layout='{"a":0,"wave":[0,1,0],"bands":[[["blue","white","yellow","white"],1],[["white","red","white","blue"],1],[["yellow","white","red","white"],1]],"rowBase":["red","blue","yellow"],"colBase":["blue","red","yellow","white"]}' data-layout-portrait='{"a":0,"wave":[0,1,0],"bands":[[["blue","white","yellow"],27],[["white","red","white"],23],[["yellow","white","red"],23],[["white","blue","white"],27]],"rowBase":["blue","red","yellow","white"],"colBase":["red","blue","yellow"]}' data-name="Collection grid" data-tuck="up">
   <div class="bit cell w"><h2>[Collection title]</h2></div>

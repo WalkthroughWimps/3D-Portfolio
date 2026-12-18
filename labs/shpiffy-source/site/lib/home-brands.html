@@ -2,15 +2,17 @@
 <script src="../comments.js"></script>
 <style>
 #home-brands .r1{color:#fff}
-#home-brands .note{left:var(--pad);right:var(--pad);bottom:11vh;text-align:center;color:#fff;font-size:max(15px,calc(2.4*var(--v)));font-weight:700}
+#home-brands .note{left:var(--pad);right:var(--pad);bottom:11dvh;text-align:center;color:#fff;font-size:max(calc(15px*var(--fs,1)),calc(2.4*var(--v)));font-weight:700}
 #home-brands .ring{padding:calc(var(--u)*4)}
 @media (max-aspect-ratio:1/1){#home-brands{--extra:46px}#home-brands .note{bottom:var(--bottom);font-size:14px;line-height:1.25}#home-brands .ring{padding:calc(var(--d)*.1)}}
-@media (max-aspect-ratio:1/1) and (min-width:800px){#home-brands .note{font-size:max(15px,calc(2.2*var(--v)))}}
+@media (max-aspect-ratio:1/1) and (max-height:620px){#home-brands{--extra:0px}#home-brands .note{display:none}}
+@media (max-aspect-ratio:1/1) and (min-width:800px){#home-brands .note{font-size:max(calc(15px*var(--fs,1)),calc(2.2*var(--v)))}}
+@media (min-aspect-ratio:1/1) and (max-height:480px){#home-brands .note{left:calc(var(--pad) + 100px);right:calc(var(--pad) + 100px)}}
 </style>
 <section class="slide rings" id="home-brands" data-layout='{"a":0,"wave":[0,0.5,1.5708],"bands":[["red",1]]}' data-name="Our brands" data-tuck="down">
   <h2 class="bit w">Pick your candy.</h2>
-  <div class="bit ring r1" data-disc="blue"><h3>TINY POKE</h3><p>Toffee and caramel, one small bite at a time.</p><a class="pill white" href="#">Meet the brand</a></div>
-  <div class="bit ring r2" data-disc="yellow"><h3>TOP FRUIT</h3><p>Chewy candy made with fruit juice.</p><a class="pill navy" href="#">Meet the brand</a></div>
-  <div class="bit ring r3" data-disc="white"><h3>Your brand</h3><p>allsomeday also makes candy for other companies.</p><a class="pill navy" href="#">Ask about private label</a></div>
+  <div class="bit ring r1" data-disc="blue"><h3>TINY POKE</h3><p>Toffee and caramel, one small bite at a time.</p><a class="pill white" href="#"><span class="l">Meet the brand</span><span class="s">Explore</span></a></div>
+  <div class="bit ring r2" data-disc="yellow"><h3>TOP FRUIT</h3><p>Chewy candy made with fruit juice.</p><a class="pill navy" href="#"><span class="l">Meet the brand</span><span class="s">Explore</span></a></div>
+  <div class="bit ring r3" data-disc="white"><h3>Your brand</h3><p>allsomeday also makes candy for other companies.</p><a class="pill navy" href="#"><span class="l">Ask about private label</span><span class="s">Private label</span></a></div>
   <p class="bit note">Every brand here is imported and sold in the US by allsomeday.</p>
 </section>

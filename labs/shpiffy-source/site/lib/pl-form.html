@@ -1,30 +1,36 @@
 <link rel="stylesheet" href="../comments.css">
 <script src="../comments.js"></script>
 <style>
-#pl-form .top{left:6vw;top:14vh;width:60vw}
-#pl-form .top p{margin-top:calc(1.6*var(--v));font-size:max(15px,calc(2.4*var(--v)))}
-#pl-form form{left:6vw;top:44vh;width:62vw;display:grid;grid-template-columns:1fr 1fr;gap:calc(1.6*var(--v)) 1.4vw}
-#pl-form input,#pl-form textarea{width:100%;font:500 max(16px,calc(2.2*var(--v))) Outfit,sans-serif;color:#12205A;background:#fff;border:max(2px,calc(.3*var(--v))) solid #12205A;border-radius:calc(1.6*var(--v));min-height:44px;padding:calc(1.2*var(--v)) 1.4vw}
+#pl-form .top{left:6vw;top:14dvh;width:60vw}
+#pl-form .top p{margin-top:calc(1.6*var(--v));font-size:max(calc(15px*var(--fs,1)),calc(2.4*var(--v)))}
+#pl-form form{left:6vw;top:44dvh;width:62vw;display:grid;grid-template-columns:1fr 1fr;gap:calc(1.6*var(--v)) 1.4vw}
+#pl-form input,#pl-form textarea{width:100%;font:500 max(calc(16px*var(--fs,1)),calc(2.2*var(--v))) Outfit,sans-serif;color:#12205A;background:#fff;border:max(2px,calc(.3*var(--v))) solid #12205A;border-radius:calc(1.6*var(--v));min-height:44px;padding:calc(1.2*var(--v)) 1.4vw}
 #pl-form textarea{grid-column:1/3;height:calc(11*var(--v));resize:none}
 #pl-form form .pill{grid-column:1/3;justify-self:start;border:0;cursor:pointer;font-family:inherit}
-#pl-form .side{left:72vw;top:46vh;width:22vw;font-size:max(15px,calc(2.2*var(--v)))}
+#pl-form .side{left:72vw;top:46dvh;width:22vw;font-size:max(calc(15px*var(--fs,1)),calc(2.2*var(--v)))}
 @media (max-aspect-ratio:1/1){
  #pl-form{--zl:54;--zx:calc(var(--zl)*1vw + 2vw + 8px)}
  #pl-form .top{left:var(--zx);right:var(--pad);width:auto;top:calc(var(--top) - 4px)}
- #pl-form .top h2{font-size:max(26px,min(calc(7*var(--v)),7.4vw))}
- #pl-form .top p{margin-top:1vh;font-size:max(14px,min(var(--fp),3.8vw))}
+ #pl-form .top h2{font-size:max(calc(26px*var(--fs,1)),min(calc(7*var(--v)),7.4vw))}
+ #pl-form .top p{margin-top:1dvh;font-size:max(calc(14px*var(--fs,1)),min(var(--fp),3.8vw))}
  #pl-form form{left:var(--pad);right:auto;width:calc(var(--zl)*1vw - var(--pad) - 10px);top:calc(var(--top) - 4px);grid-template-columns:1fr;gap:10px}
  #pl-form input,#pl-form textarea{border-radius:14px;padding:0 14px}
- #pl-form textarea{grid-column:1/-1;height:max(72px,9vh);padding:10px 14px}
+ #pl-form textarea{grid-column:1/-1;height:max(72px,9dvh);padding:10px 14px}
  #pl-form form .pill{grid-column:1/-1}
- #pl-form .side{left:var(--pad);right:auto;width:calc(var(--zl)*1vw - var(--pad) - 10px);top:auto;bottom:var(--bottom);font-size:max(13px,3.5vw)}
+ #pl-form .side{left:var(--pad);right:auto;width:calc(var(--zl)*1vw - var(--pad) - 10px);top:auto;bottom:var(--bottom);font-size:max(calc(13px*var(--fs,1)),3.5vw)}
+}
+@media (min-aspect-ratio:1/1) and (max-height:480px){
+ #pl-form form{top:calc(var(--top) + 56px);gap:6px 1.4vw}
+ #pl-form input,#pl-form textarea{min-height:32px;height:32px;padding-top:0;padding-bottom:0;font-size:max(13px,calc(1.8*var(--v)))}
+ #pl-form textarea{padding-top:6px}
+ #pl-form .side{top:calc(var(--top) + 60px)}
 }
 </style>
 <section class="slide" id="pl-form" data-layout='{"a":0,"wave":[-0.04,0.5,1.5708],"bands":[["red",0.36],["white",0.64]]}' data-layout-portrait='{"a":-90,"wave":[-0.04,0.5,1.5708],"bands":[["red",0.46],["white",0.54]]}' data-name="Request form" data-tuck="down" data-tuck-portrait="right">
   <div class="bit top w"><h2>Start a request.</h2><p>A few details are plenty. We'll write back.</p></div>
   <form class="bit" data-tuck-portrait="left" onsubmit="return false">
     <input aria-label="Name" placeholder="Name"><input aria-label="Company" placeholder="Company">
-    <input type="email" aria-label="Email" placeholder="Email"><input aria-label="Rough quantity" placeholder="Rough quantity (cases)">
+    <input type="email" aria-label="Email" placeholder="Email"><input aria-label="Rough quantity" placeholder="Rough quantity">
     <textarea aria-label="Message" placeholder="Tell us about your idea"></textarea>
     <button class="pill navy" type="submit">Send</button>
   </form>

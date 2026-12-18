@@ -59,7 +59,8 @@ window.startSlides = function (opts = {}) {
   const pageId = opts.page || document.body.dataset.page || ''
   document.body.dataset.page = pageId
   // a slide may carry a second layout for portrait windows (taller than wide), in data-layout-portrait
-  const layoutOf = s => JSON.parse(innerHeight > innerWidth && s.dataset.layoutPortrait ? s.dataset.layoutPortrait : s.dataset.layout)
+  // and a third for short landscape windows (a phone on its side, height 480px or less), in data-layout-short
+  const layoutOf = s => JSON.parse(innerHeight > innerWidth && s.dataset.layoutPortrait ? s.dataset.layoutPortrait : innerHeight <= 480 && innerWidth > innerHeight && s.dataset.layoutShort ? s.dataset.layoutShort : s.dataset.layout)
   const settings = i => ({ ...DEF, ...saved.slides[slides[i].id] })
   const T = (S, ms) => ms * 100 / S.speed * 100 / saved.global.speed
 
@@ -307,7 +308,7 @@ window.startSlides = function (opts = {}) {
     const dur = T(S, S.tuckMs), gap = T(S, S.tuckGap)
     const anims = bits.map(({ el }, i) => {
       const port = innerHeight > innerWidth, [move, clip] = MOVE[(port && (el.dataset.tuckPortrait || slide.dataset.tuckPortrait)) || el.dataset.tuck || slide.dataset.tuck || 'down']
-      const hid = S.tuckStyle === 'fade' ? { opacity: 0, transform: 'translateY(2vh)' } : { transform: move, clipPath: clip }
+      const hid = S.tuckStyle === 'fade' ? { opacity: 0, transform: 'translateY(2dvh)' } : { transform: move, clipPath: clip }
       const shown = S.tuckStyle === 'fade' ? { opacity: 1, transform: 'none' } : { transform: 'none', clipPath: 'inset(0 0 0 0)' }
       const a = el.animate(away ? [shown, hid] : [hid, shown], { duration: dur, delay: start + i * gap, easing: away ? 'cubic-bezier(.55,0,.8,.4)' : 'cubic-bezier(.25,.6,.3,1)', fill: 'both' })
       a.pause()
