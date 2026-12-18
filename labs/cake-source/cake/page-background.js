@@ -13,6 +13,7 @@
   ]);
   const normalizedPath = (location.pathname.replace(/^\/cake(?=\/|$)/, '').replace(/\/$/, '') || '/');
   const page = pageByPath.get(normalizedPath) || body.dataset.page || 'home';
+  const cakeArt = page === 'home' ? body.querySelector('.home-cake-art') : null;
   let selectedBackground = '';
   let menuPromise = window.CakeMenuPromise;
   if (!menuPromise || typeof menuPromise.then !== 'function') {
@@ -103,17 +104,139 @@
     }
     body.dataset.cakePageBackground = id;
     applyIcing();
-    if (page === 'home' || page === 'about') window.decorateIcing?.(); // rebuild the icing edge from this cake's own crumb
+    if (page === 'home' || page === 'about') return window.decorateIcing?.(); // rebuild the icing edge from this cake's own crumb
   }
 
-  Promise.resolve(menuPromise).then(menu => {
+  const loadMenu = Promise.resolve(menuPromise).catch(() => null);
+  function applyNext(menu, reroll) {
     const settings = settingsApi?.normalize ? settingsApi.normalize(menu?.appearance ?? defaultSettings) : (menu?.appearance || defaultSettings);
     const allowed = availableBases(menu);
-    const id = settingsApi?.choose ? settingsApi.choose(settings, page, Math.random, allowed) : settings.pages?.[page] || settings.defaultCake || 'redVelvet';
+    const choices = reroll && allowed.length > 1 ? allowed.filter(id => id !== selectedBackground) : allowed;
+    const id = settingsApi?.choose ? settingsApi.choose(settings, page, Math.random, choices) : settings.pages?.[page] || settings.defaultCake || 'redVelvet';
     // A studio that turned random cakes off keeps its own icing color too.
     if (settings.random !== false) selectedIcing = chooseIcing(menu, id);
-    apply(id);
-  }).catch(() => apply(defaultSettings.pages?.[page] || defaultSettings.defaultCake || 'redVelvet'));
+    return apply(id);
+  }
+
+  function motionEnabled() {
+    return document.documentElement.classList.contains('cake-motion-enabled');
+  }
+
+  async function fadeCake(dimmed) {
+    const grey = 'var(--cake-grey-filter)';
+    const filters = dimmed ? ['none', grey] : [grey, 'none'];
+    const animation = motionEnabled() && cakeArt.animate?.(filters.map(filter => ({ filter })), {
+      duration: dimmed ? 240 : 380, easing: 'ease-in-out', fill: 'forwards'
+    });
+    if (animation) await animation.finished.catch(() => {});
+    cakeArt.toggleAttribute('data-dimmed', dimmed && motionEnabled());
+    animation?.cancel?.();
+  }
+
+  // Keep the painted icing and toppings visible while the live canvases rebuild.
+  // The copy has no renderer classes, so an update can only touch the live layers.
+  function snapshotCake() {
+    const copy = cakeArt.cloneNode(true);
+    const layers = [cakeArt, ...cakeArt.querySelectorAll('*')];
+    const copies = [copy, ...copy.querySelectorAll('*')];
+    const properties = [
+      'display', 'position', 'inset', 'width', 'height', 'overflow', 'transform', 'transform-origin',
+      'background', 'background-blend-mode', 'z-index', 'border-radius', 'clip-path',
+      'visibility', 'opacity', 'object-fit', 'object-position', 'pointer-events', '--cake-grey-filter'
+    ];
+    layers.forEach((layer, index) => {
+      const style = getComputedStyle(layer);
+      const node = copies[index];
+      node.removeAttribute('class');
+      for (const property of properties) node.style.setProperty(property, style.getPropertyValue(property));
+      if (layer instanceof HTMLCanvasElement) node.getContext('2d').drawImage(layer, 0, 0);
+    });
+    copy.className = 'home-cake-snapshot';
+    cakeArt.after(copy);
+    return copy;
+  }
+
+  let changing = false;
+  const picker = cakeArt && body.querySelector('.home-topping-picker');
+  const garnish = window.CakeGarnishRenderer;
+  let manualToppings = [];
+  const toppingButtons = new Map();
+  function updateToppingButtons() {
+    for (const [id, button] of toppingButtons) {
+      button.setAttribute('aria-pressed', String(manualToppings.includes(id)));
+      button.disabled = changing;
+    }
+  }
+  if (picker && garnish) {
+    const grid = picker.querySelector('.home-topping-options');
+    for (const [id, label] of window.CakeOrderOptions.toppers) {
+      const visual = window.CakeToppingVisuals[id];
+      if (visual?.homeHidden || (!visual?.cutFace && !visual?.sliceImage)) continue;
+      const button = document.createElement('button');
+      const art = document.createElement('img');
+      art.src = 'assets/images/' + (visual.sliceImage || visual.image);
+      art.alt = '';
+      art.loading = 'lazy';
+      button.type = 'button';
+      button.append(art, label);
+      button.addEventListener('click', () => {
+        if (manualToppings.includes(id)) {
+          manualToppings = manualToppings.filter(topping => topping !== id);
+        } else manualToppings = [...manualToppings.slice(-1), id];
+        garnish.setHomeToppings(manualToppings);
+        updateToppingButtons();
+        void window.decorateIcing?.();
+      });
+      toppingButtons.set(id, button);
+      grid.append(button);
+    }
+    picker.hidden = false;
+  }
+  async function showNextCake(reroll = false) {
+    if (changing) return;
+    changing = true;
+    manualToppings = [];
+    updateToppingButtons();
+    let outgoing;
+    try {
+      if (cakeArt && reroll) {
+        await fadeCake(true);
+        outgoing = snapshotCake();
+      }
+      if (cakeArt) garnish?.rollHomeToppings();
+      try {
+        await applyNext(await loadMenu, reroll);
+      } catch {
+        await apply(defaultSettings.pages?.[page] || defaultSettings.defaultCake || 'redVelvet');
+      }
+      if (cakeArt) {
+        // A resize can supersede the request that began this swap.
+        await window.whenAppearanceRenderIdle?.();
+        outgoing?.remove();
+        await fadeCake(false);
+      }
+    } finally {
+      outgoing?.remove();
+      cakeArt?.removeAttribute('data-dimmed');
+      changing = false;
+      updateToppingButtons();
+    }
+  }
+
+  if (cakeArt) {
+    window.dimHomeCake = async () => {
+      if (changing) return;
+      changing = true;
+      await fadeCake(true);
+    };
+    const homeLink = body.querySelector('.universal-nav a[aria-current="page"]');
+    homeLink?.addEventListener('click', event => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      void showNextCake(true);
+    });
+  }
+  void showNextCake();
 
   // The home editor recalculates its native cake material on resize. Reapply this page's selected native base afterward.
   window.addEventListener('resize', () => { if (selectedBackground) apply(selectedBackground); });

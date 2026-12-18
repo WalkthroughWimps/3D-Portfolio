@@ -45,7 +45,20 @@
   }
   function readCatalog(){
     const fallback=()=>window.CakeLabsMenuData.create(window.CAKE_LABS_MENU||window.CakeOrderOptions);
-    try{const value=JSON.parse(localStorage.getItem(MENU_KEY)||'null');if(value&&Number.isInteger(value.revision)&&value.groups){window.CakeLabsMenuData.publicMenu(value,window.CAKE_LABS_MENU);return value;}}catch{}
+    try {
+      const value = JSON.parse(localStorage.getItem(MENU_KEY) || 'null');
+      if (value && Number.isInteger(value.revision) && value.groups) {
+        // Backfill options added after this menu was saved, keeping the user's own edits.
+        for (const [group, id] of [['toppers', 'chocolateTruffle'], ['toppers', 'cookieCrumble'], ['fillings', 'cookieCrumble']]) {
+          const list = value.groups[group];
+          if (!Array.isArray(list) || list.some(item => item.id === id)) continue;
+          const entry = fallback().groups[group]?.find(item => item.id === id);
+          if (entry) list.push(entry);
+        }
+        window.CakeLabsMenuData.publicMenu(value, window.CAKE_LABS_MENU);
+        return value;
+      }
+    } catch { /* Use the sample defaults when saved settings are unreadable. */ }
     return fallback();
   }
 
@@ -454,7 +467,7 @@
     return networkFetch(input, init);
   };
 
-  function resetDemo() {
+  async function resetDemo() {
       if (!window.confirm('Clear this browser’s local sample requests and this tab’s cake draft?')) return;
       try {
         localStorage.removeItem(STORAGE_KEY); localStorage.removeItem('cake-order-cart-v1');
@@ -466,6 +479,10 @@
         sessionStorage.removeItem(SESSION_KEY);
       } catch { /* Storage may be unavailable. */ }
       try { indexedDB.deleteDatabase('cake-labs-gallery'); } catch { /* Gallery photos are optional. */ }
+      if (window.dimHomeCake) {
+        document.querySelector('.cake-settings-panel[open]')?.close();
+        await window.dimHomeCake();
+      }
       location.reload();
   }
 

@@ -463,7 +463,7 @@
     }
   }
   async function render(selection, token) {
-    const topperSlots = CakeGarnishRenderer.layout().slots.filter(slot => catalog.byId[slot.id]), filling = catalog.byId[selection.filling], started = performance.now(), prepared = [], reports = [];
+    const topperSlots = CakeGarnishRenderer.layout().slots.filter(slot => !slot.knifeCut && catalog.byId[slot.id]), filling = catalog.byId[selection.filling], started = performance.now(), prepared = [], reports = [];
     let seatedSource = null, combinedSeatField = null;
     let lastYield = performance.now(), cooperativeYields = 0;
     const yieldBetweenFaces = async () => {
@@ -643,7 +643,8 @@
         backdrop.style.clipPath = `polygon(0 0,100% 0,100% ${backHeight}px,${points.reverse().join(',')})`;
       }
     }
-    for (const canvas of prepared) canvas.classList.contains('candy-material-topper') ? band.append(canvas) : document.querySelector('.home-screen').append(canvas);
+    const art = document.querySelector('.home-cake-art') || document.querySelector('.home-screen');
+    for (const canvas of prepared) canvas.classList.contains('candy-material-topper') ? band.append(canvas) : art.append(canvas);
     return { topperA: selection.topperA, topperB: selection.topperB, filling: selection.filling, topperAScale: selection.topperAScale, topperBScale: selection.topperBScale, fillingScale: roleScale('fillingScale'), fillingFrequency: selection.fillingFrequency, blend, drag, elapsedMs: performance.now() - started, cooperativeYields, reports, scrollWidth: document.documentElement.scrollWidth, viewport: [innerWidth, innerHeight], assetCount: sprites.size, cachedSpriteCount: sprites.size, coloredCandyCacheEntries: coloredCandy.size, shellMaskCacheEntries: shellMasks.size, textureCacheEntries: textures.size, displayTextureCacheEntries: displayTextures.size };
   }
   function request() {

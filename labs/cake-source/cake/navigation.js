@@ -44,6 +44,8 @@
   const MOTION_KEY="cake-motion-preference-v1";
   const motionMode=()=>{if(window.CakeMotion)return window.CakeMotion.get();try{const saved=localStorage.getItem(MOTION_KEY);if(["system","on","off"].includes(saved))return saved;}catch{}return "system";};
   const moving=()=>{if(window.CakeMotion)return window.CakeMotion.effective();const mode=motionMode();return mode==="on"||(mode==="system"&&!matchMedia("(prefers-reduced-motion: reduce)").matches);};
+  document.documentElement.classList.toggle("cake-motion-enabled",moving());
+  if(!window.CakeMotion)matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change",()=>document.documentElement.classList.toggle("cake-motion-enabled",moving()));
   const setMotion=value=>{if(window.CakeMotion){window.CakeMotion.set(value);return;}try{localStorage.setItem(MOTION_KEY,value);}catch{}document.documentElement.dataset.cakeMotion=value;document.documentElement.classList.toggle("cake-motion-enabled",moving());};
   const settingsButton=document.createElement("button");settingsButton.type="button";settingsButton.className="cake-settings-button";settingsButton.setAttribute("aria-label","Accessibility settings");settingsButton.setAttribute("aria-haspopup","dialog");
   settingsButton.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16v8H4z"/><path d="M4 15.5c1.3 1 2.7 1 4 0s2.7-1 4 0 2.7 1 4 0 2.7-1 4 0"/><path d="M12 12V8.5"/><path d="M12 4.2c.9 1 1 2 0 2.8-1-.8-.9-1.8 0-2.8z"/></svg>';

@@ -24,6 +24,7 @@
     if (id === 'none' || group === 'sizes') return metadata();
     if (group === 'cakes') return metadata(['Milk','Eggs','Wheat',...(['carrot','pistachio'].includes(id) ? ['Tree nuts'] : [])]);
     if (group === 'icings') return metadata(['Milk']);
+    if (/cookie/i.test(id)) return metadata(['Wheat','Milk','Soy']);
     if (/almond|walnut/i.test(id)) return metadata(['Tree nuts']);
     if (/peanut/i.test(id)) return metadata(['Peanuts','Milk']);
     if (/chocolate|candy|caramel/i.test(id)) return metadata(['Milk','Soy']);

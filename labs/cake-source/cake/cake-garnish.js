@@ -7,25 +7,124 @@
   const COLUMN_WIDTH = 540; // .home-screen's width
   const SLICE_VISIBLE = .3, SLICE_FALLBACK_RATIO = .77;
   const sliceHeight = strip => Math.max(60, strip / SLICE_VISIBLE);
+  let homeToppings;
+  let homeVariation = 0;
+  function setHomeToppings([first = 'none', second = 'none']) {
+    homeToppings = { topperA: first, topperB: second, topperAScale: 1, topperBScale: 1, topperPattern: 'cluster' };
+    homeVariation++;
+  }
+  function rollHomeToppings() {
+    const choices = Object.entries(window.CakeToppingVisuals)
+      .filter(([, visual]) => !visual.homeHidden && (visual.sliceImage || visual.cutFace))
+      .map(([id]) => id);
+    const first = choices.splice(Math.floor(Math.random() * choices.length), 1)[0];
+    const second = choices.length && Math.random() < .8 ? choices[Math.floor(Math.random() * choices.length)] : 'none';
+    setHomeToppings([first, second]);
+  }
   async function decode(name, url) {
     const img = new Image(); img.src = url; await img.decode();
-    const c = document.createElement('canvas'); c.width = isCloseUp() ? Math.min(1280, img.width) : 512; c.height = Math.round(img.height / img.width * c.width);
-    const ctx = c.getContext('2d', {willReadFrequently:true}); ctx.drawImage(img,0,0,c.width,c.height);
+    const width = isCloseUp() ? Math.min(1280, img.width) : 512;
+    const height = Math.round(img.height / img.width * width);
+    const c = document.createElement('canvas');
+    c.width = width;
+    c.height = height;
+    const ctx = c.getContext('2d', {willReadFrequently:true});
+    ctx.drawImage(img, 0, 0, width, height);
     const d = ctx.getImageData(0,0,c.width,c.height); let x0=c.width,y0=c.height,x1=0,y1=0,opaque=0,transparent=0,partial=0,edgeDark=0,darkMaxAlpha=0;
     for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){const i=(y*c.width+x)*4,a=d.data[i+3];if(a>32){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}if(a===0)transparent++;else if(a===255)opaque++;else {partial++;if(Math.max(d.data[i],d.data[i+1],d.data[i+2])<20){edgeDark++;darkMaxAlpha=Math.max(darkMaxAlpha,a);}}}
     stats[name]={width:img.width,height:img.height,transparentFraction:transparent/(c.width*c.height),partialPixels:partial,partialDarkPixels:edgeDark,darkMaxAlpha,corners:[0,c.width-1,(c.height-1)*c.width,c.width*c.height-1].map(i=>d.data[i*4+3]),bounds:{x0,y0,x1,y1}};
     assets[name]={canvas:c,data:d,bounds:{x0,y0,x1,y1}};
+    if (atlasRows[name]) unpackAtlas(name, c, d, atlasRows[name]);
   }
   const assetPaths=Object.fromEntries(Object.entries(window.CakeToppingVisuals).map(([id,v])=>[id==='strawberry'?'berry':id,'assets/images/'+(isCloseUp()&&v.sliceImage||v.image)]));
+  const atlasRows = { 'candyCoatedChocolate:atlas':2, 'almondPieces:atlas':3, 'walnutPieces:atlas':2, 'chocolateChips:atlas':2 };
+  Object.assign(assetPaths, {
+    'candyCoatedChocolate:atlas':'assets/images/toppers/candy-cut-variants-v1.webp',
+    'almondPieces:atlas':'assets/images/toppers/almonds-cut-variants-v1.webp',
+    'walnutPieces:atlas':'assets/images/toppers/nuts-cut-variants-v1.webp',
+    'chocolateChips:atlas':'assets/images/toppers/chips-cut-variants-v1.webp'
+  });
+  const variantKeys = {};
+  function unpackAtlas(name, canvas, image, rows) {
+    const cellWidth = canvas.width / 4, cellHeight = canvas.height / rows;
+    const parts = [];
+    for (let index = 0; index < rows * 4; index++) {
+      const left = index % 4 * cellWidth, top = Math.floor(index / 4) * cellHeight;
+      const bounds = { x0:left + cellWidth, y0:top + cellHeight, x1:left, y1:top };
+      for (let y = top; y < top + cellHeight; y++) for (let x = left; x < left + cellWidth; x++) {
+        if (image.data[(y * canvas.width + x) * 4 + 3] < 64) continue;
+        bounds.x0 = Math.min(bounds.x0, x); bounds.y0 = Math.min(bounds.y0, y);
+        bounds.x1 = Math.max(bounds.x1, x); bounds.y1 = Math.max(bounds.y1, y);
+      }
+      if (bounds.x1 > bounds.x0 && bounds.y1 > bounds.y0) parts.push(bounds);
+    }
+    const tallest = Math.max(...parts.map(bounds => bounds.y1 - bounds.y0 + 1));
+    variantKeys[name.slice(0, -6)] = parts.map((bounds, index) => {
+      const key = `${name}:${index}`;
+      assets[key] = { canvas, bounds, relativeHeight:(bounds.y1 - bounds.y0 + 1) / tallest };
+      return key;
+    });
+  }
+  const assetName = id => id === 'strawberry' ? 'berry' : id;
+  function chooseAsset(id, index) {
+    const keys = variantKeys[id];
+    return keys?.[(homeVariation + index * (keys.length === 12 ? 5 : 3)) % keys.length] || assetName(id);
+  }
   function ensureAssets(){
-    const selection=resolvedDecorations(),names=['berry','rosette',selection.topperA,selection.topperB].filter(name=>assetPaths[name]&&!window.CAKE_MATERIAL_CATALOG?.byId[name]);
+    const selection = resolvedDecorations();
+    const ids = homeToppings ? [selection.topperA, selection.topperB] : ['strawberry', 'rosette', selection.topperA, selection.topperB];
+    const names = ids.filter(id => hasSliceAsset(id) && !(homeToppings && id === 'rainbowSprinkles')).map(id =>
+      homeToppings && atlasRows[`${id}:atlas`] ? `${id}:atlas` : assetName(id));
     return Promise.all([...new Set(names)].map(name=>{
       if(!assetPromises[name])assetPromises[name]=decode(name,assetPaths[name]).catch(error=>{delete assetPromises[name];throw error;});
       return assetPromises[name];
     })).then(()=>{status.cacheEntries=Object.keys(assets).length;});
   }
   const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+  const aspect = bounds => bounds ? (bounds.x1 - bounds.x0 + 1) / (bounds.y1 - bounds.y0 + 1) : 1.3;
+  function clusterSlots(solo, hasSpread) {
+    const rank = slot => window.CakeToppingVisuals[slot.id].clusterRank ?? Infinity;
+    if (solo.length === 1 && hasSpread && rank(solo[0]) < Infinity) return Array(3).fill(solo[0]);
+    if (solo.length !== 2 || solo.every(slot => rank(slot) === Infinity)) return solo;
+    const [outer, center] = solo.toSorted((a, b) => rank(a) - rank(b));
+    return rank(center) === Infinity ? [outer, center, outer] : [outer, center, center, center, outer];
+  }
+  function homeLayout(slots, visibleWidth, centerShift) {
+    const strip = parseFloat(getComputedStyle(document.querySelector('.frosting-band-one')).top) || 90;
+    const referenceHeight = strip * 2.35;
+    const solo = slots.filter(slot => !window.CakeToppingVisuals[slot.id].sliceSpread);
+    for (const slot of slots) {
+      const visual = window.CakeToppingVisuals[slot.id];
+      slot.spread = Boolean(visual.sliceSpread);
+      slot.height = referenceHeight * (visual.sliceScale ?? 1);
+      slot.width = slot.spread ? visibleWidth : slot.height * aspect(assets[assetName(slot.id)]?.bounds);
+      slot.center = centerShift;
+      slot.factor = 1;
+    }
+    const cluster = clusterSlots(solo, slots.some(slot => slot.spread)).map((slot, index) => {
+      const assetKey = chooseAsset(slot.id, index);
+      const asset = assets[assetKey];
+      const size = window.CakeToppingVisuals[slot.id].clusterRank ? [1, .86, 1.02, .91, .94][index % 5] : 1;
+      const height = slot.height * size * (asset?.relativeHeight ?? 1);
+      return { slot, assetKey, width: height * aspect(asset?.bounds) };
+    });
+    const gap = 5, gaps = gap * Math.max(0, cluster.length - 1);
+    const naturalWidth = cluster.reduce((sum, piece) => sum + piece.width, 0);
+    const fit = naturalWidth ? Math.min(1, (Math.min(COLUMN_WIDTH, visibleWidth) - gaps) / naturalWidth) : 1;
+    const total = naturalWidth * fit + gaps;
+    let cursor = centerShift - total / 2;
+    for (const piece of cluster) {
+      piece.width *= fit;
+      piece.center = cursor + piece.width / 2;
+      cursor += piece.width + gap;
+    }
+    return { slots, cluster, total: slots.some(slot => slot.spread) ? visibleWidth : total, fit, pattern:'cluster', visibleWidth, centerShift };
+  }
+  function hasSliceAsset(id) {
+    return Boolean(window.CakeToppingVisuals[id] && (homeToppings || !window.CAKE_MATERIAL_CATALOG?.byId[id]));
+  }
   function resolvedDecorations() {
+    if (homeToppings) return homeToppings;
     const d = storedState.decorations || {};
     const result = window.CakeDecorationSettings?.resolve ? CakeDecorationSettings.resolve(d) : d.topper === 'strawberryRosette' || !d.topper ? { topperA: 'strawberry', topperB: 'rosette', topperAScale: d.topperScale || 1, topperBScale: d.topperScale || 1, topperPattern: 'cluster' }
       : { topperA: d.topper, topperB: 'none', topperAScale: d.topperScale || 1, topperBScale: 1, topperPattern: 'cluster' };
@@ -36,12 +135,14 @@
   function layout() {
     const d = resolvedDecorations(), slots = [{ slot: 'A', id: d.topperA, scale: d.topperAScale }, { slot: 'B', id: d.topperB, scale: d.topperBScale }]
       .filter(item => item.id && item.id !== 'none');
+    if (homeToppings) slots.forEach(slot => { slot.knifeCut = true; });
     const editor=document.querySelector('#desktop-editor'),editorBox=editor?.getBoundingClientRect();
     const editorVisible=editorBox && editorBox.width>40 && editorBox.left>innerWidth*.4 && editorBox.left<innerWidth-20 && getComputedStyle(editor).visibility!=='hidden' && getComputedStyle(editor).display!=='none';
     const visibleWidth=editorVisible?editorBox.left:innerWidth,centerShift=(visibleWidth-innerWidth)/2;
+    if (homeToppings) return homeLayout(slots, visibleWidth, centerShift);
     const gap = d.topperPattern === 'line' ? 28 : isCloseUp() ? 2 : 8;
     const nominal = slots.map(item => {
-      const material = window.CAKE_MATERIAL_CATALOG?.byId[item.id];
+      const material = item.knifeCut ? null : window.CAKE_MATERIAL_CATALOG?.byId[item.id];
       const width = material ? window.CAKE_MATERIAL_CATALOG.topperNominalWidth(material,d.candyColors?.length||3)
         : item.id==='fondantRibbon'?180:108;
       if (!material && isCloseUp()) {
@@ -140,28 +241,133 @@
       return n?sum.map(v=>v/n):null;
     }catch{return null;}
   }
-  // Cut-in-half toppings, cropped by the top of the screen. Piped icing is the same cream as the layer
-  // below it, so its cut face runs straight into that layer; fruit sits in a shallow dent.
+  function seatSlice(pixels, width, height, scene, slice) {
+    const { ctx, geometry, seatField, dpr, strip } = scene;
+    const { left, top, depth } = slice;
+    const y0 = Math.round(top * dpr);
+    const x0 = Math.round(left * dpr);
+    for (let x = 0; x < width; x++) {
+      let base = height - 1;
+      while (base >= 0 && pixels[(base * width + x) * 4 + 3] < 48) base--;
+      if (base < 0) continue;
+      const column = Math.floor((x0 + x) / dpr);
+      if (column < 0 || column >= seatField.length) continue;
+      const edge = geometry.topAt(column);
+      const overlap = (y0 + base + .5) / dpr - strip - edge;
+      if (overlap <= -.65) continue;
+      const indentation = clamp(overlap - .65, 0, depth * .53);
+      seatField[column] = Math.max(seatField[column], indentation);
+      const front = (strip + edge + indentation) * dpr - y0;
+      for (let y = Math.max(0, Math.floor(front)); y < height; y++) {
+        pixels[(y * width + x) * 4 + 3] *= clamp(front - y + .7, 0, 1);
+      }
+      const shade = clamp(.06 + indentation * .019, .06, .23);
+      ctx.fillStyle = `rgb(41 21 16 / ${shade})`;
+      ctx.fillRect(x0 + x, y0 + front + .6 * dpr, 1, (1 + indentation * .24) * dpr);
+    }
+  }
+
+  function slicePlacements(arrangement) {
+    const { slots, cluster, visibleWidth, centerShift } = arrangement;
+    const spreads = slots.filter(slot => slot.spread && slot.id !== 'rainbowSprinkles');
+    const solid = cluster || slots.map(slot => ({ slot, assetKey:assetName(slot.id), width:slot.width, center:slot.center }));
+    const placements = [];
+    if (spreads.length) {
+      let cursor = centerShift - visibleWidth / 2 - 5;
+      for (let index = 0; cursor < centerShift + visibleWidth / 2; index++) {
+        const slot = spreads[index % spreads.length];
+        const step = Math.floor(index / spreads.length);
+        const assetKey = chooseAsset(slot.id, step);
+        const asset = assets[assetKey];
+        const bounds = asset.bounds;
+        const variation = [.86, 1.07, .75, 1.12, .94][step % 5];
+        const height = slot.height * variation * (asset.relativeHeight ?? 1);
+        const width = height * aspect(bounds);
+        const center = cursor + width / 2;
+        if (!solid.some(piece => Math.abs(center - piece.center) < piece.width * .38)) {
+          placements.push({ slot, asset, assetKey, bounds, width, center, mirror:step % 3 === 1 });
+        }
+        cursor += width + [3, 10, 2, 8, 5][index % 5];
+      }
+    }
+    for (const [index, { slot, assetKey, width, center }] of solid.entries()) {
+      if (!hasSliceAsset(slot.id)) continue;
+      const asset = assets[assetKey];
+      if (asset) placements.push({ slot, asset, assetKey, bounds:asset.bounds, width, center, mirror:index % 2 === 1 });
+    }
+    return placements;
+  }
+
+  const sprinkleColors = ['#e84a38', '#f2bb28', '#38a66b', '#3197d0', '#e864a1', '#fff0d9', '#ed7530'];
+  function drawJimmie(ctx, x, y, length, thickness, angle, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.lineCap = 'round';
+    const stroke = (height, weight, shade) => {
+      ctx.lineWidth = weight;
+      ctx.strokeStyle = shade;
+      ctx.beginPath();
+      ctx.moveTo(-length / 2, height);
+      ctx.lineTo(length / 2, height);
+      ctx.stroke();
+    };
+    stroke(.55, thickness + .45, 'rgb(42 20 19 / .28)');
+    stroke(0, thickness, color);
+    stroke(-thickness * .22, thickness * .26, 'rgb(255 255 255 / .36)');
+    ctx.restore();
+  }
+  function renderSprinkles(scene, arrangement, placements, slot) {
+    const { ctx, dpr, strip, geometry } = scene;
+    const { centerShift, visibleWidth } = arrangement;
+    const pieces = [];
+    const length = clamp((strip - 6) * .1, 5, 12);
+    const left = centerShift - visibleWidth / 2;
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    for (let i = 0, start = left + 1; start < left + visibleWidth; i++, start += length * [.74, 1.24, .91, 1.7, .82][i % 5]) {
+      const center = start + (i % 4) * .65;
+      if (placements.some(piece => Math.abs(center - piece.center) < piece.width * (piece.slot.spread ? .24 : .44))) continue;
+      const x = geometry.width / 2 + center;
+      const edge = strip + geometry.topAt(x);
+      const front = i % 11 === 4;
+      const y = edge + (front ? 4 + i % 8 : -.65 - (i % 3) * .38);
+      const span = length * [.82, 1.13, .94, .7][i % 4];
+      drawJimmie(ctx, x, y, span, clamp(length * .25, 1.4, 3.2), front ? .85 - (i % 5) * .3 : (i % 9 - 4) * .135, sprinkleColors[(i * 5 + Math.floor(i / 7)) % 7]);
+      pieces.push({ center, width:span, height:length * .25, front });
+    }
+    ctx.restore();
+    return { name:slot.id, slot:slot.slot, width:visibleWidth, height:length, depth:0, pieces };
+  }
+
+  // Icing cut faces blend into the layer below. Solid toppings interrupt its edge
+  // and the frosting in front hides the part that's pressed into it.
   function renderSlices(token) {
     const band=document.querySelector('.frosting-band-one');
     band.querySelector('.garnish-seat-canvas')?.remove();
-    const source=band.querySelector('.icing-contact-canvas[data-garnish-hidden]');
+    const source=band.querySelector('.icing-contact-canvas');
     source?.style.removeProperty('visibility');source?.removeAttribute('data-garnish-hidden');
     const geometry=CakeContactRenderer.edgeGeometry(band),arrangement=layout(),strip=Math.ceil(geometry.box.top>0?parseFloat(getComputedStyle(band).top):0)+6;
-    const below=64,dpr=Math.min(2,devicePixelRatio||1),icing=rgb(getComputedStyle(document.documentElement).getPropertyValue('--icing')),reports=[];
+    const below=64,dpr=Math.min(2,devicePixelRatio||1),icing=rgb(getComputedStyle(document.documentElement).getPropertyValue('--icing')),reports=new Map();
+    const seatField = new Float32Array(geometry.width);
     const canvas=document.createElement('canvas');canvas.className='cake-garnish-canvas';canvas.dataset.garnishGeneration=String(token);
     canvas.width=Math.round(geometry.width*dpr);canvas.height=Math.round((strip+below)*dpr);
     canvas.style.cssText=`left:0;top:-${strip}px;width:${geometry.width}px;height:${strip+below}px`;
     const ctx=canvas.getContext('2d');ctx.imageSmoothingQuality='high';
-    for(const slot of arrangement.slots){
+    const scene = { ctx, geometry, seatField, dpr, strip };
+    const placements = slicePlacements(arrangement);
+    const sprinkles = homeToppings && arrangement.slots.find(slot=>slot.id==='rainbowSprinkles');
+    if (sprinkles) reports.set(sprinkles.id, renderSprinkles(scene, arrangement, placements, sprinkles));
+    for (const { slot, asset, assetKey, bounds: b, width, center, mirror } of placements) {
       const profile=window.CakeToppingVisuals[slot.id];
-      if(!profile||window.CAKE_MATERIAL_CATALOG?.byId[slot.id])continue;
-      const asset=assets[slot.id==='strawberry'?'berry':slot.id];if(!asset)continue;
-      const b=asset.bounds,bw=b.x1-b.x0+1,bh=b.y1-b.y0+1,width=slot.width,height=width*bh/bw,left=geometry.width/2+slot.center-width/2;
-      const edge=geometry.topAt(left+width/2),depth=height*(profile.icing?.07:.045),bottom=strip+edge+depth,top=bottom-height;
+      const bw=b.x1-b.x0+1,bh=b.y1-b.y0+1,height=width*bh/bw,left=geometry.width/2+center-width/2;
+      const edge = geometry.topAt(left + width / 2);
+      const depth = profile.icing ? Math.min(16, height * .07) : Math.min(height * .18, Math.max(1, (strip - 6) * profile.sliceSeat));
+      const bottom = strip + edge + depth, top = bottom - height;
       const firstRow=Math.max(0,Math.floor(-top)),rows=Math.ceil(height)-firstRow;if(rows<=0)continue;
       const piece=document.createElement('canvas');piece.width=Math.max(1,Math.round(width*dpr));piece.height=Math.max(1,Math.round(rows*dpr));
       const pc=piece.getContext('2d',{willReadFrequently:true});pc.imageSmoothingQuality='high';
+      if (mirror) { pc.translate(piece.width, 0); pc.scale(-1, 1); }
       pc.drawImage(asset.canvas,b.x0,b.y0+firstRow/height*bh,bw,rows/height*bh,0,0,piece.width,piece.height);
       const image=pc.getImageData(0,0,piece.width,piece.height),px=image.data,w=piece.width,h=piece.height;
       if(profile.icing){
@@ -177,27 +383,27 @@
             px[i+3]*=soft;
           }
         }
-      }else{
-        // The icing dries to a thin, uneven line where the fruit presses into it.
-        const lip=Math.max(2,3*dpr);
-        for(let x=0;x<w;x++){
-          let last=-1;for(let y=h-1;y>=0;y--)if(px[(y*w+x)*4+3]>24){last=y;break;}
-          const rise=lip*(1+.5*Math.sin(x/(19*dpr))+.4*Math.sin(x/(7*dpr)+1.7));
-          for(let y=Math.max(0,Math.floor(last-rise-dpr*2));y<=last;y++){const i=(y*w+x)*4+3;px[i]*=clamp((last-rise-y)/(dpr*2)+1,0,1);}
-        }
-      }
+      } else seatSlice(px, w, h, scene, { left, top: top + firstRow, depth });
       pc.putImageData(image,0,0);ctx.drawImage(piece,Math.round(left*dpr),Math.round((top+firstRow)*dpr));
-      reports.push({name:slot.id,slot:slot.slot,depth,width,height,visible:Math.min(1,(strip+edge)/height),center:geometry.toViewport(left+width/2,edge)});
+      if (!reports.has(slot.id)) reports.set(slot.id, { name:slot.id, slot:slot.slot, depth, width:slot.width, height, visible:Math.min(1,(strip+edge)/height), center:geometry.toViewport(geometry.width/2+slot.center,edge), pieces:[] });
+      reports.get(slot.id).pieces.push({ center, width, height, assetKey });
     }
     if(token!==generation){status.discarded++;return null;}
     document.querySelector('.top-garnish').hidden=true;
     band.querySelector('.cake-garnish-canvas')?.remove();band.querySelector('.garnish-charcoal')?.remove();
+    const seatedSource = CakeContactRenderer.createSeatedSurface(band, seatField, 'garnish-seat-canvas');
+    if (seatedSource && source) {
+      source.style.visibility = 'hidden';
+      source.dataset.garnishHidden = 'true';
+      band.append(seatedSource);
+    }
+    const seatedGeometry = seatedSource ? CakeContactRenderer.edgeGeometry(band) : geometry;
     const backdrop=document.createElement('div'),backHeight=innerHeight*2,points=[];
-    for(let x=0;x<geometry.width;x+=8)points.push(`${x}px ${backHeight+geometry.topAt(x)}px`);
+    for(let x=0;x<geometry.width;x+=8)points.push(`${x}px ${backHeight+seatedGeometry.topAt(x)}px`);
     backdrop.className='garnish-charcoal';backdrop.dataset.garnishGeneration=String(token);
     backdrop.style.cssText=`top:${-backHeight}px;height:${backHeight+28}px;clip-path:polygon(0 0,100% 0,100% ${backHeight}px,${points.reverse().join(',')})`;
     band.prepend(backdrop);band.append(canvas);
-    return {seated:true,closeUp:true,layout:arrangement,reports,icing,scrollWidth:document.documentElement.scrollWidth};
+    return {seated:true,closeUp:true,layout:arrangement,reports:arrangement.slots.map(slot=>reports.get(slot.id)).filter(Boolean),icing,scrollWidth:document.documentElement.scrollWidth};
   }
   async function render({seated=true}={}){
     const token=++generation;await ensureAssets();await CakeContactRenderer.whenIdle();if(token!==generation){status.discarded++;return null;}
@@ -274,6 +480,6 @@
   function cancel(){generation++;status.requested++;status.completed=status.requested;activeKey=null;}
   function dispose(){cancel();document.querySelector('.cake-garnish-canvas')?.remove();document.querySelector('.garnish-charcoal')?.remove();document.querySelector('.garnish-seat-canvas')?.remove();document.querySelector('.icing-contact-canvas[data-garnish-hidden]')?.style.removeProperty('visibility');document.querySelector('.icing-contact-canvas[data-garnish-hidden]')?.removeAttribute('data-garnish-hidden');document.querySelector('.top-garnish').hidden=false;}
   async function whenIdle(){let pending;do{pending=activePromise;await pending;}while(pending!==activePromise);return status.last;}
-  window.CakeGarnishRenderer={request,whenIdle,status,cancel,dispose,stats,layout};
+  window.CakeGarnishRenderer={request,whenIdle,status,cancel,dispose,stats,layout,rollHomeToppings,setHomeToppings};
   addEventListener('pagehide',dispose);
 })();

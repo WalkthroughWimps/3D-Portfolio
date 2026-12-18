@@ -20,7 +20,7 @@
 @media (max-width:360px) { .hero-copy { top:3.6rem; left:1.2rem; width:75%; }.featured-cake { right:1rem; width:62vw; height:25svh; }.site-footer { font-size:.55rem; }.editor { right:.75rem; bottom:.75rem; }.editor-bauble { width:3rem; height:3rem; }.editor-options button { width:2.8rem; height:2.8rem; } }
 
 /* Layer rules: cake fields stay thick; frosting is thin, soft, and always overflows the viewport. */
-body { background-color:var(--cake-tint); background-image:var(--cake-texture); background-size:var(--cake-texture-size,cover); background-repeat:var(--cake-texture-repeat,no-repeat); background-position:var(--cake-texture-position,center center); background-attachment:var(--cake-texture-attachment,fixed); background-blend-mode:var(--cake-texture-blend,luminosity); }
+body, body[data-mode="public"] .home-cake-art { background-color:var(--cake-tint); background-image:var(--cake-texture); background-size:var(--cake-texture-size,cover); background-repeat:var(--cake-texture-repeat,no-repeat); background-position:var(--cake-texture-position,center center); background-attachment:var(--cake-texture-attachment,fixed); background-blend-mode:var(--cake-texture-blend,luminosity); }
 .hero-title { position:absolute; z-index:1; top:17svh; left:clamp(1.2rem,8vw,3rem); right:1rem; }.hero-description { position:absolute; z-index:1; top:56.5svh; left:clamp(1.2rem,8vw,3rem); right:clamp(1.2rem,8vw,3rem); }.hero-title .eyebrow { margin-bottom:.4rem; }.hero-title h1 { white-space:nowrap; margin:0; font-size:clamp(2.65rem,11.2vw,4rem); }.hero-description .intro { max-width:22rem; margin:0; }.page-links { position:absolute; z-index:1; top:69svh; right:1.1rem; left:1.1rem; display:flex; flex-wrap:wrap; gap:.55rem; }.page-links a,.page-links button { border:1px solid rgb(255 244 223/.7); border-radius:999px; background:rgb(87 5 20/.3); color:#fff4df; padding:.62rem .82rem; font:500 .68rem var(--body-font); letter-spacing:.04em; text-decoration:none; }.site-footer { bottom:1rem; }.featured-cake { display:none; }
 
 /* Independent transparent toppers; the renderer seats them in the first icing band. */
@@ -28,6 +28,26 @@ body { background-color:var(--cake-tint); background-image:var(--cake-texture); 
 :root[data-topper-material]:not([data-topper-material="strawberryRosette"]) .static-toppers { visibility:hidden; }
 /* The home close-up draws its own giant cut toppings; never flash the small whole ones first. */
 body:not([data-mode="preview"]) .static-toppers { display:none; }
+.home-cake-art { display:contents; }
+body[data-mode="public"] .home-cake-art { display:block; position:fixed; inset:0; z-index:0; overflow:hidden; pointer-events:none; }
+html.cake-plain-bg body[data-mode="public"] .home-cake-art { background-image:none; }
+.cake-sponge-crop { display:none; }
+.home-topping-picker { position:fixed; z-index:13; right:0; left:0; bottom:calc(4.55rem + env(safe-area-inset-bottom)); width:min(calc(100% - 1rem),35rem); margin-inline:auto; pointer-events:none; color:#46232c; }
+.home-topping-picker summary { list-style:none; display:grid; place-items:center; width:max-content; min-height:44px; margin-left:auto; padding:.35rem .8rem; border:1px solid #74283e55; border-radius:999px; background:#fff8ef; color:#6d2034; box-shadow:0 5px 15px rgb(35 18 22/.2); font-size:.76rem; font-weight:700; cursor:pointer; pointer-events:auto; }
+.home-topping-picker summary::-webkit-details-marker { display:none; }
+.home-topping-panel { position:absolute; inset:auto 0 calc(100% + .4rem); max-height:36dvh; overflow:auto; padding:.7rem; border:1px solid #74283e55; border-radius:1rem; background:#fff8ef; box-shadow:0 10px 24px rgb(35 18 22/.24); pointer-events:auto; overscroll-behavior:contain; }
+.home-topping-panel p { margin:0 0 .55rem; font-size:.75rem; }
+.home-topping-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(5.2rem,1fr)); gap:.35rem; }
+.home-topping-options button { display:grid; grid-template-rows:2rem auto; align-items:center; justify-items:center; gap:.2rem; min-width:0; min-height:3.6rem; padding:.25rem .2rem; border:1px solid #a66e7b65; border-radius:.55rem; background:#fffdf9; color:#512630; font:650 .68rem/1.15 var(--body-font); cursor:pointer; }
+.home-topping-options button[aria-pressed="true"] { border-color:#782641; background:#f8d9e3; box-shadow:inset 0 0 0 1px #782641; }
+.home-topping-options :disabled { opacity:.6; cursor:wait; }
+.home-topping-options img { width:100%; height:2rem; object-fit:contain; }
+@media (max-height:510px) { .home-topping-picker { bottom:calc(3.7rem + env(safe-area-inset-bottom)); } }
+body[data-mode="public"] .cake-sponge-crop { display:block; position:fixed; inset:0 0 auto; height:22.5svh; background:#1c1c1c; pointer-events:none; }
+@media (scripting: enabled) {
+  body[data-mode="public"] .home-cake-art { --cake-grey-filter:grayscale(1) contrast(.65) brightness(1.16); }
+  body[data-mode="public"] :is(.home-cake-art, .home-cake-snapshot)[data-dimmed] { filter:var(--cake-grey-filter); }
+}
 
 .hero-title,.hero-description { left:clamp(1.25rem,8vw,3rem); right:clamp(1.25rem,8vw,3rem); display:grid; align-content:center; }.hero-title { top:11.5svh; height:22svh; }.hero-title .eyebrow { position:relative; z-index:2; margin:0 0 .18rem; font-size:clamp(.72rem,2.7vw,.92rem); }.hero-title h1 { position:relative; z-index:1; font-size:clamp(3.15rem,13.3vw,5rem); line-height:.98; }.hero-description { top:66svh; height:18.5svh; }.hero-description .intro { max-width:100%; margin:0; font-size:clamp(1.05rem,4.7vw,1.35rem); line-height:1.42; }
 

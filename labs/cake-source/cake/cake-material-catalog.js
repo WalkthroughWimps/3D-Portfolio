@@ -632,13 +632,23 @@
     coefficients: { weight: .54, contactArea: .42, icingFirmness: .72, seatFractionRange: [.08, .2], maxCutDisplacementPx: 2.5, burialStrength: 1, rimWidthPx: 3 },
     roles: { topper: [], filling: [] }
   });
+  entries.push({
+    id: 'cookieCrumble', label: 'Cookies & cream crumble',
+    description: 'Dark chocolate cookie crumbs and chunks with tiny cream-filling bits.',
+    selectorDescriptions: { topper: 'Cookie crumbs scattered on the icing.', filling: 'Cookie chunks through the cake.' },
+    rendererKind: 'alpha-bottom', topperHeightPx: 48,
+    assets: {}, topper: [], filling: [],
+    coefficients: { weight: .54, contactArea: .42, icingFirmness: .72, seatFractionRange: [.08, .2], maxCutDisplacementPx: 2.5, burialStrength: 1, rimWidthPx: 3 },
+    roles: { topper: [], filling: [] }
+  });
   const frontalTopper = {
     candyCoatedChocolate: ['cutRed', [-66, -23, 23, 66], [25, 28, 24, 27]],
     almondPieces: ['cutA', [-47, -11, 37], [43, 31, 27]],
     walnutPieces: ['cutA', [-48, 1, 43], [49, 31, 25]],
     caramelNutChocolate: ['cut', [-49, 2, 44], [47, 35, 27]],
     peanutButterCup: ['cutFace', [-49, 2, 43], [46, 35, 28]],
-    chocolateChips: ['cutA', [-40, 0, 39], [30, 23, 25]]
+    chocolateChips: ['cutA', [-40, 0, 39], [30, 23, 25]],
+    cookieCrumble: ['cutA', [-40, 0, 39], [28, 21, 24]]
   };
   const cutFaceVariants = {
   "candyCoatedChocolate": {
@@ -691,6 +701,10 @@
     "cutG": "phase12-peanut-butter-cut-g.webp",
     "cutH": "phase12-peanut-butter-cut-h.webp"
   },
+  "cookieCrumble": {
+    "cutA": "materials/cookie-crumble-piece-v1.webp",
+    "cutB": "materials/cookie-crumble-piece-v2.webp"
+  },
   "chocolateChips": {
     "cutA": "phase12-chocolate-chip-cut-a.webp",
     "cutB": "phase12-chocolate-chip-cut-b.webp",
@@ -718,6 +732,7 @@
     candyCoatedChocolate: { baseWidth: 34, sizeRange: [.85, 1.15], angleRange: [-170, 170], topperAngleRange: [-20, 20] },
     caramelNutChocolate: { baseWidth: 48, sizeRange: [.6, 1.35], angleRange: [-170, 170], topperAngleRange: [-25, 25] },
     peanutButterCup: { baseWidth: 48, sizeRange: [.6, 1.35], angleRange: [-170, 170], topperAngleRange: [-25, 25] },
+    cookieCrumble: { baseWidth: 28, sizeRange: [.5, 1.3], angleRange: [-170, 170], topperAngleRange: [-28, 28] },
     chocolateChips: { baseWidth: 34, sizeRange: [.6, 1.35], angleRange: [-170, 170], topperAngleRange: [-28, 28] }
   };
   entries.forEach(item => {

@@ -18,7 +18,7 @@ window.createCakeOrderFlow=function(form,config){
   function choose(id){
     const p=tier?'bottom-':'',control=$(p+({cake:'flavor',icing:'icing',toppings:'topperA',fillings:'filling'}[category]));
     if(config.isRetry()||control?.disabled)return;
-    if(category==='cake'||category==='icing'){control.value=id;form.dispatchEvent(new Event('change',{bubbles:true}));}
+    if(category==='cake'||category==='icing'){control.value=control.value===id?'':id;form.dispatchEvent(new Event('change',{bubbles:true}));}
     else config.builder.selectIngredient(category,id,tier);
     limitStatus.hidden=true;
   }

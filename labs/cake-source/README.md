@@ -1,6 +1,8 @@
 # Cake Labs snapshot
 
-This directory is a generated public distribution snapshot from the Cake repository's `dist-labs` package. Refreshed 2026-10-25; contains 145 public files under `cake/`. The authoritative source remains https://github.com/WalkthroughWimps/cake.
+This directory contains the generated public distribution from Cake source commit `6a7080d34505f6014ea262ac3872525410a611c2`. The public `cake/` tree contains 162 files. The authoritative source remains https://github.com/WalkthroughWimps/cake.
+
+This snapshot includes the Home topping picker and knife-cut toppings, ingredient deselection, the dark chocolate truffle and cookies-and-cream crumble, and five new Gallery sample photos.
 
 This release adds four complete ingredient carousel slides, measured floating huddles, the four-section cake builder with neutral preview and tier controls, native quantity pickers, compact whole-order review, and shared motion settings. The public Labs adapter stores samples in the visitor's browser, allows normal date/time entry, allows ephemeral Deets test fields and discards contact/address/notes before saving, and stores only a generic allergy flag.
 

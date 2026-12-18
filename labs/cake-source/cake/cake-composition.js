@@ -2,9 +2,9 @@
 (function(scope){
   const textures={redVelvet:'red-velvet-cake-crumb-v2.webp',vanilla:'vanilla-cake-crumb-v2.webp',lemon:'lemon-cake-crumb-v2.webp',white:'white-cake-crumb-clean.webp',chocolate:'chocolate-cake-crumb-v1.webp',carrot:'carrot-cake-crumb-v1.webp',pistachio:'pistachio-cake-crumb-v1.webp'};
   const toppers=scope.CakeToppingVisuals;
-  const fills={chocolateChips:'phase12-chocolate-chip-cut-a.webp',almondPieces:'materials/almond-cut-a-v1.webp',walnutPieces:'materials/walnut-cut-a-v1.webp',candyCoatedChocolate:'materials/candy-coated-cut-red-v1.webp',caramelNutChocolate:'materials/caramel-nut-chocolate-cut-v1.webp',peanutButterCup:'materials/peanut-butter-cup-half-v1.webp'};
-  const centredToppers=new Set(['strawberry','rosette','pipedDollop','pipedRuffle','fondantDisc','fondantRibbon']);
-  const looseScale={walnutPieces:.93,almondPieces:.85,caramelNutChocolate:.9,peanutButterCup:.9,candyCoatedChocolate:.74,chocolateChips:.44,blueberries:.6,raspberries:.6,chocolateCurls:.65};
+  const fills={chocolateChips:'phase12-chocolate-chip-cut-a.webp',almondPieces:'materials/almond-cut-a-v1.webp',walnutPieces:'materials/walnut-cut-a-v1.webp',candyCoatedChocolate:'materials/candy-coated-cut-red-v1.webp',caramelNutChocolate:'materials/caramel-nut-chocolate-cut-v1.webp',peanutButterCup:'materials/peanut-butter-cup-half-v1.webp',cookieCrumble:'materials/cookie-crumble-piece-v1.webp'};
+  const centredToppers=new Set(['strawberry','rosette','pipedDollop','pipedRuffle','fondantDisc','chocolateTruffle','fondantRibbon']);
+  const looseScale={walnutPieces:.93,almondPieces:.85,caramelNutChocolate:.9,peanutButterCup:.9,candyCoatedChocolate:.74,chocolateChips:.44,cookieCrumble:.6,blueberries:.6,raspberries:.6,chocolateCurls:.65};
   const observers=new WeakMap();
   function seedOf(value){let hash=2166136261;for(const char of value){hash^=char.charCodeAt(0);hash=Math.imul(hash,16777619);}return hash>>>0;}
   function random(seed){let state=seed||1;return()=>{state+=0x6d2b79f5;let x=state;x=Math.imul(x^(x>>>15),x|1);x^=x+Math.imul(x^(x>>>7),x|61);return((x^(x>>>14))>>>0)/4294967296;};}
@@ -86,7 +86,7 @@
           img.src='/cake/assets/images/'+fills[base];row.append(img);
         }
       }
-      const toppingGroups=tier.toppers.map(t=>{const base=options.visuals?.toppers?.[t.id]?.base||t.id,mode=centredToppers.has(base)?'center':'loose',length=mode==='center'?t.quantity:base==='rainbowSprinkles'?Math.max(48,t.quantity*6):Math.max(14,t.quantity);return Array.from({length},()=>({id:t.id,mode,slot:Math.max(0,uiSlots?.[ti]?.toppers?.findIndex(entry=>entry?.id===t.id)??tier.toppers.indexOf(t))}));});const all=interleave(toppingGroups);row.dataset.topperSeed=tier.toppers.map(t=>t.id).join('|')+'|'+ti;
+      const toppingGroups=tier.toppers.map(t=>{const base=options.visuals?.toppers?.[t.id]?.base||t.id,mode=centredToppers.has(base)?'center':'loose',length=base==='strawberry'?3:mode==='center'?t.quantity:base==='rainbowSprinkles'?Math.max(48,t.quantity*6):base==='cookieCrumble'?Math.max(36,t.quantity*4):Math.max(14,t.quantity);return Array.from({length},()=>({id:t.id,mode,slot:Math.max(0,uiSlots?.[ti]?.toppers?.findIndex(entry=>entry?.id===t.id)??tier.toppers.indexOf(t))}));});const all=interleave(toppingGroups);row.dataset.topperSeed=tier.toppers.map(t=>t.id).join('|')+'|'+ti;
       for(const [index,{id,slot,mode}]of all.entries()){
         const base=options.visuals?.toppers?.[id]?.base||id,profile=toppers[base];if(!profile)continue;
         if(base==='rainbowSprinkles'){
