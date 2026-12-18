@@ -1,0 +1,84 @@
+/* Client notes for the slide mockup: sticky-note pins, a note card, a list panel. Styled to match slides.css. */
+.sn *{box-sizing:border-box}
+.sn{--sn-navy:#12205A;--sn-red:#D9222C;--sn-blue:#1746B0;--sn-yellow:#FFC41F;--sn-paper:#FFE98A;font-family:Outfit,system-ui,sans-serif;color:var(--sn-navy)}
+.sn button{font:600 13px Outfit,system-ui,sans-serif;color:var(--sn-navy);border:1.5px solid var(--sn-navy);background:#fff;border-radius:99px;padding:6px 12px;cursor:pointer}
+.sn button:disabled{opacity:.45;cursor:default}
+.sn button.go{background:var(--sn-navy);color:#fff}
+.sn button.quiet{border-color:transparent;background:none}
+.sn :focus-visible{outline:3px solid var(--sn-navy);outline-offset:2px}
+
+/* The two small buttons beside "Transitions" */
+#sn-dock{position:fixed;z-index:5;bottom:2.4vh;right:2.2vw;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 4.4vw)}
+#sn-dock button{padding:9px 14px;font-size:14px;box-shadow:0 4px 16px #12205a33}
+#sn-dock button[aria-pressed=true]{background:var(--sn-yellow);border-color:var(--sn-navy)}
+#sn-dock .count{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:99px;background:var(--sn-red);color:#fff;font-size:12px;line-height:20px;text-align:center}
+#sn-dock .count:empty{display:none}
+#sn-status{position:fixed;right:20px;bottom:calc(2.4vh + 52px);font-size:12px;color:#4a5375;background:#ffffffd9;border-radius:99px;padding:3px 9px;max-width:40vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sn-status.bad{color:#fff;background:var(--sn-red);cursor:pointer}
+#sn-status:empty{display:none}
+
+/* Note mode: a layer under the menu and dots that catches the click */
+#sn-catch{position:fixed;inset:0;z-index:2;cursor:crosshair;outline-offset:-6px}
+#sn-catch::after{content:"";position:absolute;inset:0;border:3px dashed #FFC41F;pointer-events:none}
+#sn-hint{position:fixed;z-index:5;left:50%;top:calc(2.2vh + max(6.4vh,44px) + 12px);transform:translateX(-50%);padding:8px 14px;border-radius:99px;background:var(--sn-yellow);color:var(--sn-navy);font:700 13px Outfit,system-ui,sans-serif;box-shadow:0 4px 16px #12205a33;pointer-events:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+
+/* Pins and sketches */
+#sn-pins{position:fixed;inset:0;z-index:4;pointer-events:none}
+#sn-pins svg.sk{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#sn-pins svg.sk path{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 1px #fff)}
+.sn-pin{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;padding:0!important;border:2px solid var(--sn-navy)!important;border-radius:50% 50% 50% 4px!important;background:var(--sn-paper)!important;color:var(--sn-navy);font:800 13px Outfit,system-ui,sans-serif!important;box-shadow:0 3px 10px #12205a55;pointer-events:auto;touch-action:none;transform:rotate(-8deg);transition:transform .15s}
+.sn-pin span{display:block;transform:rotate(8deg)}
+.sn-pin:hover,.sn-pin[aria-expanded=true]{transform:rotate(-8deg) scale(1.15)}
+.sn-pin.owner{background:#fff!important}
+.sn-pin.done{opacity:.55;background:#dfe3f1!important}
+.sn-pin.moving{cursor:grabbing}
+.sn-pin .dot{position:absolute;right:-5px;top:-5px;width:12px;height:12px;border-radius:50%;background:var(--sn-red);border:2px solid #fff}
+
+/* The note card */
+.sn-card{position:fixed;z-index:9;width:min(330px,calc(100vw - 20px));max-height:calc(100vh - 20px);overflow:auto;padding:12px 14px 12px;border-radius:6px 6px 18px 6px;background:var(--sn-paper);box-shadow:0 12px 40px #12205a66;overscroll-behavior:contain;font-size:14px}
+.sn-card header{display:flex;align-items:flex-start;gap:8px;margin-bottom:6px}
+.sn-card header div{flex:1;min-width:0}
+.sn-card header b{display:block;font-size:17px;letter-spacing:-.02em}
+.sn-card header small{font-size:12px;color:#4a4a2a}
+.sn-card .x{border:0!important;font-size:22px!important;padding:0 6px!important;background:none!important;line-height:1}
+.sn-card textarea,.sn-card input[type=text]{width:100%;font:500 15px/1.35 Outfit,system-ui,sans-serif;color:var(--sn-navy);border:1.5px solid #12205a55;border-radius:8px;background:#fffdf0;padding:8px}
+.sn-card textarea{min-height:92px;resize:vertical;display:block}
+.sn-card .row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.sn-card .row label{display:flex;align-items:center;gap:6px;font-size:13px}
+.sn-card .grow{flex:1}
+.sn-card .draw{margin-top:8px;padding:8px;border-radius:10px;background:#fff8cc}
+.sn-card .draw button[aria-pressed=true]{background:var(--sn-navy);color:#fff}
+.sn-card .ink{width:26px;height:26px;padding:0!important;border-radius:50%!important;border:2px solid #fff!important;box-shadow:0 0 0 1.5px var(--sn-navy)}
+.sn-card .ink[aria-pressed=true]{box-shadow:0 0 0 3px var(--sn-navy)}
+.sn-card ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.sn-card li{padding:7px 9px;border-radius:8px;background:#fffdf0;font-size:13.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.sn-card li.owner{background:#fff;border-left:4px solid var(--sn-blue)}
+.sn-card li small{display:block;color:#4a5375;font-size:11.5px;margin-bottom:2px}
+.sn-card form{display:flex;gap:6px;margin-top:8px}
+.sn-card .del{color:var(--sn-red);border-color:var(--sn-red)}
+.sn-card .readonly{white-space:pre-wrap;overflow-wrap:anywhere;padding:8px;border-radius:8px;background:#fffdf0;font-size:15px}
+
+#sn-surface{position:fixed;inset:0;z-index:8;cursor:crosshair;touch-action:none}
+#sn-surface svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+
+/* The list of all notes */
+#sn-panel{position:fixed;z-index:6;right:2.2vw;top:11vh;bottom:9vh;width:340px;max-width:calc(100vw - 20px);overflow:auto;padding:14px 16px 16px;border-radius:18px;background:#fff;box-shadow:0 10px 40px #12205a44;font-size:13px;overscroll-behavior:contain}
+#sn-panel header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+#sn-panel header b{flex:1;font-size:18px;letter-spacing:-.02em}
+#sn-panel .x{border:0!important;font-size:22px!important;padding:0 6px!important}
+#sn-panel h3{margin:14px 0 4px;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#4a5375}
+#sn-panel h4{margin:8px 0 4px;font-size:14px;letter-spacing:-.01em}
+#sn-panel ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+#sn-panel li{display:flex;gap:8px;align-items:flex-start;padding:8px;border-radius:10px;background:#f1f3fa}
+#sn-panel li.done .t{text-decoration:line-through;color:#4a5375}
+#sn-panel li .n{flex:none;width:24px;height:24px;border-radius:50%;background:var(--sn-paper);border:2px solid var(--sn-navy);font-weight:800;font-size:12px;line-height:20px;text-align:center}
+#sn-panel li .t{flex:1;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
+#sn-panel li .t small{display:block;color:#4a5375}
+#sn-panel li a,#sn-panel li button.open{flex:none;font-size:12px;font-weight:700;color:var(--sn-navy);text-decoration:underline;border:0;background:none;padding:2px;cursor:pointer}
+#sn-panel .empty{color:#4a5375;padding:10px 0}
+#sn-panel .opts{display:flex;gap:10px;align-items:center;margin:6px 0}
+#sn-panel .opts label{display:flex;gap:6px;align-items:center}
+.sn .copy{margin-left:auto}
+
+@media (prefers-reduced-motion:reduce){.sn-pin{transition:none}}
+@media (max-width:760px){#sn-dock{right:auto;left:2.2vw}}

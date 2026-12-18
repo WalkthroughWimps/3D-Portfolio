@@ -1,0 +1,179 @@
+{
+ "name": "Shpiffy",
+ "pages": [
+  {
+   "id": "home",
+   "title": "Home",
+   "nav": "Home",
+   "slides": [
+    {
+     "id": "home-welcome",
+     "src": "lib/home-welcome.html",
+     "name": "Welcome"
+    },
+    {
+     "id": "home-brands",
+     "src": "lib/home-brands.html",
+     "name": "Our brands"
+    },
+    {
+     "id": "home-two-brands",
+     "src": "lib/home-two-brands.html",
+     "name": "Tiny Poke and Top Fruit"
+    },
+    {
+     "id": "home-duo",
+     "src": "lib/home-duo.html",
+     "name": "Toffee duo"
+    },
+    {
+     "id": "home-range",
+     "src": "lib/home-range.html",
+     "name": "The range"
+    },
+    {
+     "id": "home-shop",
+     "src": "lib/home-shop.html",
+     "name": "Shop"
+    },
+    {
+     "id": "home-wholesale",
+     "src": "lib/home-wholesale.html",
+     "name": "Wholesale"
+    }
+   ]
+  },
+  {
+   "id": "tiny-poke",
+   "title": "Tiny Poke",
+   "nav": "Tiny Poke",
+   "slides": [
+    {
+     "id": "tp-intro",
+     "src": "lib/tp-intro.html",
+     "name": "Tiny Poke"
+    },
+    {
+     "id": "tp-bags",
+     "src": "lib/tp-bags.html",
+     "name": "The two bags"
+    },
+    {
+     "id": "tp-duo",
+     "src": "lib/tp-duo.html",
+     "name": "Toffee duo"
+    },
+    {
+     "id": "tp-topfruit",
+     "src": "lib/tp-topfruit.html",
+     "name": "Also: Top Fruit"
+    }
+   ]
+  },
+  {
+   "id": "top-fruit",
+   "title": "Top Fruit",
+   "nav": "Top Fruit",
+   "slides": [
+    {
+     "id": "tf-intro",
+     "src": "lib/tf-intro.html",
+     "name": "Top Fruit"
+    },
+    {
+     "id": "tf-mango",
+     "src": "lib/tf-mango.html",
+     "name": "Mango jelly"
+    },
+    {
+     "id": "tf-more",
+     "src": "lib/tf-more.html",
+     "name": "More from allsomeday"
+    }
+   ]
+  },
+  {
+   "id": "almond-toffee",
+   "title": "Almond toffee",
+   "nav": null,
+   "slides": [
+    {
+     "id": "at-buy",
+     "src": "lib/at-buy.html",
+     "name": "Buy"
+    },
+    {
+     "id": "at-details",
+     "src": "lib/at-details.html",
+     "name": "Details"
+    },
+    {
+     "id": "at-pairs",
+     "src": "lib/at-pairs.html",
+     "name": "Goes well with"
+    }
+   ]
+  },
+  {
+   "id": "private-label",
+   "title": "Private label",
+   "nav": "Private label",
+   "slides": [
+    {
+     "id": "pl-intro",
+     "src": "lib/pl-intro.html",
+     "name": "Private label"
+    },
+    {
+     "id": "pl-steps",
+     "src": "lib/pl-steps.html",
+     "name": "How it works"
+    },
+    {
+     "id": "pl-form",
+     "src": "lib/pl-form.html",
+     "name": "Request form"
+    }
+   ]
+  },
+  {
+   "id": "about",
+   "title": "About",
+   "nav": "About",
+   "slides": [
+    {
+     "id": "ab-intro",
+     "src": "lib/ab-intro.html",
+     "name": "allsomeday"
+    },
+    {
+     "id": "ab-what",
+     "src": "lib/ab-what.html",
+     "name": "What we do"
+    },
+    {
+     "id": "ab-contact",
+     "src": "lib/ab-contact.html",
+     "name": "Contact"
+    }
+   ]
+  },
+  {
+   "id": "faq",
+   "title": "FAQ",
+   "nav": "FAQ",
+   "slides": [
+    {
+     "id": "faq-buying",
+     "src": "lib/faq-buying.html",
+     "name": "Buying"
+    },
+    {
+     "id": "faq-more",
+     "src": "lib/faq-more.html",
+     "name": "More questions"
+    }
+   ]
+  }
+ ]
+}

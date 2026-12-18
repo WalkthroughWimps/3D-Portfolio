@@ -1,0 +1,31 @@
+{
+ "groups": [
+  { "id": "intro", "name": "Intro", "templates": [
+    { "id": "hero-split", "name": "Hero split", "desc": "A headline, a button and a product on a sunny circle." },
+    { "id": "big-statement", "name": "Big statement", "desc": "One huge line on a wavy blue and yellow field." },
+    { "id": "announcement-band", "name": "Announcement band", "desc": "A promo strip on top, news and a product below." }
+  ]},
+  { "id": "shop", "name": "Shop", "templates": [
+    { "id": "product", "name": "Product", "desc": "Price, quantity and add to cart for one product." },
+    { "id": "collection-grid", "name": "Collection grid", "desc": "A checkerboard of up to eight products." },
+    { "id": "pick-one", "name": "Pick one", "desc": "Three products, each on its own circle." },
+    { "id": "bundle-duo", "name": "Bundle", "desc": "A diagonal two-bag bundle with a price." }
+  ]},
+  { "id": "story", "name": "Story", "templates": [
+    { "id": "story-photo", "name": "Story with photo", "desc": "A short story beside a photo." },
+    { "id": "steps-grid", "name": "Steps grid", "desc": "Four numbered steps in a grid." },
+    { "id": "three-values", "name": "Three values", "desc": "Three things you care about, in circles." },
+    { "id": "quote", "name": "Quote", "desc": "A big customer quote." },
+    { "id": "stockists", "name": "Where to buy", "desc": "Three columns for stores and online shops." }
+  ]},
+  { "id": "help", "name": "Help", "templates": [
+    { "id": "faq-stripes", "name": "FAQ stripes", "desc": "Four questions and answers in colored stripes." },
+    { "id": "details-stripes", "name": "Details stripes", "desc": "Ingredients, allergens, storage and shipping." }
+  ]},
+  { "id": "contact", "name": "Contact", "templates": [
+    { "id": "contact-form", "name": "Contact form", "desc": "Name, email and message; also good for wholesale." },
+    { "id": "newsletter", "name": "Newsletter signup", "desc": "An email box with a product on a circle." },
+    { "id": "footer-links", "name": "Footer links", "desc": "Shop, help, policies and contact links." }
+  ]}
+ ]
+}

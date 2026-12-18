@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shpiffy</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..800&display=swap">
+<link rel="stylesheet" href="slides.css?v=2">
+<style>
+.empty{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;text-align:center;padding:12vh 6vw 6vh}
+.empty h1{font-size:min(9vh,14vw)}
+.empty p{max-width:30em}
+</style>
+<link rel="stylesheet" href="comments.css">
+<script src="comments.js"></script>
+</head>
+<body>
+<canvas id="bands" aria-hidden="true"></canvas>
+<main id="stage"></main>
+<script src="site.js?v=1"></script>
+<script src="slides.js?v=5"></script>
+<script>
+// The page renderer: index.html?p=<page id>#<slide number>
+//   &still=<n> or ?s=<slide id>&still=1 draws one slide at rest for thumbnails; ?tpl=<template id>&still=1 draws a template.
+(async () => {
+  const q = new URLSearchParams(location.search), still = q.has('still'), stage = document.getElementById('stage')
+  const empty = (site, title, text) => {
+    if (!still) Site.mountNav(site, '')
+    stage.innerHTML = `<div class="empty"><h1>${Site.esc(title)}</h1><p>${text}</p><a class="pill navy" href="sitemap.html">Open the site map</a></div>`
+    if (!still) Site.mountMapButton()
+  }
+  let site
+  try { site = await Site.load() } catch (e) { stage.textContent = 'The site map could not be loaded.'; throw e }
+  document.body.dataset.siteName = site.name
+  let entries = [], page = null
+  if (q.has('tpl')) {
+    const id = q.get('tpl'), sid = 'tpl-' + id
+    entries = [{ id: sid, name: id, html: await Site.templateText(id, sid) }]
+    page = { id: 'template:' + id, title: id }
+  } else if (q.has('s')) { // one slide by id, wherever it lives
+    const look = st => { for (const p of st.pages) for (const s of p.slides) if (s.id === q.get('s') && !entries.length) { entries = [s]; page = p } }
+    look(site); if (!entries.length) { try { look(await Site.defaultSite()) } catch { } }
+  } else {
+    page = site.pages.find(p => p.id === (q.get('p') || (site.pages[0] || {}).id))
+    if (page) entries = page.slides
+    if (page && still) { const n = Math.max(1, parseInt(q.get('still')) || 1); entries = entries.slice(n - 1, n) }
+  }
+  if (!page) { return empty(site, 'This page is not in the site map', 'It may have been renamed or removed.') }
+  document.title = (page.title ? page.title + ' | ' : '') + site.name
+  document.body.dataset.page = page.id
+  if (!still) Site.mountNav(site, page.id)
+  const texts = await Promise.all(entries.map(e => Site.slideText(e).catch(err => { console.warn(err); return null })))
+  entries.forEach((e, i) => { if (texts[i] != null) Site.inject(texts[i], e, stage) })
+  if (!stage.querySelector('.slide')) {
+    if (still) return
+    return empty(site, 'Nothing on this page yet', 'Add a slide to it in the site map.')
+  }
+  if (!still) Site.mountMapButton()
+  await (document.fonts ? document.fonts.ready : 0)
+  startSlides({ page: page.id, still })
+})()
+</script>
+</body>
+</html>

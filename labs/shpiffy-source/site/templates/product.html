@@ -1,0 +1,30 @@
+<link rel="stylesheet" href="../comments.css">
+<script src="../comments.js"></script>
+<style>
+#__ID__ .kick{left:6vw;top:12vh;font-size:2.2vh;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#D9222C}
+#__ID__ .head{left:6vw;top:17vh;width:46vw}
+#__ID__ h1{font-size:10vh}
+#__ID__ .size{margin:1.6vh 0 .6vh;font-size:2.4vh}
+#__ID__ .price{font-size:6vh;font-weight:800;letter-spacing:-.04em;margin-bottom:2.4vh}
+#__ID__ .buy{display:flex;align-items:center;gap:2vw}
+#__ID__ .step{display:inline-flex;align-items:center;gap:1vh;border:.3vh solid #12205A;border-radius:99px;padding:.5vh 1vh}
+#__ID__ .step button{width:4.4vh;height:4.4vh;border:0;border-radius:50%;background:#12205A;color:#fff;font:700 2.6vh Outfit,sans-serif;cursor:pointer;line-height:1}
+#__ID__ .step output{min-width:3vh;text-align:center;font-weight:700;font-size:2.6vh}
+#__ID__ .sun{position:absolute;right:7vw;top:12vh;width:56vh;height:56vh}
+#__ID__ .bag{right:calc(7vw + 13vh);top:19vh;width:30vh;filter:drop-shadow(0 2vh 2vh #0004)}
+#__ID__ .tag{left:6vw;bottom:13vh;font-size:2.6vh;font-weight:700}
+</style>
+<section class="slide" id="__ID__" data-layout='{"a":0,"wave":[-0.05,0.5,1.5708],"bands":[["white",0.66],["red",0.34]]}' data-name="Product" data-tuck="down">
+  <p class="bit kick">[Brand]</p>
+  <div class="bit head"><h1>[Product name]</h1><p class="size">[Size] bag</p><p class="price">[$0.00]</p>
+    <div class="buy"><span class="step" role="group" aria-label="Quantity"><button type="button" aria-label="Less" data-d="-1">&minus;</button><output>1</output><button type="button" aria-label="More" data-d="1">+</button></span><a class="pill navy" href="#">Add to cart</a></div></div>
+  <div class="sun" data-disc="yellow"></div>
+  <img class="bit bag" src="img/almond-toffee.webp" alt="[Product image]">
+  <p class="bit tag w">[A short line about the product.]</p>
+</section>
+<script>
+(function(){
+  const s=document.getElementById('__ID__')
+  s.querySelectorAll('.step button').forEach(b=>b.onclick=()=>{const o=s.querySelector('.step output');o.textContent=Math.max(1,+o.textContent+ +b.dataset.d)})
+})()
+</script>

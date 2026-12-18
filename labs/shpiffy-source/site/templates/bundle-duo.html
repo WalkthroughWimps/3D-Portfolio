@@ -1,0 +1,28 @@
+<link rel="stylesheet" href="../comments.css">
+<script src="../comments.js"></script>
+<style>
+#__ID__ .l{left:4vw;bottom:11vh;width:24vw}
+#__ID__ .l p{margin:1.6vh 0 0}
+#__ID__ .r{right:max(5vw,50vw - 62vh);top:15vh;text-align:right}
+#__ID__ .r p{margin:1vh 0 2.6vh;font-size:2.6vh;font-weight:700}
+#__ID__ .l,#__ID__ .r{z-index:1}
+#__ID__ .duo{rotate:7deg;left:30vw;top:18vh;width:40vw;filter:drop-shadow(0 3vh 3vh #0005)}
+</style>
+<section class="slide" id="__ID__" data-layout='{"a":120,"wave":[0,0.8,0],"bands":[["blue",0.3],["white",0.05],["red",0.3],["white",0.05],["yellow",0.3]]}' data-name="Bundle" data-tuck="down">
+  <div class="bit l w" data-tuck="left"><h2>[Bundle]</h2><p>[What is in the bundle and why it is a good deal.]</p></div>
+  <img class="bit duo" data-tuck="down" src="img/toffee-duo.webp" alt="[Bundle image]">
+  <div class="bit r" data-tuck="right"><h2>[Two bags.]</h2><p>[$0.00]</p><a class="pill navy" href="#">Add to cart</a></div>
+</section>
+<script>
+(function(){
+  const fit=()=>{
+    const s=document.getElementById('__ID__'); if(!s) return; const img=s.querySelector('.duo')
+    const box=el=>{const g=document.createRange();g.selectNodeContents(el);return g.getBoundingClientRect()}
+    const A=box(s.querySelector('.l h2')),B=box(s.querySelector('.r h2')),ov=innerWidth*.035
+    const w=Math.min(B.left-A.right+2*ov,innerHeight*.75),h=w*838/900
+    const y=Math.max(innerHeight*.1,Math.min((B.bottom+A.top)/2-h/2,innerHeight-h))
+    Object.assign(img.style,{left:(A.right+B.left)/2-w/2+'px',top:y+'px',width:w+'px'})
+  }
+  fit();addEventListener('resize',fit);document.fonts&&document.fonts.ready.then(fit)
+})()
+</script>

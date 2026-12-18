@@ -63,6 +63,9 @@ const API = '/labs-admin/api/'
 // random code; only the codes' SHA-256 hashes are here, so neither the links nor the answers are in this public file.
 const STYLES_API = '/shpiffy/styles/api'
 const STYLES_KEY = 'shpiffy-styles'
+// The Shpiffy site review (/shpiffy/site/) keeps one document, { sitemap, notes, at }, under SITE_KEY. It uses the same two codes.
+const SITE_API = '/shpiffy/site/api'
+const SITE_KEY = 'shpiffy-site-v1'
 const STYLES_CODES = {
   edit: '32962a7ae4aad6c3f6ef3a4a27984620c4f0a6971257c09bbd56e0ff9a853bde',
   view: '90a4cd6d91b3656809c90eecbfc695561b4aa4b477d5b7ecfcb8f41e09721de2',
@@ -394,6 +397,128 @@ async function stylesApi(request, env, url) {
   return json({ saved: true })
 }
 
+// ---- Shpiffy site review: the site map and the client's notes ----
+// edit (the client) may replace the site map and the notes. view (the owner) may only add replies to notes that already exist.
+
+const SITE_LIMITS = { notes: 500, text: 4000, replies: 100, points: 512, sketches: 100, bytes: 900_000, sitemap: 400_000 }
+const siteId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(value)
+const siteTime = value => (Number.isFinite(value) && value > 0 && value < 4e12 ? Math.round(value) : 0)
+const unit = value => (Number.isFinite(value) && value >= 0 && value <= 1 ? Math.round(value * 10000) / 10000 : null)
+
+// Returns a cleaned copy, or a string that says what is wrong. Nothing is trimmed silently: too much is refused.
+function cleanReplies(list, allowed) {
+  if (list === undefined) return []
+  if (!Array.isArray(list)) return 'replies must be a list'
+  if (list.length > SITE_LIMITS.replies) return 'too many replies'
+  const out = []
+  for (const reply of list) {
+    if (!reply || typeof reply !== 'object' || !siteId(reply.id) || typeof reply.text !== 'string' || !reply.text.trim()) return 'bad reply'
+    if (reply.text.length > SITE_LIMITS.text) return 'reply too long'
+    if (!allowed(reply)) continue
+    out.push({ id: reply.id, role: reply.role === 'owner' ? 'owner' : 'client', text: reply.text, at: siteTime(reply.at) })
+  }
+  return out
+}
+
+function cleanSketch(sketch) {
+  if (sketch === undefined || sketch === null) return null
+  const tools = ['pencil', 'line', 'rect', 'ellipse']
+  if (typeof sketch !== 'object' || !tools.includes(sketch.tool) || !/^#[0-9a-fA-F]{6}$/.test(sketch.color ?? '') || ![2, 4, 8].includes(sketch.w)) return 'bad sketch'
+  if (!Array.isArray(sketch.pts) || sketch.pts.length < 2 || sketch.pts.length > SITE_LIMITS.points) return 'bad sketch'
+  const pts = []
+  for (const point of sketch.pts) {
+    if (!Array.isArray(point) || point.length !== 2) return 'bad sketch'
+    const x = unit(point[0]), y = unit(point[1])
+    if (x === null || y === null) return 'bad sketch'
+    pts.push([x, y])
+  }
+  return { tool: sketch.tool, color: sketch.color.toLowerCase(), w: sketch.w, pts }
+}
+
+function cleanNotes(list, allowedReply) {
+  if (!Array.isArray(list)) return 'notes must be a list'
+  if (list.length > SITE_LIMITS.notes) return 'too many notes'
+  const seen = new Set(), out = []
+  let sketches = 0
+  for (const note of list) {
+    if (!note || typeof note !== 'object' || !siteId(note.id) || seen.has(note.id)) return 'bad note'
+    seen.add(note.id)
+    if (!siteId(note.page) || (note.slide !== '' && !siteId(note.slide ?? 'none'))) return 'bad note location'
+    if (typeof note.text !== 'string' || note.text.length > SITE_LIMITS.text) return 'note text too long'
+    const x = unit(note.x), y = unit(note.y)
+    if (x === null || y === null) return 'bad note position'
+    const sketch = cleanSketch(note.sketch)
+    if (typeof sketch === 'string') return sketch
+    if (sketch && ++sketches > SITE_LIMITS.sketches) return 'too many sketches'
+    const replies = cleanReplies(note.replies, reply => allowedReply(note.id, reply))
+    if (typeof replies === 'string') return replies
+    out.push({
+      id: note.id, page: note.page, slide: note.slide ?? '', idx: Number.isInteger(note.idx) && note.idx >= 0 && note.idx < 1000 ? note.idx : 0,
+      x, y, text: note.text, role: note.role === 'owner' ? 'owner' : 'client', created: siteTime(note.created), updated: siteTime(note.updated),
+      resolved: note.resolved === true, ...(sketch && { sketch }), replies,
+    })
+  }
+  return out
+}
+
+async function siteApi(request, env, url) {
+  if (!env.LABS_SETTINGS) return json({ error: 'Saving is not set up yet.' }, 503)
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(request.headers.get('X-Review-Code') ?? '')))
+  const hash = [...digest].map(byte => byte.toString(16).padStart(2, '0')).join('')
+  const role = Object.keys(STYLES_CODES).find(name => STYLES_CODES[name] === hash)
+  if (!role) return json({ error: 'This link is not complete.' }, 403)
+  const stored = (await env.LABS_SETTINGS.get(SITE_KEY, 'json')) ?? null
+  if (request.method === 'GET') return json({ role, doc: stored })
+  if (request.method !== 'PUT') return json({ error: 'Not found' }, 404)
+  if (request.headers.get('Origin') !== url.origin) return json({ error: 'This link can only view.' }, 403)
+
+  const text = await request.text()
+  if (text.length > SITE_LIMITS.bytes) return json({ error: 'Too large to save.' }, 413)
+  let body = null
+  try { body = JSON.parse(text) } catch { /* refused below */ }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'Nothing to save.' }, 400)
+
+  const old = stored ?? { sitemap: null, notes: [], at: 0 }
+  const oldReplies = new Map(old.notes.map(note => [note.id, new Set(note.replies.map(reply => reply.id))]))
+  const oldOwnerReplies = new Set(old.notes.flatMap(note => note.replies.filter(reply => reply.role === 'owner').map(reply => `${note.id}/${reply.id}`)))
+  let doc
+  if (role === 'edit') {
+    // The client's copy wins, except that the owner's replies are kept (the client may have loaded before they were written)
+    // and can't be invented here: an owner-role reply is accepted only if it is already stored.
+    const notes = cleanNotes(body.notes, (noteId, reply) => reply.role !== 'owner' || oldOwnerReplies.has(`${noteId}/${reply.id}`))
+    if (typeof notes === 'string') return json({ error: notes }, 400)
+    let sitemap = old.sitemap
+    if ('sitemap' in body) {
+      if (body.sitemap !== null && (typeof body.sitemap !== 'object' || Array.isArray(body.sitemap))) return json({ error: 'bad site map' }, 400)
+      if (JSON.stringify(body.sitemap).length > SITE_LIMITS.sitemap) return json({ error: 'Site map too large.' }, 413)
+      sitemap = body.sitemap
+    }
+    for (const note of old.notes) {
+      const mine = notes.find(other => other.id === note.id)
+      if (!mine) continue
+      const have = new Set(mine.replies.map(reply => reply.id))
+      for (const reply of note.replies) if (reply.role === 'owner' && !have.has(reply.id) && mine.replies.length < SITE_LIMITS.replies) mine.replies.push(reply)
+      mine.replies.sort((a, b) => a.at - b.at)
+    }
+    doc = { sitemap, notes, at: Math.min(siteTime(Number(body.at)) || Date.now(), Date.now() + 86_400_000) }
+  } else {
+    // The owner: only new replies on notes that exist. The site map and everything else in the body is ignored.
+    const incoming = cleanNotes(Array.isArray(body.notes) ? body.notes.filter(note => note && oldReplies.has(note.id)) : [], (noteId, reply) =>
+      reply.role === 'owner' && !oldReplies.get(noteId).has(reply.id))
+    if (typeof incoming === 'string') return json({ error: incoming }, 400)
+    const notes = old.notes.map(note => {
+      const extra = incoming.find(other => other.id === note.id)?.replies ?? []
+      const replies = [...note.replies, ...extra.map(reply => ({ ...reply, role: 'owner' }))].slice(0, SITE_LIMITS.replies)
+      return { ...note, replies }
+    })
+    doc = { sitemap: old.sitemap, notes, at: Math.max(old.at, Date.now()) }
+  }
+  const out = JSON.stringify(doc)
+  if (out.length > SITE_LIMITS.bytes) return json({ error: 'Too large to save.' }, 413)
+  await env.LABS_SETTINGS.put(SITE_KEY, out)
+  return json({ saved: true, doc })
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
@@ -416,6 +541,14 @@ export default {
     if (path === STYLES_API) {
       try {
         return await stylesApi(request, env, url)
+      } catch {
+        return json({ error: 'Something went wrong. Please try again.' }, 500)
+      }
+    }
+
+    if (path === SITE_API) {
+      try {
+        return await siteApi(request, env, url)
       } catch {
         return json({ error: 'Something went wrong. Please try again.' }, 500)
       }

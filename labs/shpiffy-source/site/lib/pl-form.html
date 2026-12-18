@@ -1,0 +1,21 @@
+<link rel="stylesheet" href="../comments.css">
+<script src="../comments.js"></script>
+<style>
+#pl-form .top{left:6vw;top:14vh;width:60vw}
+#pl-form .top p{margin-top:1.6vh;font-size:2.4vh}
+#pl-form form{left:6vw;top:44vh;width:62vw;display:grid;grid-template-columns:1fr 1fr;gap:1.6vh 1.4vw}
+#pl-form input,#pl-form textarea{width:100%;font:500 2.2vh Outfit,sans-serif;color:#12205A;background:#fff;border:.3vh solid #12205A;border-radius:1.6vh;padding:1.5vh 1.4vw}
+#pl-form textarea{grid-column:1/3;height:11vh;resize:none}
+#pl-form form .pill{grid-column:1/3;justify-self:start;border:0;cursor:pointer;font-family:inherit}
+#pl-form .side{left:72vw;top:46vh;width:22vw;font-size:2.2vh}
+</style>
+<section class="slide" id="pl-form" data-layout='{"a":0,"wave":[-0.04,0.5,1.5708],"bands":[["red",0.36],["white",0.64]]}' data-name="Request form" data-tuck="down">
+  <div class="bit top w"><h2>Start a request.</h2><p>A few details are plenty. We'll write back.</p></div>
+  <form class="bit" onsubmit="return false">
+    <input aria-label="Name" placeholder="Name"><input aria-label="Company" placeholder="Company">
+    <input type="email" aria-label="Email" placeholder="Email"><input aria-label="Rough quantity" placeholder="Rough quantity (cases)">
+    <textarea aria-label="Message" placeholder="Tell us about your idea"></textarea>
+    <button class="pill navy" type="submit">Send</button>
+  </form>
+  <p class="bit side">Prefer email? [Contact email]</p>
+</section>
