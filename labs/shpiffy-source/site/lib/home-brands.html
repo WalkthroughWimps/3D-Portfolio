@@ -1,18 +1,13 @@
 <link rel="stylesheet" href="../comments.css">
 <script src="../comments.js"></script>
 <style>
-#home-brands h2{left:0;right:0;top:14vh;text-align:center}
-#home-brands{--u:min(1vh,.6vw)}
-#home-brands .ring{top:calc(49vh - var(--u)*19);width:calc(var(--u)*38);height:calc(var(--u)*38);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*1.6);text-align:center;padding:calc(var(--u)*4)}
-#home-brands .ring h3{font-size:calc(var(--u)*3.4)}
-#home-brands .ring p{font-size:calc(var(--u)*1.9)}
-#home-brands .ring .pill{font-size:calc(var(--u)*1.8)}
-#home-brands .r1{left:calc(50% - var(--u)*61);color:#fff}
-#home-brands .r2{left:calc(50% - var(--u)*19)}
-#home-brands .r3{left:calc(50% + var(--u)*23)}
-#home-brands .note{left:0;right:0;bottom:11vh;text-align:center;color:#fff;font-size:2.4vh;font-weight:700}
+#home-brands .r1{color:#fff}
+#home-brands .note{left:var(--pad);right:var(--pad);bottom:11vh;text-align:center;color:#fff;font-size:max(15px,calc(2.4*var(--v)));font-weight:700}
+#home-brands .ring{padding:calc(var(--u)*4)}
+@media (max-aspect-ratio:1/1){#home-brands{--extra:46px}#home-brands .note{bottom:var(--bottom);font-size:14px;line-height:1.25}#home-brands .ring{padding:calc(var(--d)*.1)}}
+@media (max-aspect-ratio:1/1) and (min-width:800px){#home-brands .note{font-size:max(15px,calc(2.2*var(--v)))}}
 </style>
-<section class="slide" id="home-brands" data-layout='{"a":0,"wave":[0,0.5,1.5708],"bands":[["red",1]]}' data-name="Our brands" data-tuck="down">
+<section class="slide rings" id="home-brands" data-layout='{"a":0,"wave":[0,0.5,1.5708],"bands":[["red",1]]}' data-name="Our brands" data-tuck="down">
   <h2 class="bit w">Pick your candy.</h2>
   <div class="bit ring r1" data-disc="blue"><h3>TINY POKE</h3><p>Toffee and caramel, one small bite at a time.</p><a class="pill white" href="#">Meet the brand</a></div>
   <div class="bit ring r2" data-disc="yellow"><h3>TOP FRUIT</h3><p>Chewy candy made with fruit juice.</p><a class="pill navy" href="#">Meet the brand</a></div>

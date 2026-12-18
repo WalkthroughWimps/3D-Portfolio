@@ -465,22 +465,12 @@
     opts.append(exp)
     panel.append(head, opts, el('div', { className: 'sn-body' }))
     document.body.append(pins, catcher, hint, panel, dock)
+    if (window.Site && Site.tools) Site.tools().appendChild(dock) // otherwise site.js adopts it when it builds the tools
     isolate(panel); isolate(dock)
     ui = { dock, toggle, list, count, status: stat, pins, catch: catcher, hint, panel }
     status(...said)
 
-    // Sit beside the Transitions button without covering it.
-    const sit = () => {
-      let left = innerWidth
-      for (const other of document.body.children) {
-        if (other === dock || other.id === 'dots' || other.id?.startsWith('sn-') || !other.offsetWidth) continue
-        if (getComputedStyle(other).position !== 'fixed') continue
-        const box = other.getBoundingClientRect()
-        if (box.bottom > innerHeight - 90 && box.top > innerHeight - 140 && box.left > innerWidth * .5) left = Math.min(left, box.left)
-      }
-      dock.style.right = matchMedia('(max-width:760px)').matches || left === innerWidth ? '' : Math.max(8, innerWidth - left + 8) + 'px'
-    }
-    sit(); addEventListener('resize', () => { sit(); if (card) placeCard(byId(card.id)) }); setTimeout(sit, 400); setTimeout(sit, 1500)
+    addEventListener('resize', () => { if (card) placeCard(byId(card.id)) })
 
     toggle.onclick = () => setNoteMode(!noteMode)
     list.onclick = () => { panelOpen = !panelOpen; renderPanel() }

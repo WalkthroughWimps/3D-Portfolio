@@ -12,6 +12,7 @@ a{color:inherit}
 nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;margin:16px;padding:6px 24px;border-radius:99px;background:#fff;box-shadow:0 6px 24px #12205a22;font-size:15px}
 nav a{text-decoration:none;padding:8px 2px}
 nav .home{flex:1;font-weight:800;font-size:24px;letter-spacing:-.04em}
+nav .links{display:contents}nav button.menu{display:none}
 nav [aria-current=page]{box-shadow:inset 0 -2px #12205A}
 main{max-width:860px;margin:6vh auto 12vh;padding:0 24px}
 h1{margin:0 0 24px;font-size:clamp(44px,8vw,80px);line-height:.95;letter-spacing:-.05em;font-weight:800}
@@ -36,7 +37,7 @@ h1{margin:0 0 24px;font-size:clamp(44px,8vw,80px);line-height:.95;letter-spacing
   <a class="pill" href="#">Checkout</a>
   <p class="note">Checkout is Shopify's own page.</p>
 </main>
-<script src="site.js?v=1"></script>
+<script src="site.js?v=2"></script>
 <script>Site.load().then(site=>{Site.mountNav(site,"#cart");Site.mountMapButton();document.title="Cart | "+site.name})</script>
 </body>
 </html>

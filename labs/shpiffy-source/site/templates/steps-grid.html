@@ -1,19 +1,39 @@
 <link rel="stylesheet" href="../comments.css">
 <script src="../comments.js"></script>
 <style>
-#__ID__ .cell{width:25vw;height:50vh;padding:13vh 2vw 2vh;display:flex;flex-direction:column;gap:1.4vh}
-#__ID__ .step{font-size:2.2vh;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
-#__ID__ .cell h3{font-size:4.4vh;line-height:1;letter-spacing:-.04em;font-weight:800}
-#__ID__ .cell p{font-size:2.4vh;max-width:15em}
-#__ID__ .low{padding-top:6vh;gap:2vh}
+#__ID__ .cell{width:25vw;height:50vh;padding:13vh 2vw 2vh;display:flex;flex-direction:column;gap:calc(1.4*var(--v))}
+#__ID__ .step{font-size:max(13px,calc(2.2*var(--v)));font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+#__ID__ .cell h3{font-size:max(20px,calc(4.4*var(--v)));line-height:1;letter-spacing:-.04em;font-weight:800}
+#__ID__ .cell p{font-size:max(15px,calc(2.4*var(--v)));max-width:15em}
+#__ID__ .low{padding-top:6vh;gap:calc(2*var(--v))}
+#__ID__ .cell:nth-child(1){left:0vw;top:0vh}
+#__ID__ .cell:nth-child(2){left:25vw;top:0vh}
+#__ID__ .cell:nth-child(3){left:50vw;top:0vh}
+#__ID__ .cell:nth-child(4){left:75vw;top:0vh}
+#__ID__ .cell:nth-child(5){left:0vw;top:50vh}
+#__ID__ .cell:nth-child(6){left:25vw;top:50vh}
+#__ID__ .cell:nth-child(7){left:50vw;top:50vh}
+#__ID__ .cell:nth-child(8){left:75vw;top:50vh}
+@media (max-aspect-ratio:1/1){
+ #__ID__ .cell{width:50vw!important;padding:12px 16px!important;justify-content:center;gap:6px}
+ #__ID__ .cell h3{font-size:max(20px,min(calc(4.4*var(--v)),6.4vw))}
+ #__ID__ .cell:nth-child(1){left:0vw!important;top:0vh!important;height:27vh!important;padding-top:var(--top)!important;}
+ #__ID__ .cell:nth-child(2){left:0vw!important;top:27vh!important;height:24vh!important;}
+ #__ID__ .cell:nth-child(3){left:0vw!important;top:51vh!important;height:24vh!important;}
+ #__ID__ .cell:nth-child(4){left:0vw!important;top:75vh!important;height:25vh!important;padding-bottom:var(--bottom)!important;}
+ #__ID__ .cell:nth-child(5){left:50vw!important;top:0vh!important;height:27vh!important;padding-top:var(--top)!important;}
+ #__ID__ .cell:nth-child(6){left:50vw!important;top:27vh!important;height:24vh!important;}
+ #__ID__ .cell:nth-child(7){left:50vw!important;top:51vh!important;height:24vh!important;}
+ #__ID__ .cell:nth-child(8){left:50vw!important;top:75vh!important;height:25vh!important;padding-bottom:var(--bottom)!important;}
+}
 </style>
-<section class="slide" id="__ID__" data-layout='{"a":0,"wave":[0,1,0],"bands":[[["blue","red","blue","red"],1],[["white","yellow","white","yellow"],1]],"rowBase":["blue","white"],"colBase":["blue","red","yellow","white"]}' data-name="Steps grid" data-tuck="up">
-  <div class="bit cell w" style="left:0;top:0"><span class="step">Step 1</span><h3>[First step]</h3></div>
-  <div class="bit cell w" style="left:25vw;top:0"><span class="step">Step 2</span><h3>[Second step]</h3></div>
-  <div class="bit cell w" style="left:50vw;top:0"><span class="step">Step 3</span><h3>[Third step]</h3></div>
-  <div class="bit cell w" style="left:75vw;top:0"><span class="step">Step 4</span><h3>[Fourth step]</h3></div>
-  <div class="bit cell low" style="left:0;top:50vh"><p>[One sentence about the first step.]</p></div>
-  <div class="bit cell low" style="left:25vw;top:50vh"><p>[One sentence about the second step.]</p></div>
-  <div class="bit cell low" style="left:50vw;top:50vh"><p>[One sentence about the third step.]</p></div>
-  <div class="bit cell low" style="left:75vw;top:50vh"><p>[One sentence about the fourth step.]</p></div>
+<section class="slide" id="__ID__" data-layout='{"a":0,"wave":[0,1,0],"bands":[[["blue","red","blue","red"],1],[["white","yellow","white","yellow"],1]],"rowBase":["blue","white"],"colBase":["blue","red","yellow","white"]}' data-layout-portrait='{"a":0,"wave":[0,1,0],"bands":[[["blue","white"],27],[["red","yellow"],24],[["blue","white"],24],[["red","yellow"],25]],"rowBase":["blue","red","blue","red"],"colBase":["blue","white"]}' data-name="Steps grid" data-tuck="up">
+  <div class="bit cell w"><span class="step">Step 1</span><h3>[First step]</h3></div>
+  <div class="bit cell w"><span class="step">Step 2</span><h3>[Second step]</h3></div>
+  <div class="bit cell w"><span class="step">Step 3</span><h3>[Third step]</h3></div>
+  <div class="bit cell w"><span class="step">Step 4</span><h3>[Fourth step]</h3></div>
+  <div class="bit cell low"><p>[One sentence about the first step.]</p></div>
+  <div class="bit cell low"><p>[One sentence about the second step.]</p></div>
+  <div class="bit cell low"><p>[One sentence about the third step.]</p></div>
+  <div class="bit cell low"><p>[One sentence about the fourth step.]</p></div>
 </section>

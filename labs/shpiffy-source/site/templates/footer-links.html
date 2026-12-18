@@ -2,14 +2,23 @@
 <script src="../comments.js"></script>
 <style>
 #__ID__ .col{top:16vh;width:22vw}
-#__ID__ .col h3{margin-bottom:2vh}
-#__ID__ .col ul{list-style:none;margin:0;padding:0;display:grid;gap:1.2vh;font-size:2.4vh}
+#__ID__ .col h3{margin-bottom:calc(2*var(--v))}
+#__ID__ .col ul{list-style:none;margin:0;padding:0;display:grid;gap:calc(1.2*var(--v));font-size:max(15px,calc(2.4*var(--v)))}
 #__ID__ .col a{text-decoration:none}
 #__ID__ .col a:hover{text-decoration:underline}
 #__ID__ .c1{left:3vw}#__ID__ .c2{left:28vw}#__ID__ .c3{left:53vw}#__ID__ .c4{left:78vw}
-#__ID__ .fine{left:3vw;bottom:11vh;font-size:2vh}
+#__ID__ .fine{left:3vw;bottom:11vh;font-size:max(14px,calc(2*var(--v)))}
+@media (max-aspect-ratio:1/1){
+ #__ID__{grid-template-rows:27fr 23fr 23fr 27fr}
+ #__ID__ .c1{grid-row:1;padding-top:var(--top)}#__ID__ .c2{grid-row:2}#__ID__ .c3{grid-row:3}#__ID__ .c4{grid-row:4;align-self:start;padding-top:3vh}
+ #__ID__ .col{width:auto}
+ #__ID__ .col h3{margin-bottom:1vh}
+ #__ID__ .col ul{display:flex;flex-wrap:wrap;gap:4px 18px}
+ #__ID__ .col li{min-height:30px;display:flex;align-items:center}
+ #__ID__ .fine{left:auto;right:var(--pad);bottom:calc(var(--bottom) + 2px);color:#12205A}
+}
 </style>
-<section class="slide" id="__ID__" data-layout='{"a":90,"wave":[0,1,0],"bands":[["blue",1],["red",1],["yellow",1],["white",1]]}' data-name="Footer links" data-tuck="down">
+<section class="slide cols" id="__ID__" data-layout='{"a":90,"wave":[0,1,0],"bands":[["blue",1],["red",1],["yellow",1],["white",1]]}' data-layout-portrait='{"a":0,"wave":[0,1,0],"bands":[["blue",0.27],["red",0.23],["yellow",0.23],["white",0.27]]}' data-name="Footer links" data-tuck="down">
   <div class="bit col c1 w"><h3>Shop</h3><ul><li><a href="#">[All products]</a></li><li><a href="#">[Bundles]</a></li><li><a href="#">[Wholesale]</a></li></ul></div>
   <div class="bit col c2 w"><h3>Help</h3><ul><li><a href="#">Shipping</a></li><li><a href="#">Returns</a></li><li><a href="#">FAQ</a></li></ul></div>
   <div class="bit col c3"><h3>Policies</h3><ul><li><a href="#">Privacy</a></li><li><a href="#">Terms</a></li><li><a href="#">Refunds</a></li></ul></div>

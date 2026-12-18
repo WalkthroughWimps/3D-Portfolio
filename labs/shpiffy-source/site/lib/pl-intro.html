@@ -1,10 +1,17 @@
 <link rel="stylesheet" href="../comments.css">
 <script src="../comments.js"></script>
 <style>
-#pl-intro .kick{left:6vw;top:12vh;font-size:2.2vh;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+#pl-intro .kick{left:6vw;top:12vh}
 #pl-intro .head{left:6vw;top:17vh;width:60vw}
-#pl-intro .head p{margin:2.4vh 0 3vh;font-size:2.6vh;max-width:26em}
-#pl-intro .low{left:6vw;bottom:12vh;width:56vw;font-size:2.4vh;font-weight:700}
+#pl-intro .head p{margin:calc(2.4*var(--v)) 0 calc(3*var(--v));font-size:max(15px,calc(2.6*var(--v)));max-width:26em}
+#pl-intro .low{left:6vw;bottom:12vh;width:56vw;font-size:max(15px,calc(2.4*var(--v)));font-weight:700}
+@media (max-aspect-ratio:1/1){
+ #pl-intro .kick{left:var(--pad);top:var(--top)}
+ #pl-intro .head{left:var(--pad);right:var(--pad);width:auto;top:calc(var(--top) + 2.2*var(--v) + 14px)}
+ #pl-intro .head h1{font-size:max(34px,min(calc(11*var(--v)),13.5vw))}
+ #pl-intro .head p{margin:1.8vh 0 2.4vh;font-size:var(--fp)}
+ #pl-intro .low{left:var(--pad);right:var(--pad);width:auto;bottom:var(--bottom);max-width:30em}
+}
 </style>
 <section class="slide" id="pl-intro" data-layout='{"a":0,"wave":[-0.04,0.5,1.5708],"bands":[["red",0.62],["yellow",0.06],["white",0.32]]}' data-name="Private label" data-tuck="down">
   <p class="bit kick w">Private label by allsomeday</p>

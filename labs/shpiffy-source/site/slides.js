@@ -58,7 +58,8 @@ window.startSlides = function (opts = {}) {
   if (!slides.length) return
   const pageId = opts.page || document.body.dataset.page || ''
   document.body.dataset.page = pageId
-  const LAYOUTS = slides.map(s => JSON.parse(s.dataset.layout))
+  // a slide may carry a second layout for portrait windows (taller than wide), in data-layout-portrait
+  const layoutOf = s => JSON.parse(innerHeight > innerWidth && s.dataset.layoutPortrait ? s.dataset.layoutPortrait : s.dataset.layout)
   const settings = i => ({ ...DEF, ...saved.slides[slides[i].id] })
   const T = (S, ms) => ms * 100 / S.speed * 100 / saved.global.speed
 
@@ -169,8 +170,9 @@ window.startSlides = function (opts = {}) {
 
   // ---- A slide's colors, read from its layout and from the circles placed in its markup ----
   function scene(i) {
-    const L = LAYOUTS[i], s = slides[i]
-    const discs = [...s.querySelectorAll('[data-disc]')].map(el => ({ c: el.dataset.disc, x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop + el.offsetHeight / 2, r: el.offsetWidth / 2 })).sort((a, b) => a.x - b.x)
+    const s = slides[i], L = layoutOf(s)
+    const where = el => { let x = 0, y = 0; for (let e = el; e && e !== s; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop } return [x, y] } // position inside the slide, ignoring transforms
+    const discs = [...s.querySelectorAll('[data-disc]')].map(el => { const [x, y] = where(el); return { c: el.dataset.disc, x: x + el.offsetWidth / 2, y: y + el.offsetHeight / 2, r: el.offsetWidth / 2 } }).sort((a, b) => a.x - b.x)
     const grid = L.bands.some(b => Array.isArray(b[0])) ? { rowBase: L.rowBase, colBase: L.colBase } : null
     return { i, lay: shape(L), discs: grid ? [] : discs, grid, set: settings(i) }
   }
@@ -349,7 +351,6 @@ window.startSlides = function (opts = {}) {
   }
   // Every page shares the dots and the editor (the menu comes from the site map).
   document.body.insertAdjacentHTML('beforeend', `<div id="dots" aria-label="Slides"></div>
-<button id="edit" type="button" aria-expanded="false" aria-controls="editor">Transitions</button>
 <aside id="editor" aria-label="Transition settings" hidden>
   <header><span>Transitions for<b id="ed-title"></b></span><button id="ed-close" type="button" aria-label="Close">&times;</button></header>
   <div class="prev">
@@ -363,6 +364,9 @@ window.startSlides = function (opts = {}) {
   <div id="ed-fields"></div>
   <div class="acts"><button id="ed-copy" type="button">Copy all settings</button><button id="ed-reset" type="button">Reset this slide</button></div>
 </aside>`)
+  const editBtn = document.createElement('button'); editBtn.id = 'edit'; editBtn.type = 'button'; editBtn.className = 'tbtn navy'; editBtn.textContent = 'Transitions'
+  editBtn.setAttribute('aria-expanded', 'false'); editBtn.setAttribute('aria-controls', 'editor')
+  ;(window.Site ? Site.tools() : document.body).appendChild(editBtn)
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), dots = document.getElementById('dots')
   let index = 0, busy = false, scrub = null
   dots.innerHTML = slides.map((s, i) => `<button type="button" aria-label="${s.dataset.name}" data-go="${i}"></button>`).join('')

@@ -1,16 +1,12 @@
 <link rel="stylesheet" href="../comments.css">
 <script src="../comments.js"></script>
 <style>
-#__ID__{--u:min(1vh,.6vw)}
-#__ID__ h2{left:0;right:0;top:14vh;text-align:center}
-#__ID__ .ring{top:calc(49vh - var(--u)*19);width:calc(var(--u)*38);height:calc(var(--u)*38);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*1.6);text-align:center;padding:calc(var(--u)*4)}
-#__ID__ .ring h3{font-size:calc(var(--u)*3.6)}
-#__ID__ .ring p{font-size:calc(var(--u)*2)}
-#__ID__ .r1{left:calc(50% - var(--u)*61);color:#fff}
-#__ID__ .r2{left:calc(50% - var(--u)*19)}
-#__ID__ .r3{left:calc(50% + var(--u)*23);color:#fff}
+#__ID__ .r1,#__ID__ .r3{color:#fff}
+#__ID__ .ring{padding:calc(var(--u)*4)}
+#__ID__ .ring h3{font-size:max(17px,calc(var(--u)*3.6))}
+@media (max-aspect-ratio:1/1){#__ID__ .ring{padding:calc(var(--d)*.1)}#__ID__ .ring h3{font-size:max(18px,calc(var(--d)*.1))}#__ID__ .ring p{font-size:max(14px,calc(var(--d)*.065))}}
 </style>
-<section class="slide" id="__ID__" data-layout='{"a":0,"wave":[0,0.5,1.5708],"bands":[["yellow",1]]}' data-name="Three values" data-tuck="down">
+<section class="slide rings" id="__ID__" data-layout='{"a":0,"wave":[0,0.5,1.5708],"bands":[["yellow",1]]}' data-name="Three values" data-tuck="down">
   <h2 class="bit">[What we care about.]</h2>
   <div class="bit ring r1" data-disc="blue"><h3>[Value one]</h3><p>[One short sentence.]</p></div>
   <div class="bit ring r2" data-disc="white"><h3>[Value two]</h3><p>[One short sentence.]</p></div>

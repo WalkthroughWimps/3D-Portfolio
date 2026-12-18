@@ -2,27 +2,42 @@
 <script src="../comments.js"></script>
 <style>
 #__ID__ .l{left:4vw;bottom:11vh;width:24vw}
-#__ID__ .l p{margin:1.6vh 0 0}
-#__ID__ .r{right:max(5vw,50vw - 62vh);top:15vh;text-align:right}
-#__ID__ .r p{margin:1vh 0 2.6vh;font-size:2.6vh;font-weight:700}
+#__ID__ .l p{margin:calc(1.6*var(--v)) 0 0}
+#__ID__ .r{right:max(5vw,50vw - 62*var(--v));top:15vh;text-align:right}
+#__ID__ .r p{margin:calc(1*var(--v)) 0 calc(2.6*var(--v));font-size:max(17px,calc(2.6*var(--v)));font-weight:700}
 #__ID__ .l,#__ID__ .r{z-index:1}
-#__ID__ .duo{rotate:7deg;left:30vw;top:18vh;width:40vw;filter:drop-shadow(0 3vh 3vh #0005)}
+#__ID__ .duo{rotate:7deg;left:30vw;top:18vh;width:40vw;filter:drop-shadow(0 calc(3*var(--v)) calc(3*var(--v)) #0005)}
+@media (max-aspect-ratio:1/1){
+ #__ID__ .l{left:var(--pad);right:var(--pad);top:var(--top);bottom:auto;width:auto}
+ #__ID__ .l p{margin:1vh 0 0;max-width:26em}
+ #__ID__ .r{left:var(--pad);right:var(--pad);bottom:var(--bottom);top:auto;text-align:left}
+ #__ID__ .r p{margin:1vh 0 1.8vh}
+ #__ID__ .l h2,#__ID__ .r h2{font-size:max(30px,calc(7*var(--v)))}
+}
 </style>
-<section class="slide" id="__ID__" data-layout='{"a":120,"wave":[0,0.8,0],"bands":[["blue",0.3],["white",0.05],["red",0.3],["white",0.05],["yellow",0.3]]}' data-name="Bundle" data-tuck="down">
+<section class="slide" id="__ID__" data-layout='{"a":120,"wave":[0,0.8,0],"bands":[["blue",0.3],["white",0.05],["red",0.3],["white",0.05],["yellow",0.3]]}' data-layout-portrait='{"a":0,"wave":[-0.03,0.5,1.5708],"bands":[["blue",0.36],["white",0.03],["red",0.3],["white",0.03],["yellow",0.28]]}' data-name="Bundle" data-tuck="down">
   <div class="bit l w" data-tuck="left"><h2>[Bundle]</h2><p>[What is in the bundle and why it is a good deal.]</p></div>
   <img class="bit duo" data-tuck="down" src="img/toffee-duo.webp" alt="[Bundle image]">
   <div class="bit r" data-tuck="right"><h2>[Two bags.]</h2><p>[$0.00]</p><a class="pill navy" href="#">Add to cart</a></div>
 </section>
 <script>
 (function(){
+  // Toffee duo: size the bags to fill the gap between the two headings (side by side, or one above the other in a portrait window).
   const fit=()=>{
-    const s=document.getElementById('__ID__'); if(!s) return; const img=s.querySelector('.duo')
+    const s=document.getElementById('__ID__'); if(!s) return; const img=s.querySelector('.duo'), L=s.querySelector('.l'), R=s.querySelector('.r')
     const box=el=>{const g=document.createRange();g.selectNodeContents(el);return g.getBoundingClientRect()}
-    const A=box(s.querySelector('.l h2')),B=box(s.querySelector('.r h2')),ov=innerWidth*.035
-    const w=Math.min(B.left-A.right+2*ov,innerHeight*.75),h=w*838/900
-    const y=Math.max(innerHeight*.1,Math.min((B.bottom+A.top)/2-h/2,innerHeight-h))
+    const W=innerWidth,H=innerHeight
+    if(H>W){
+      const a=L.getBoundingClientRect(),b=R.getBoundingClientRect(),gap=b.top-a.bottom
+      let h=Math.min(gap-12,W*.84*838/900,H*.5); h=Math.max(h,60)
+      const w=h*900/838, cy=(a.bottom+b.top)/2
+      Object.assign(img.style,{left:W/2-w/2+'px',top:cy-h/2+'px',width:w+'px'}); return
+    }
+    const A=box(s.querySelector('.l h2')),B=box(s.querySelector('.r h2')),ov=W*.035
+    const w=Math.min(B.left-A.right+2*ov,H*.75,W*.5),h=w*838/900
+    const y=Math.max(H*.1,Math.min((B.bottom+A.top)/2-h/2,H-h))
     Object.assign(img.style,{left:(A.right+B.left)/2-w/2+'px',top:y+'px',width:w+'px'})
   }
-  fit();addEventListener('resize',fit);document.fonts&&document.fonts.ready.then(fit)
+  fit();addEventListener('resize',fit);document.fonts&&document.fonts.ready.then(fit);addEventListener('load',fit)
 })()
 </script>

@@ -2,10 +2,17 @@
 <script src="../comments.js"></script>
 <style>
 #tp-topfruit .head{left:6vw;top:17vh;width:46vw}
-#tp-topfruit .head p{margin:2.4vh 0 3.4vh;font-size:2.6vh;font-weight:700}
-#tp-topfruit .kick{left:6vw;top:12vh;font-size:2.2vh;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
-#tp-topfruit .jel{right:9vw;top:16vh;width:30vh;filter:drop-shadow(0 2vh 2vh #0003)}
-#tp-topfruit .note{left:6vw;bottom:13vh;font-size:2.4vh;font-weight:700}
+#tp-topfruit .head p{margin:calc(2.4*var(--v)) 0 calc(3.4*var(--v));font-size:max(17px,calc(2.6*var(--v)));font-weight:700}
+#tp-topfruit .kick{left:6vw;top:12vh}
+#tp-topfruit .jel{right:9vw;top:16vh;width:calc(30*var(--v));filter:drop-shadow(0 calc(2*var(--v)) calc(2*var(--v)) #0003)}
+#tp-topfruit .note{left:6vw;bottom:13vh;font-size:max(15px,calc(2.4*var(--v)));font-weight:700}
+@media (max-aspect-ratio:1/1){
+ #tp-topfruit .kick{left:var(--pad);top:var(--top)}
+ #tp-topfruit .head{left:var(--pad);right:var(--pad);width:auto;top:calc(var(--top) + 2.2*var(--v) + 14px)}
+ #tp-topfruit .head p{margin:1.6vh 0 2.4vh}
+ #tp-topfruit .jel{right:auto;left:calc(50% - var(--w)/2);width:var(--w);--w:min(42vw,26vh);top:56vh}
+ #tp-topfruit .note{left:var(--pad);right:var(--pad);bottom:var(--bottom)}
+}
 </style>
 <section class="slide" id="tp-topfruit" data-layout='{"a":0,"wave":[-0.05,0.5,1.5708],"bands":[["yellow",0.72],["blue",0.28]]}' data-name="Also: Top Fruit" data-tuck="down">
   <p class="bit kick">Also from allsomeday</p>

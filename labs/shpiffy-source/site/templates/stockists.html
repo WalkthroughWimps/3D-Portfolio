@@ -1,13 +1,18 @@
 <link rel="stylesheet" href="../comments.css">
 <script src="../comments.js"></script>
 <style>
-#__ID__ .kick{left:5vw;top:12vh;font-size:2.2vh;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
-#__ID__ .col{top:22vh;width:26vw}
-#__ID__ .col h2{font-size:6.4vh}
-#__ID__ .col p{margin:2vh 0 3vh;font-size:2.4vh}
+#__ID__ .kick{left:5vw;top:12vh}
+#__ID__ .col{top:22vh}
 #__ID__ .c1{left:5vw}#__ID__ .c2{left:37vw}#__ID__ .c3{left:69vw}
+@media (max-aspect-ratio:1/1){
+ #__ID__{grid-template-rows:38fr 31fr 31fr}
+ #__ID__ .c1{grid-row:1;align-self:end;padding-bottom:3vh}
+ #__ID__ .c2{grid-row:2}
+ #__ID__ .c3{grid-row:3;padding-bottom:var(--bottom)}
+ #__ID__ .kick{position:relative;left:auto;top:auto;grid-row:1;align-self:start;padding-top:calc(var(--top) - 6px)}
+}
 </style>
-<section class="slide" id="__ID__" data-layout='{"a":90,"wave":[0,1,0],"bands":[["blue",1],["yellow",1],["red",1]]}' data-name="Where to buy" data-tuck="down">
+<section class="slide cols" id="__ID__" data-layout='{"a":90,"wave":[0,1,0],"bands":[["blue",1],["yellow",1],["red",1]]}' data-layout-portrait='{"a":0,"wave":[0,1,0],"bands":[["blue",0.38],["yellow",0.31],["red",0.31]]}' data-name="Where to buy" data-tuck="down">
   <p class="bit kick w">[Where to buy]</p>
   <div class="bit col c1 w"><h2>[Store one]</h2><p>[Street, city]</p><a class="pill white" href="#">[Get directions]</a></div>
   <div class="bit col c2"><h2>[Store two]</h2><p>[Street, city]</p><a class="pill navy" href="#">[Get directions]</a></div>

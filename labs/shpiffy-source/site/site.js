@@ -52,18 +52,40 @@
     navHTML(site, current) {
       const first = site.pages[0] ? site.pages[0].id : ''
       const items = site.pages.filter(p => p.nav).map(p => `<a href="index.html?p=${encodeURIComponent(p.id)}"${p.id === current ? ' aria-current="page"' : ''}>${esc(p.nav)}</a>`).join('')
-      return `<nav aria-label="Main"><a class="home" href="index.html?p=${encodeURIComponent(first)}">${esc(site.name)}</a>${items}<a href="cart.html"${current === '#cart' ? ' aria-current="page"' : ''}>Cart (0)</a></nav>`
+      return `<nav aria-label="Main"><a class="home" href="index.html?p=${encodeURIComponent(first)}">${esc(site.name)}</a><div class="links" id="nav-links">${items}</div><a class="cart" href="cart.html"${current === '#cart' ? ' aria-current="page"' : ''}>Cart (0)</a><button class="menu" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button></nav>`
     },
     mountNav(site, current) {
       document.querySelectorAll('body > nav').forEach(n => n.remove())
       document.body.insertAdjacentHTML('afterbegin', Site.navHTML(site, current))
+      const nav = document.querySelector('body > nav'), btn = nav.querySelector('button.menu'), panel = nav.querySelector('.links')
+      const set = (open, back) => { nav.classList.toggle('open', open); btn.setAttribute('aria-expanded', open); btn.textContent = open ? 'Close' : 'Menu'; if (open) panel.querySelector('a')?.focus(); else if (back) btn.focus() }
+      btn.onclick = () => set(!nav.classList.contains('open'))
+      nav.addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('open')) { e.stopPropagation(); set(false, true) } })
+      nav.addEventListener('focusout', e => { if (nav.classList.contains('open') && e.relatedTarget && !nav.contains(e.relatedTarget)) set(false) })
+      document.addEventListener('pointerdown', e => { if (nav.classList.contains('open') && !nav.contains(e.target)) set(false) })
+      matchMedia('(max-width:900px)').addEventListener('change', e => { if (!e.matches) set(false) })
+    },
+    // The bottom-right tools: Notes, List, Site map and Transitions live in #tools-list; below 1000px they sit behind one "Tools" button.
+    tools() {
+      let t = document.getElementById('tools')
+      if (t) return t.querySelector('#tools-list')
+      t = document.createElement('div'); t.id = 'tools'
+      t.innerHTML = '<button id="tools-toggle" type="button" aria-expanded="false" aria-controls="tools-list">Tools</button><div id="tools-list"></div>'
+      document.body.appendChild(t)
+      const tg = t.querySelector('#tools-toggle')
+      const set = (open, back) => { t.classList.toggle('open', open); tg.setAttribute('aria-expanded', open); if (!open && back) tg.focus(); if (open) t.querySelector('#tools-list button, #tools-list a')?.focus() }
+      tg.onclick = () => set(!t.classList.contains('open'))
+      t.addEventListener('keydown', e => { if (e.key === 'Escape' && t.classList.contains('open')) { e.stopPropagation(); set(false, true) } })
+      t.addEventListener('focusout', e => { if (t.classList.contains('open') && e.relatedTarget && !t.contains(e.relatedTarget)) set(false) })
+      document.addEventListener('pointerdown', e => { if (t.classList.contains('open') && !t.contains(e.target)) set(false) })
+      t.addEventListener('click', e => { if (e.target.closest('#tools-list a, #tools-list button') && matchMedia('(max-width:1000px)').matches) setTimeout(() => set(false), 0) })
+      const dock = document.getElementById('sn-dock'); if (dock) t.querySelector('#tools-list').appendChild(dock)
+      return t.querySelector('#tools-list')
     },
     mountMapButton() {
       if (document.getElementById('mapbtn')) return
-      const st = document.createElement('style')
-      st.textContent = '#mapbtn{position:fixed;z-index:5;right:calc(2.2vw + 116px);bottom:2.4vh;border-radius:99px;padding:9px 16px;background:#fff;color:#12205A;border:1.5px solid #12205A;font:700 14px Outfit,system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 16px #12205a33}'
-      document.head.appendChild(st)
-      document.body.insertAdjacentHTML('beforeend', '<a id="mapbtn" href="sitemap.html">Site map</a>')
+      const a = document.createElement('a'); a.id = 'mapbtn'; a.className = 'tbtn'; a.href = 'sitemap.html'; a.textContent = 'Site map'
+      Site.tools().appendChild(a)
     },
   }
   window.SITE_SOURCE = window.SITE_SOURCE || (async () => {

@@ -2,13 +2,24 @@
 <script src="../comments.js"></script>
 <style>
 #home-wholesale .top{left:6vw;top:13vh;width:60vw}
-#home-wholesale .top p{margin:2vh 0 3vh;font-size:2.4vh;max-width:32em}
+#home-wholesale .top p{margin:calc(2*var(--v)) 0 calc(3*var(--v));font-size:max(15px,calc(2.4*var(--v)));max-width:32em}
 #home-wholesale .col{top:62vh;width:26vw}
-#home-wholesale .col p{margin:1vh 0 2vh;font-size:2vh}
+#home-wholesale .col p{margin:calc(1*var(--v)) 0 calc(2*var(--v));font-size:max(15px,calc(2*var(--v)))}
 #home-wholesale .c1{left:6vw}#home-wholesale .c2{left:37vw}#home-wholesale .c3{left:68vw}
-#home-wholesale .tiny{left:6vw;bottom:2.6vh;font-size:1.6vh;color:#4a5375}
+#home-wholesale .tiny{left:6vw;bottom:2.6vh;font-size:max(12px,calc(1.6*var(--v)));color:#4a5375}
+@media (max-aspect-ratio:1/1){
+ #home-wholesale .top{left:var(--pad);right:var(--pad);width:auto;top:calc(var(--top) - 4px)}
+ #home-wholesale .top h2{font-size:max(28px,calc(7*var(--v)))}
+ #home-wholesale .top p{margin:1.4vh 0 2vh;font-size:var(--fp)}
+ #home-wholesale .col{left:var(--pad);right:var(--pad);width:auto;display:grid;grid-template-columns:1fr auto;column-gap:14px;align-items:center}
+ #home-wholesale .col h3{grid-column:1}
+ #home-wholesale .col p{grid-column:1;margin:2px 0 0;font-size:max(14px,calc(2*var(--v)))}
+ #home-wholesale .col .pill{grid-column:2;grid-row:1/3;font-size:14px}
+ #home-wholesale .c1{top:50vh}#home-wholesale .c2{top:64vh}#home-wholesale .c3{top:77vh}
+ #home-wholesale .tiny{left:var(--pad);right:var(--pad);bottom:calc(var(--bottom) - 6px)}
+}
 </style>
-<section class="slide" id="home-wholesale" data-layout='{"a":0,"wave":[-0.03,0.5,1.5708],"bands":[["red",0.44],["blue",0.05],["yellow",0.05],["white",0.46]]}' data-name="Wholesale" data-tuck="down">
+<section class="slide" id="home-wholesale" data-layout='{"a":0,"wave":[-0.03,0.5,1.5708],"bands":[["red",0.44],["blue",0.05],["yellow",0.05],["white",0.46]]}' data-layout-portrait='{"a":0,"wave":[-0.03,0.5,1.5708],"bands":[["red",0.42],["blue",0.03],["yellow",0.03],["white",0.52]]}' data-name="Wholesale" data-tuck="down">
   <div class="bit top w"><h2>Buying by the case?</h2><p>Tell us how many and we'll send a price. Everything ships from our Texas warehouse.</p><a class="pill white" href="#">Ask for a quote</a></div>
   <div class="bit col c1"><h3>Private label</h3><p>Your name on our candy. allsomeday makes products for other companies.</p><a class="pill navy" href="#">Start a project</a></div>
   <div class="bit col c2"><h3>Where to buy</h3><p>Here, or in our Amazon store.</p><a class="pill navy" href="#">Visit on Amazon</a></div>

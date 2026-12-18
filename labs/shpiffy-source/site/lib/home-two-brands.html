@@ -3,14 +3,27 @@
 <style>
 #home-two-brands .l{left:5vw;top:15vh}
 #home-two-brands .r{right:5vw;top:15vh;text-align:right}
-#home-two-brands .l p,#home-two-brands .r p{margin:2vh 0 3vh;font-size:2.2vh;max-width:19em}
+#home-two-brands .l p,#home-two-brands .r p{margin:calc(2*var(--v)) 0 calc(3*var(--v));font-size:max(15px,calc(2.2*var(--v)));max-width:19em}
 #home-two-brands .r p{margin-left:auto}
-#home-two-brands .l .big,#home-two-brands .r .big{margin:0;font-size:15vh;max-width:none}
-#home-two-brands .i1{left:6vw;bottom:8vh;width:30vh;filter:drop-shadow(0 2vh 2vh #0004)}
-#home-two-brands .i2{left:24vw;bottom:12vh;width:24vh;filter:drop-shadow(0 2vh 2vh #0004)}
-#home-two-brands .i3{right:8vw;bottom:7vh;width:44vh;filter:drop-shadow(0 2vh 2vh #0004)}
+#home-two-brands .l .big,#home-two-brands .r .big{margin:0;font-size:max(44px,calc(15*var(--v)));max-width:none}
+#home-two-brands .i1{left:6vw;bottom:8vh;width:calc(30*var(--v))}
+#home-two-brands .i2{left:24vw;bottom:12vh;width:calc(24*var(--v))}
+#home-two-brands .i3{right:8vw;bottom:7vh;width:calc(44*var(--v))}
+#home-two-brands img{filter:drop-shadow(0 calc(2*var(--v)) calc(2*var(--v)) #0004)}
+@media (max-aspect-ratio:1/1){
+ #home-two-brands{--pw:min(32vw,18vh)}
+ #home-two-brands .pill{white-space:normal;text-align:center;line-height:1.15;padding-block:6px;max-width:100%}
+ #home-two-brands .l{left:var(--pad);right:auto;top:var(--top);width:calc(100vw - var(--pad)*2 - var(--pw) - 10px)}
+ #home-two-brands .r{left:var(--pad);right:auto;top:calc(50vh + 3.5vh);text-align:left;width:calc(100vw - var(--pad)*2 - var(--pw) - 10px)}
+ #home-two-brands .r p{margin-left:0}
+ #home-two-brands .l .big,#home-two-brands .r .big{font-size:max(40px,min(calc(14*var(--v)),13vw))}
+ #home-two-brands .l p,#home-two-brands .r p{margin:1.2vh 0 2vh;font-size:var(--fp)}
+ #home-two-brands .i1{left:auto;right:var(--pad);bottom:auto;top:calc(var(--top) + 1vh);width:var(--pw)}
+ #home-two-brands .i2{left:auto;right:calc(var(--pad) + var(--pw)*.3);bottom:auto;top:calc(var(--top) + 1vh + var(--pw)*.75);width:calc(var(--pw)*.7)}
+ #home-two-brands .i3{right:var(--pad);bottom:auto;top:calc(50vh + 5vh);width:var(--pw)}
+}
 </style>
-<section class="slide" id="home-two-brands" data-layout='{"a":90,"wave":[0.05,0.8,0],"bands":[["blue",0.5],["yellow",0.5]]}' data-name="Tiny Poke and Top Fruit">
+<section class="slide" id="home-two-brands" data-layout='{"a":90,"wave":[0.05,0.8,0],"bands":[["blue",0.5],["yellow",0.5]]}' data-layout-portrait='{"a":0,"wave":[-0.04,0.5,1.5708],"bands":[["blue",0.5],["yellow",0.5]]}' data-name="Tiny Poke and Top Fruit">
   <div class="bit l w" data-tuck="left"><p class="big">TINY<br>POKE</p><p>Toffee and caramel, one small bite at a time.</p><a class="pill white" href="#">Shop toffee and caramel</a></div>
   <img class="bit i1" data-tuck="left" src="img/almond-toffee.webp" alt="Tiny Poke almond toffee">
   <img class="bit i2" data-tuck="left" src="img/milk-caramel.webp" alt="Tiny Poke soft milk caramel">

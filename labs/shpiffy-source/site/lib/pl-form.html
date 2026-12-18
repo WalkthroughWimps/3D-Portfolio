@@ -2,14 +2,25 @@
 <script src="../comments.js"></script>
 <style>
 #pl-form .top{left:6vw;top:14vh;width:60vw}
-#pl-form .top p{margin-top:1.6vh;font-size:2.4vh}
-#pl-form form{left:6vw;top:44vh;width:62vw;display:grid;grid-template-columns:1fr 1fr;gap:1.6vh 1.4vw}
-#pl-form input,#pl-form textarea{width:100%;font:500 2.2vh Outfit,sans-serif;color:#12205A;background:#fff;border:.3vh solid #12205A;border-radius:1.6vh;padding:1.5vh 1.4vw}
-#pl-form textarea{grid-column:1/3;height:11vh;resize:none}
+#pl-form .top p{margin-top:calc(1.6*var(--v));font-size:max(15px,calc(2.4*var(--v)))}
+#pl-form form{left:6vw;top:44vh;width:62vw;display:grid;grid-template-columns:1fr 1fr;gap:calc(1.6*var(--v)) 1.4vw}
+#pl-form input,#pl-form textarea{width:100%;font:500 max(16px,calc(2.2*var(--v))) Outfit,sans-serif;color:#12205A;background:#fff;border:max(2px,calc(.3*var(--v))) solid #12205A;border-radius:calc(1.6*var(--v));min-height:44px;padding:calc(1.2*var(--v)) 1.4vw}
+#pl-form textarea{grid-column:1/3;height:calc(11*var(--v));resize:none}
 #pl-form form .pill{grid-column:1/3;justify-self:start;border:0;cursor:pointer;font-family:inherit}
-#pl-form .side{left:72vw;top:46vh;width:22vw;font-size:2.2vh}
+#pl-form .side{left:72vw;top:46vh;width:22vw;font-size:max(15px,calc(2.2*var(--v)))}
+@media (max-aspect-ratio:1/1){
+ #pl-form .top{left:var(--pad);right:var(--pad);width:auto;top:calc(var(--top) - 4px)}
+ #pl-form .top h2{font-size:max(28px,calc(7*var(--v)))}
+ #pl-form .top p{margin-top:1vh;font-size:var(--fp)}
+ #pl-form form{left:var(--pad);right:var(--pad);width:auto;top:31vh;grid-template-columns:1fr;gap:10px 14px}
+ #pl-form input,#pl-form textarea{border-radius:14px;padding:0 14px}
+ #pl-form textarea{grid-column:1/-1;height:max(72px,9vh);padding:10px 14px}
+ #pl-form form .pill{grid-column:1/-1}
+ #pl-form .side{left:var(--pad);right:var(--pad);width:auto;top:auto;bottom:var(--bottom)}
+}
+@media (max-aspect-ratio:1/1) and (min-width:600px){#pl-form form{grid-template-columns:1fr 1fr}}
 </style>
-<section class="slide" id="pl-form" data-layout='{"a":0,"wave":[-0.04,0.5,1.5708],"bands":[["red",0.36],["white",0.64]]}' data-name="Request form" data-tuck="down">
+<section class="slide" id="pl-form" data-layout='{"a":0,"wave":[-0.04,0.5,1.5708],"bands":[["red",0.36],["white",0.64]]}' data-layout-portrait='{"a":0,"wave":[-0.03,0.5,1.5708],"bands":[["red",0.3],["white",0.7]]}' data-name="Request form" data-tuck="down">
   <div class="bit top w"><h2>Start a request.</h2><p>A few details are plenty. We'll write back.</p></div>
   <form class="bit" onsubmit="return false">
     <input aria-label="Name" placeholder="Name"><input aria-label="Company" placeholder="Company">

@@ -7,20 +7,19 @@
 .sn button.quiet{border-color:transparent;background:none}
 .sn :focus-visible{outline:3px solid var(--sn-navy);outline-offset:2px}
 
-/* The two small buttons beside "Transitions" */
-#sn-dock{position:fixed;z-index:5;bottom:2.4vh;right:2.2vw;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 4.4vw)}
-#sn-dock button{padding:9px 14px;font-size:14px;box-shadow:0 4px 16px #12205a33}
-#sn-dock button[aria-pressed=true]{background:var(--sn-yellow);border-color:var(--sn-navy)}
+/* The Notes and List buttons live inside the shared tools group (see slides.css); the status sits just above it */
 #sn-dock .count{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:99px;background:var(--sn-red);color:#fff;font-size:12px;line-height:20px;text-align:center}
+#sn-dock button[aria-pressed=true]{background:var(--sn-yellow);border-color:var(--sn-navy)}
 #sn-dock .count:empty{display:none}
-#sn-status{position:fixed;right:20px;bottom:calc(2.4vh + 52px);font-size:12px;color:#4a5375;background:#ffffffd9;border-radius:99px;padding:3px 9px;max-width:40vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sn-status{position:fixed;z-index:5;right:var(--edge,20px);bottom:calc(var(--bot,20px) + var(--bar-h,40px) + 8px);font-size:12px;color:#4a5375;background:#ffffffe6;box-shadow:0 2px 8px #12205a22;border-radius:99px;padding:3px 10px;max-width:calc(100vw - 2*var(--edge,20px));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #sn-status.bad{color:#fff;background:var(--sn-red);cursor:pointer}
 #sn-status:empty{display:none}
+body:has(#tools.open) #sn-status{display:none}
 
 /* Note mode: a layer under the menu and dots that catches the click */
 #sn-catch{position:fixed;inset:0;z-index:2;cursor:crosshair;outline-offset:-6px}
 #sn-catch::after{content:"";position:absolute;inset:0;border:3px dashed #FFC41F;pointer-events:none}
-#sn-hint{position:fixed;z-index:5;left:50%;top:calc(2.2vh + max(6.4vh,44px) + 12px);transform:translateX(-50%);padding:8px 14px;border-radius:99px;background:var(--sn-yellow);color:var(--sn-navy);font:700 13px Outfit,system-ui,sans-serif;box-shadow:0 4px 16px #12205a33;pointer-events:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+#sn-hint{position:fixed;z-index:5;left:50%;top:calc(var(--nav-top,2.2vh) + var(--nav-h,46px) + 12px);transform:translateX(-50%);padding:8px 14px;border-radius:99px;background:var(--sn-yellow);color:var(--sn-navy);font:700 13px Outfit,system-ui,sans-serif;box-shadow:0 4px 16px #12205a33;pointer-events:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
 
 /* Pins and sketches */
 #sn-pins{position:fixed;inset:0;z-index:4;pointer-events:none}
@@ -62,7 +61,7 @@
 #sn-surface svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 
 /* The list of all notes */
-#sn-panel{position:fixed;z-index:6;right:2.2vw;top:11vh;bottom:9vh;width:340px;max-width:calc(100vw - 20px);overflow:auto;padding:14px 16px 16px;border-radius:18px;background:#fff;box-shadow:0 10px 40px #12205a44;font-size:13px;overscroll-behavior:contain}
+#sn-panel{position:fixed;z-index:7;right:var(--edge,2.2vw);top:var(--top,11vh);bottom:var(--bottom,9vh);width:min(340px,calc(100vw - 2*var(--edge,10px)));overflow:auto;padding:14px 16px 16px;border-radius:18px;background:#fff;box-shadow:0 10px 40px #12205a44;font-size:13px;overscroll-behavior:contain}
 #sn-panel header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 #sn-panel header b{flex:1;font-size:18px;letter-spacing:-.02em}
 #sn-panel .x{border:0!important;font-size:22px!important;padding:0 6px!important}
@@ -81,4 +80,3 @@
 .sn .copy{margin-left:auto}
 
 @media (prefers-reduced-motion:reduce){.sn-pin{transition:none}}
-@media (max-width:760px){#sn-dock{right:auto;left:2.2vw}}
