@@ -45,6 +45,9 @@ fs.mkdirSync(routeOutput, { recursive: true });
 fs.copyFileSync(path.join(labs, "index.html"), path.join(output, "index.html"));
 fs.copyFileSync(path.join(labs, "styles.css"), path.join(output, "styles.css"));
 fs.copyFileSync(path.join(labs, "labs.js"), path.join(output, "labs.js"));
+// Publish only the portable demo, which resets to sample data on reload.
+fs.mkdirSync(path.join(output, "house-tracker"), { recursive: true });
+fs.copyFileSync(path.join(labs, "house-tracker", "index.html"), path.join(output, "house-tracker", "index.html"));
 fs.cpSync(path.join(labs, "previews"), path.join(output, "previews"), { recursive: true });
 fs.cpSync(path.join(cakeSource, "cake"), cakeOutput, { recursive: true });
 fs.cpSync(shpiffySource, shpiffyOutput, { recursive: true });
@@ -58,7 +61,7 @@ for (const file of ["_headers", "_redirects"]) {
   const rules = fs.readFileSync(path.join(topFruitSource, file), "utf8");
   fs.appendFileSync(path.join(output, file), `\n${rules}`, "utf8");
 }
-fs.appendFileSync(path.join(output, "_redirects"), "\n/shpiffy /shpiffy/ 301\n/arcade /arcade/ 301\n/piano /piano/ 301\n", "utf8");
+fs.appendFileSync(path.join(output, "_redirects"), "\n/house-tracker /house-tracker/ 301\n/shpiffy /shpiffy/ 301\n/arcade /arcade/ 301\n/piano /piano/ 301\n", "utf8");
 // One Worker (labs/labs-worker.js) builds the landing page's list of sites in the owner's chosen order, runs the
 // owner's Settings panel and lets a site be switched off. _routes.json runs the Worker only for the landing page,
 // the settings API and each listed site's own addresses; every other address on Labs is served as plain files.
@@ -117,7 +120,7 @@ globalThis.RV_RUNTIME_CONFIG = Object.freeze({
 `;
 fs.writeFileSync(path.join(routeOutput, "scripts", "config", "runtime-config.js"), runtimeConfig, "utf8");
 
-const readme = `# Matt Hall Labs build\n\n- / is the Labs landing page. _worker.js builds its list of sites on the server from the owner's settings (KV binding LABS_SETTINGS; sign-in with the secrets LABS_ADMIN_USER and LABS_ADMIN_PASSWORD). It keeps the order of the cards, and whether each site is Listed, Unlisted (link still works) or Off (its address shows the Labs 404).\n- /routemap/ is the Route Map browser-local sandbox.\n- /cake/ is a generated public snapshot of the Cake studio. Its authoritative source is https://github.com/WalkthroughWimps/cake.\n- /top-fruit/ is a public demo of a wholesale candy website, forwarded (GET and HEAD only) to the top-fruit-labs-demo Pages project, which is built and deployed from the TOP FRUIT workspace. Its inquiry form and staff inquiry tracker run only in the visitor's browser with sample data; nothing is sent. labs/top-fruit-source/ is an older placeholder that the Worker no longer serves.\n- /shpiffy/ is a public storefront prototype. Checkout, account access and request forms are simulated in the browser.\n- /remodeling/ (Alder House) and /landscaping/ (Redbud), with the unlisted company previews under them, are forwarded to the local-business-sites Pages project, built from its own repository.
+const readme = `# Matt Hall Labs build\n\n- / is the Labs landing page. _worker.js builds its list of sites on the server from the owner's settings (KV binding LABS_SETTINGS; sign-in with the secrets LABS_ADMIN_USER and LABS_ADMIN_PASSWORD). It keeps the order of the cards, and whether each site is Listed, Unlisted (link still works) or Off (its address shows the Labs 404).\n- /house-tracker/ is the browser-only rental management demo.\n- /routemap/ is the Route Map browser-local sandbox.\n- /cake/ is a generated public snapshot of the Cake studio. Its authoritative source is https://github.com/WalkthroughWimps/cake.\n- /top-fruit/ is a public demo of a wholesale candy website, forwarded (GET and HEAD only) to the top-fruit-labs-demo Pages project, which is built and deployed from the TOP FRUIT workspace. Its inquiry form and staff inquiry tracker run only in the visitor's browser with sample data; nothing is sent. labs/top-fruit-source/ is an older placeholder that the Worker no longer serves.\n- /shpiffy/ is a public storefront prototype. Checkout, account access and request forms are simulated in the browser.\n- /remodeling/ (Alder House) and /landscaping/ (Redbud), with the unlisted company previews under them, are forwarded to the local-business-sites Pages project, built from its own repository.
 - /arcade/ and /piano/ are standalone copies of the portfolio's arcade and toy piano, built from its current files by labs/standalone/build.js. Their large files are forwarded (GET and HEAD only) from assets.matthallportfolio.com under /arcade/media/ and /piano/media/.
 - /teachers-game-site/ is forwarded, with no password, to a private Pages project holding the Teacher's Game Site build (labs/teachers-game-gate). It is unlisted by default and needs the secret TEACHERS_GAME_UPSTREAM_KEY.\n- Cake's route-scoped headers and redirects are retained. The host 404 is a generic Labs page so it does not brand unrelated missing routes as Cake pages.\n- Tracker is intentionally not bundled here; its public demo deploys separately.\n- The demos themselves contain no Cloudflare admin route, GitHub credential, or server write path. The only server write is the owner's Labs Settings API (/labs-admin/api/), behind sign-in, which stores site visibility in KV.\n`;
 fs.writeFileSync(path.join(output, "README-LABS-DEPLOYMENT.md"), readme, "utf8");
