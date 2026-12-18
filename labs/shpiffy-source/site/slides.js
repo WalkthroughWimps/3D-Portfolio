@@ -306,7 +306,7 @@ window.startSlides = function (opts = {}) {
       .sort((a, b) => Math.abs(a.r.top - b.r.top) > 40 ? a.r.top - b.r.top : a.r.left - b.r.left)
     const dur = T(S, S.tuckMs), gap = T(S, S.tuckGap)
     const anims = bits.map(({ el }, i) => {
-      const [move, clip] = MOVE[el.dataset.tuck || slide.dataset.tuck || 'down']
+      const port = innerHeight > innerWidth, [move, clip] = MOVE[(port && (el.dataset.tuckPortrait || slide.dataset.tuckPortrait)) || el.dataset.tuck || slide.dataset.tuck || 'down']
       const hid = S.tuckStyle === 'fade' ? { opacity: 0, transform: 'translateY(2vh)' } : { transform: move, clipPath: clip }
       const shown = S.tuckStyle === 'fade' ? { opacity: 1, transform: 'none' } : { transform: 'none', clipPath: 'inset(0 0 0 0)' }
       const a = el.animate(away ? [shown, hid] : [hid, shown], { duration: dur, delay: start + i * gap, easing: away ? 'cubic-bezier(.55,0,.8,.4)' : 'cubic-bezier(.25,.6,.3,1)', fill: 'both' })
@@ -360,7 +360,7 @@ window.startSlides = function (opts = {}) {
     <label for="ed-scrub">Scrub leaving</label>
     <input type="range" id="ed-scrub" min="0" max="1000" value="0">
   </div>
-  <fieldset><legend>Whole site</legend><label for="ed-speed">Speed <output id="ed-speedOut"></output></label><input type="range" id="ed-speed" min="25" max="300" step="5"></fieldset>
+  <fieldset><legend>Whole site</legend><label for="ed-speed">Speed <output id="ed-speedOut"></output></label><input type="range" id="ed-speed" min="25" max="300" step="5"><label class="full"><input type="checkbox" id="ed-full"> Full motion, even when this device asks for less</label></fieldset>
   <div id="ed-fields"></div>
   <div class="acts"><button id="ed-copy" type="button">Copy all settings</button><button id="ed-reset" type="button">Reset this slide</button></div>
 </aside>`)
@@ -398,7 +398,14 @@ window.startSlides = function (opts = {}) {
     busy = true
     const from = index
     index = next; mark(); fill(); history.replaceState(null, '', '#' + (next + 1))
-    if (calm.matches) { finish({ anims: [], j: next }, true); busy = false; announce(); return }
+    if (calm.matches && localStorage.getItem('slides-motion') !== 'full') { // less motion: a soft fade instead of the full change
+      const ms = 180, out = [canvas, slides[from]].map(el => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, fill: 'forwards' }))
+      await wait(ms)
+      finish({ anims: [], j: next }, true)
+      out.forEach(a => a.cancel())
+      ;[canvas, slides[next]].forEach(el => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms * 1.4 }))
+      busy = false; announce(); return
+    }
     const r = begin(from, next)
     await play(r, 0, r.ms)
     finish(r, true)
@@ -438,7 +445,7 @@ window.startSlides = function (opts = {}) {
 
   // ---- The transition editor: settings for the slide on screen, previews against any other slide ----
   const ed = document.getElementById('editor'), ui = {}
-  ;['title', 'other', 'in', 'out', 'scrub', 'fields', 'copy', 'reset', 'speed', 'speedOut', 'close'].forEach(k => { ui[k] = document.getElementById('ed-' + k) })
+  ;['title', 'other', 'in', 'out', 'scrub', 'fields', 'copy', 'reset', 'speed', 'speedOut', 'full', 'close'].forEach(k => { ui[k] = document.getElementById('ed-' + k) })
   const opener = document.getElementById('edit')
   function toggle(open = ed.hidden) { settle(); ed.hidden = !open; opener.setAttribute('aria-expanded', open); if (open) fill() }
   opener.onclick = () => toggle(); ui.close.onclick = () => toggle(false)
@@ -469,6 +476,8 @@ window.startSlides = function (opts = {}) {
     keep(); settle()
     if (el.type === 'range') el.previousElementSibling.querySelector('output').textContent = v + FIELDS[k][4]
   })
+  ui.full.checked = localStorage.getItem('slides-motion') === 'full'
+  ui.full.onchange = () => { if (ui.full.checked) localStorage.setItem('slides-motion', 'full'); else localStorage.removeItem('slides-motion') }
   ui.speed.oninput = () => { saved.global.speed = +ui.speed.value; ui.speedOut.textContent = ui.speed.value + '%'; keep(); settle() }
   ui.other.onchange = settle
   ui.in.onclick = async () => { // arrive here from the other slide, and stay

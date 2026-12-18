@@ -6,15 +6,16 @@
 #ab-intro .intro{left:6vw;top:40vh;width:52vw;font-size:max(16px,calc(2.8*var(--v)))}
 #ab-intro .story{left:6vw;bottom:13vh;width:56vw;font-size:max(15px,calc(2.6*var(--v)));font-weight:700}
 @media (max-aspect-ratio:1/1){
- #ab-intro .kick{left:var(--pad);top:var(--top)}
- #ab-intro h1{left:var(--pad);right:var(--pad);top:calc(var(--top) + 2.2*var(--v) + 12px);font-size:min(calc(21*var(--v)),17vw)}
- #ab-intro .intro{left:var(--pad);right:var(--pad);width:auto;top:calc(var(--top) + 2.2*var(--v) + 12px + min(calc(21*var(--v)),17vw) + 3vh);font-size:max(17px,calc(2.8*var(--v)));max-width:30em}
- #ab-intro .story{left:var(--pad);right:var(--pad);width:auto;bottom:var(--bottom);max-width:30em}
+ #ab-intro{--zl:36;--amp:5;--zx:calc(var(--zl)*1vw + var(--amp)*1vw + 8px)}
+ #ab-intro .kick{left:var(--zx);top:var(--top)}
+ #ab-intro h1{left:var(--zx);right:var(--pad);top:calc(var(--top) + 2.2*var(--v) + 12px);font-size:min(calc(21*var(--v)),9vw)}
+ #ab-intro .intro{left:var(--zx);right:var(--pad);width:auto;top:calc(var(--top) + 2.2*var(--v) + 12px + min(calc(21*var(--v)),9vw) + 3vh);font-size:max(15px,min(calc(2.8*var(--v)),4.2vw))}
+ #ab-intro .story{left:var(--pad);right:auto;bottom:auto;top:var(--top);width:calc(var(--zl)*1vw - var(--pad) - 8px);font-size:max(13px,3.5vw);line-height:1.25}
 }
 </style>
-<section class="slide" id="ab-intro" data-layout='{"a":0,"wave":[-0.05,0.5,1.5708],"bands":[["blue",0.7],["yellow",0.3]]}' data-layout-portrait='{"a":0,"wave":[-0.05,0.5,1.5708],"bands":[["blue",0.68],["yellow",0.32]]}' data-name="allsomeday" data-tuck="down">
+<section class="slide" id="ab-intro" data-layout='{"a":0,"wave":[-0.05,0.5,1.5708],"bands":[["blue",0.7],["yellow",0.3]]}' data-layout-portrait='{"a":-90,"wave":[-0.05,0.5,1.5708],"bands":[["blue",0.64],["yellow",0.36]]}' data-name="allsomeday" data-tuck="down" data-tuck-portrait="right">
   <p class="bit kick w">About</p>
   <h1 class="bit w">allsomeday</h1>
   <p class="bit intro w">We import and sell Tiny Poke and Top Fruit in the US, and we make private-label candy for other companies.</p>
-  <p class="bit story">[Her story here: two or three sentences]</p>
+  <p class="bit story" data-tuck-portrait="left">[Her story here: two or three sentences]</p>
 </section>

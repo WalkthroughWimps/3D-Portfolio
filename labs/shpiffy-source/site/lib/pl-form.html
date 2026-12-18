@@ -9,24 +9,24 @@
 #pl-form form .pill{grid-column:1/3;justify-self:start;border:0;cursor:pointer;font-family:inherit}
 #pl-form .side{left:72vw;top:46vh;width:22vw;font-size:max(15px,calc(2.2*var(--v)))}
 @media (max-aspect-ratio:1/1){
- #pl-form .top{left:var(--pad);right:var(--pad);width:auto;top:calc(var(--top) - 4px)}
- #pl-form .top h2{font-size:max(28px,calc(7*var(--v)))}
- #pl-form .top p{margin-top:1vh;font-size:var(--fp)}
- #pl-form form{left:var(--pad);right:var(--pad);width:auto;top:31vh;grid-template-columns:1fr;gap:10px 14px}
+ #pl-form{--zl:54;--zx:calc(var(--zl)*1vw + 2vw + 8px)}
+ #pl-form .top{left:var(--zx);right:var(--pad);width:auto;top:calc(var(--top) - 4px)}
+ #pl-form .top h2{font-size:max(26px,min(calc(7*var(--v)),7.4vw))}
+ #pl-form .top p{margin-top:1vh;font-size:max(14px,min(var(--fp),3.8vw))}
+ #pl-form form{left:var(--pad);right:auto;width:calc(var(--zl)*1vw - var(--pad) - 10px);top:calc(var(--top) - 4px);grid-template-columns:1fr;gap:10px}
  #pl-form input,#pl-form textarea{border-radius:14px;padding:0 14px}
  #pl-form textarea{grid-column:1/-1;height:max(72px,9vh);padding:10px 14px}
  #pl-form form .pill{grid-column:1/-1}
- #pl-form .side{left:var(--pad);right:var(--pad);width:auto;top:auto;bottom:var(--bottom)}
+ #pl-form .side{left:var(--pad);right:auto;width:calc(var(--zl)*1vw - var(--pad) - 10px);top:auto;bottom:var(--bottom);font-size:max(13px,3.5vw)}
 }
-@media (max-aspect-ratio:1/1) and (min-width:600px){#pl-form form{grid-template-columns:1fr 1fr}}
 </style>
-<section class="slide" id="pl-form" data-layout='{"a":0,"wave":[-0.04,0.5,1.5708],"bands":[["red",0.36],["white",0.64]]}' data-layout-portrait='{"a":0,"wave":[-0.03,0.5,1.5708],"bands":[["red",0.3],["white",0.7]]}' data-name="Request form" data-tuck="down">
+<section class="slide" id="pl-form" data-layout='{"a":0,"wave":[-0.04,0.5,1.5708],"bands":[["red",0.36],["white",0.64]]}' data-layout-portrait='{"a":-90,"wave":[-0.04,0.5,1.5708],"bands":[["red",0.46],["white",0.54]]}' data-name="Request form" data-tuck="down" data-tuck-portrait="right">
   <div class="bit top w"><h2>Start a request.</h2><p>A few details are plenty. We'll write back.</p></div>
-  <form class="bit" onsubmit="return false">
+  <form class="bit" data-tuck-portrait="left" onsubmit="return false">
     <input aria-label="Name" placeholder="Name"><input aria-label="Company" placeholder="Company">
     <input type="email" aria-label="Email" placeholder="Email"><input aria-label="Rough quantity" placeholder="Rough quantity (cases)">
     <textarea aria-label="Message" placeholder="Tell us about your idea"></textarea>
     <button class="pill navy" type="submit">Send</button>
   </form>
-  <p class="bit side">Prefer email? [Contact email]</p>
+  <p class="bit side" data-tuck-portrait="left">Prefer email? [Contact email]</p>
 </section>

@@ -8,15 +8,15 @@
 #at-buy .step{display:inline-flex;align-items:center;gap:calc(1*var(--v));border:max(2px,calc(.3*var(--v))) solid #12205A;border-radius:99px;padding:calc(.5*var(--v)) calc(1*var(--v))}
 #at-buy .step button{width:max(36px,calc(4.4*var(--v)));height:max(36px,calc(4.4*var(--v)));border:0;border-radius:50%;background:#12205A;color:#fff;font:700 max(18px,calc(2.6*var(--v))) Outfit,sans-serif;cursor:pointer;line-height:1}
 #at-buy .step output{min-width:calc(3*var(--v));text-align:center;font-weight:700;font-size:max(16px,calc(2.6*var(--v)))}
-@media (max-aspect-ratio:1/1){#at-buy h1{font-size:max(34px,min(calc(9.5*var(--v)),12vw))}}
+@media (max-aspect-ratio:1/1){#at-buy h1{font-size:max(30px,min(calc(9.5*var(--v)),9.4vw))}}
 </style>
-<section class="slide hero" id="at-buy" data-layout='{"a":0,"wave":[-0.05,0.5,1.5708],"bands":[["white",0.66],["red",0.34]]}' data-layout-portrait='{"a":0,"wave":[-0.04,0.5,1.5708],"bands":[["white",0.62],["red",0.38]]}' data-name="Buy" data-tuck="down">
+<section class="slide hero" id="at-buy" data-layout='{"a":0,"wave":[-0.05,0.5,1.5708],"bands":[["white",0.66],["red",0.34]]}' data-layout-portrait='{"a":-90,"wave":[-0.05,0.5,1.5708],"bands":[["white",0.66],["red",0.34]]}' data-name="Buy" data-tuck="down" data-tuck-portrait="right">
   <p class="bit kick">Tiny Poke</p>
   <div class="bit head"><h1>Almond toffee</h1><p class="size">3.8 oz bag</p><p class="price">$7.99</p>
     <div class="buy"><span class="step" role="group" aria-label="Quantity"><button type="button" aria-label="Less" data-d="-1">&minus;</button><output>1</output><button type="button" aria-label="More" data-d="1">+</button></span><a class="pill navy" href="#">Add to cart</a></div></div>
   <div class="sun" data-disc="yellow"></div>
-  <img class="bit bag" src="img/almond-toffee.webp" alt="Tiny Poke almond toffee">
-  <p class="bit tag w">Toffee and caramel, one small bite at a time.</p>
+  <img class="bit bag" data-tuck-portrait="down" src="img/almond-toffee.webp" alt="Tiny Poke almond toffee">
+  <p class="bit tag w" data-tuck-portrait="left">Toffee and caramel, one small bite at a time.</p>
 </section>
 <script>
 (function(){

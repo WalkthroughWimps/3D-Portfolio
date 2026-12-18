@@ -10,12 +10,12 @@
 @media (max-aspect-ratio:1/1){
  #tp-duo .l{left:var(--pad);right:var(--pad);top:var(--top);bottom:auto;width:auto}
  #tp-duo .l p{margin:1vh 0 0;max-width:26em}
- #tp-duo .r{left:var(--pad);right:var(--pad);bottom:var(--bottom);top:auto;text-align:left}
+ #tp-duo .r{left:auto;right:var(--pad);bottom:var(--bottom);top:auto;text-align:right}
  #tp-duo .r p{margin:1vh 0 1.8vh}
  #tp-duo .l h2,#tp-duo .r h2{font-size:max(30px,calc(7*var(--v)))}
 }
 </style>
-<section class="slide" id="tp-duo" data-layout='{"a":120,"wave":[0,0.8,0],"bands":[["blue",0.5],["white",0.05],["yellow",0.45]]}' data-layout-portrait='{"a":0,"wave":[-0.03,0.5,1.5708],"bands":[["blue",0.4],["white",0.04],["yellow",0.56]]}' data-name="Toffee duo" data-tuck="down">
+<section class="slide" id="tp-duo" data-layout='{"a":120,"wave":[0,0.8,0],"bands":[["blue",0.5],["white",0.05],["yellow",0.45]]}' data-layout-portrait='{"a":30,"wave":[0,0.8,0],"bands":[["blue",0.5],["white",0.05],["yellow",0.45]]}' data-name="Toffee duo" data-tuck="down">
   <div class="bit l w" data-tuck="left"><h2>Toffee duo</h2><p>Almond toffee and soft milk caramel, together. A good first taste of Tiny Poke.</p></div>
   <img class="bit duo" data-tuck="down" src="img/toffee-duo.webp" alt="The Tiny Poke toffee duo">
   <div class="bit r" data-tuck="right"><h2>Two bags.</h2><p>$14.43</p><a class="pill navy" href="#">Add to cart</a></div>
@@ -29,7 +29,7 @@
     const W=innerWidth,H=innerHeight
     if(H>W){
       const a=L.getBoundingClientRect(),b=R.getBoundingClientRect(),gap=b.top-a.bottom
-      let h=Math.min(gap-12,W*.84*838/900,H*.5); h=Math.max(h,60)
+      let h=Math.min(gap-34,W*.84*838/900,H*.5); h=Math.max(h,60)
       const w=h*900/838, cy=(a.bottom+b.top)/2
       Object.assign(img.style,{left:W/2-w/2+'px',top:cy-h/2+'px',width:w+'px'}); return
     }

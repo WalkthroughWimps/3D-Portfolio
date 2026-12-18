@@ -8,16 +8,17 @@
 #__ID__ .head p{margin:calc(2.4*var(--v)) 0 calc(3*var(--v));font-size:max(15px,calc(2.4*var(--v)));max-width:28em}
 #__ID__ .pic{right:8vw;top:36vh;width:calc(34*var(--v));filter:drop-shadow(0 calc(2*var(--v)) calc(2*var(--v)) #0004)}
 @media (max-aspect-ratio:1/1){
- #__ID__ .strip{left:var(--pad);right:var(--pad);top:var(--top);height:auto;flex-wrap:wrap;gap:8px 16px}
- #__ID__ .strip p{flex:1 1 220px}
- #__ID__ .head{left:var(--pad);right:var(--pad);width:auto;top:32vh}
- #__ID__ .head h1{font-size:max(34px,min(calc(9.5*var(--v)),11.5vw))}
- #__ID__ .head p{margin:1.6vh 0 2.4vh;font-size:var(--fp)}
- #__ID__ .pic{right:var(--pad);bottom:var(--bottom);top:auto;width:min(34vw,18vh)}
+ #__ID__{--zx:calc(64vw + 3vw + 8px)}
+ #__ID__ .strip{left:var(--zx);right:var(--pad);top:var(--top);height:auto;flex-direction:column;align-items:flex-start;gap:12px}
+ #__ID__ .strip p{flex:none;font-size:max(15px,4.2vw)}
+ #__ID__ .head{left:var(--pad);right:auto;width:calc(64vw - var(--pad) - 10px);top:var(--top)}
+ #__ID__ .head h1{font-size:max(30px,min(calc(9.5*var(--v)),9.6vw))}
+ #__ID__ .head p{margin:1.6vh 0 2.4vh;font-size:max(14px,min(var(--fp),4vw))}
+ #__ID__ .pic{left:var(--pad);right:auto;bottom:var(--bottom);top:auto;width:min(40vw,22vh)}
 }
 </style>
-<section class="slide" id="__ID__" data-layout='{"a":0,"wave":[-0.03,0.5,1.5708],"bands":[["yellow",0.26],["white",0.74]]}' data-layout-portrait='{"a":0,"wave":[-0.03,0.5,1.5708],"bands":[["yellow",0.27],["white",0.73]]}' data-name="Announcement band" data-tuck="down">
+<section class="slide" id="__ID__" data-layout='{"a":0,"wave":[-0.03,0.5,1.5708],"bands":[["yellow",0.26],["white",0.74]]}' data-layout-portrait='{"a":-90,"wave":[-0.03,0.5,1.5708],"bands":[["yellow",0.36],["white",0.64]]}' data-name="Announcement band" data-tuck="down" data-tuck-portrait="right">
   <div class="bit strip"><p>[Free shipping on orders over $00]</p><a class="pill navy" href="#">[Shop now]</a></div>
-  <div class="bit head"><h1>[What is new this month.]</h1><p>[A sentence or two about the news, the sale or the new flavor.]</p><a class="pill navy" href="#">[Learn more]</a></div>
-  <img class="bit pic" src="img/mango-jelly.webp" alt="[Product image]">
+  <div class="bit head" data-tuck-portrait="left"><h1>[What is new this month.]</h1><p>[A sentence or two about the news, the sale or the new flavor.]</p><a class="pill navy" href="#">[Learn more]</a></div>
+  <img class="bit pic" data-tuck-portrait="down" src="img/mango-jelly.webp" alt="[Product image]">
 </section>

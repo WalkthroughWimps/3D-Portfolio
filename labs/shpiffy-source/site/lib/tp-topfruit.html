@@ -7,16 +7,18 @@
 #tp-topfruit .jel{right:9vw;top:16vh;width:calc(30*var(--v));filter:drop-shadow(0 calc(2*var(--v)) calc(2*var(--v)) #0003)}
 #tp-topfruit .note{left:6vw;bottom:13vh;font-size:max(15px,calc(2.4*var(--v)));font-weight:700}
 @media (max-aspect-ratio:1/1){
- #tp-topfruit .kick{left:var(--pad);top:var(--top)}
- #tp-topfruit .head{left:var(--pad);right:var(--pad);width:auto;top:calc(var(--top) + 2.2*var(--v) + 14px)}
- #tp-topfruit .head p{margin:1.6vh 0 2.4vh}
- #tp-topfruit .jel{right:auto;left:calc(50% - var(--w)/2);width:var(--w);--w:min(42vw,26vh);top:56vh}
- #tp-topfruit .note{left:var(--pad);right:var(--pad);bottom:var(--bottom)}
+ #tp-topfruit{--zl:34;--amp:5;--zx:calc(var(--zl)*1vw + var(--amp)*1vw + 8px)}
+ #tp-topfruit .kick{left:var(--zx);top:var(--top)}
+ #tp-topfruit .head{left:var(--zx);right:var(--pad);width:auto;top:calc(var(--top) + 2.2*var(--v) + 14px)}
+ #tp-topfruit .head h1{font-size:max(32px,min(calc(12*var(--v)),10.4vw))}
+ #tp-topfruit .head p{margin:1.6vh 0 2.4vh;font-size:max(15px,min(var(--fp),4.2vw))}
+ #tp-topfruit .jel{left:auto;right:var(--pad);width:var(--w);--w:min(58vw,36vh);top:auto;bottom:var(--bottom)}
+ #tp-topfruit .note{left:var(--pad);right:auto;bottom:auto;top:var(--top);width:calc(var(--zl)*1vw - var(--pad) - 8px);font-size:max(13px,3.5vw);line-height:1.25}
 }
 </style>
-<section class="slide" id="tp-topfruit" data-layout='{"a":0,"wave":[-0.05,0.5,1.5708],"bands":[["yellow",0.72],["blue",0.28]]}' data-name="Also: Top Fruit" data-tuck="down">
+<section class="slide" id="tp-topfruit" data-layout='{"a":0,"wave":[-0.05,0.5,1.5708],"bands":[["yellow",0.72],["blue",0.28]]}' data-layout-portrait='{"a":-90,"wave":[-0.05,0.5,1.5708],"bands":[["yellow",0.66],["blue",0.34]]}' data-name="Also: Top Fruit" data-tuck="down" data-tuck-portrait="right">
   <p class="bit kick">Also from allsomeday</p>
   <div class="bit head"><h1>Top Fruit</h1><p>Chewy candy made with fruit juice.</p><a class="pill navy" href="index.html?p=top-fruit">Meet Top Fruit &rarr;</a></div>
-  <img class="bit jel" src="img/mango-jelly.webp" alt="Top Fruit mango jelly">
-  <p class="bit note w">Imported and sold in the US by allsomeday.</p>
+  <img class="bit jel" data-tuck-portrait="down" src="img/mango-jelly.webp" alt="Top Fruit mango jelly">
+  <p class="bit note w" data-tuck-portrait="left">Imported and sold in the US by allsomeday.</p>
 </section>

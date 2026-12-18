@@ -8,21 +8,23 @@
 #home-wholesale .c1{left:6vw}#home-wholesale .c2{left:37vw}#home-wholesale .c3{left:68vw}
 #home-wholesale .tiny{left:6vw;bottom:2.6vh;font-size:max(12px,calc(1.6*var(--v)));color:#4a5375}
 @media (max-aspect-ratio:1/1){
- #home-wholesale .top{left:var(--pad);right:var(--pad);width:auto;top:calc(var(--top) - 4px)}
- #home-wholesale .top h2{font-size:max(28px,calc(7*var(--v)))}
- #home-wholesale .top p{margin:1.4vh 0 2vh;font-size:var(--fp)}
- #home-wholesale .col{left:var(--pad);right:var(--pad);width:auto;display:grid;grid-template-columns:1fr auto;column-gap:14px;align-items:center}
- #home-wholesale .col h3{grid-column:1}
- #home-wholesale .col p{grid-column:1;margin:2px 0 0;font-size:max(14px,calc(2*var(--v)))}
- #home-wholesale .col .pill{grid-column:2;grid-row:1/3;font-size:14px}
- #home-wholesale .c1{top:50vh}#home-wholesale .c2{top:64vh}#home-wholesale .c3{top:77vh}
- #home-wholesale .tiny{left:var(--pad);right:var(--pad);bottom:calc(var(--bottom) - 6px)}
+ #home-wholesale{--zx:calc(56vw + 3vw + 8px);--wl:calc(46vw - 3vw - 6px)}
+ #home-wholesale .top{left:var(--zx);right:var(--pad);width:auto;top:calc(var(--top) - 4px)}
+ #home-wholesale .top h2{font-size:max(26px,min(calc(7*var(--v)),7.6vw))}
+ #home-wholesale .top p{margin:1.2vh 0 2vh;font-size:max(14px,min(var(--fp),3.8vw))}
+ #home-wholesale .col{left:var(--pad);right:auto;width:calc(var(--wl) - var(--pad));display:block}
+ #home-wholesale .col h3{font-size:max(17px,4.6vw)}
+ #home-wholesale .col p{margin:2px 0 8px;font-size:max(13px,3.5vw);line-height:1.25}
+ #home-wholesale .top .pill{font-size:max(14px,1.9vw);padding:0 14px}
+ #home-wholesale .col .pill{font-size:max(14px,1.9vw);min-height:40px;padding:0 16px}
+ #home-wholesale .c1{top:calc(var(--top) + 48px)}#home-wholesale .c2{top:calc(var(--top) + 48px + (100vh - var(--top) - var(--bottom) - 48px)/3)}#home-wholesale .c3{top:calc(var(--top) + 48px + (100vh - var(--top) - var(--bottom) - 48px)*2/3)}
+ #home-wholesale .tiny{left:var(--pad);right:auto;bottom:auto;top:calc(var(--top) - 4px);width:calc(var(--wl) - var(--pad));font-size:max(11px,1.6vw);line-height:1.3}
 }
 </style>
-<section class="slide" id="home-wholesale" data-layout='{"a":0,"wave":[-0.03,0.5,1.5708],"bands":[["red",0.44],["blue",0.05],["yellow",0.05],["white",0.46]]}' data-layout-portrait='{"a":0,"wave":[-0.03,0.5,1.5708],"bands":[["red",0.42],["blue",0.03],["yellow",0.03],["white",0.52]]}' data-name="Wholesale" data-tuck="down">
+<section class="slide" id="home-wholesale" data-layout='{"a":0,"wave":[-0.03,0.5,1.5708],"bands":[["red",0.44],["blue",0.05],["yellow",0.05],["white",0.46]]}' data-layout-portrait='{"a":-90,"wave":[-0.03,0.5,1.5708],"bands":[["red",0.44],["blue",0.05],["yellow",0.05],["white",0.46]]}' data-name="Wholesale" data-tuck="down" data-tuck-portrait="right">
   <div class="bit top w"><h2>Buying by the case?</h2><p>Tell us how many and we'll send a price. Everything ships from our Texas warehouse.</p><a class="pill white" href="#">Ask for a quote</a></div>
-  <div class="bit col c1"><h3>Private label</h3><p>Your name on our candy. allsomeday makes products for other companies.</p><a class="pill navy" href="#">Start a project</a></div>
-  <div class="bit col c2"><h3>Where to buy</h3><p>Here, or in our Amazon store.</p><a class="pill navy" href="#">Visit on Amazon</a></div>
-  <div class="bit col c3"><h3>Questions</h3><p>Ingredients, allergens, shipping and storage.</p><a class="pill navy" href="#">Read the FAQ</a></div>
-  <p class="bit tiny">Shipping · Returns · Privacy · Terms · Contact</p>
+  <div class="bit col c1" data-tuck-portrait="left"><h3>Private label</h3><p>Your name on our candy. allsomeday makes products for other companies.</p><a class="pill navy" href="#">Start a project</a></div>
+  <div class="bit col c2" data-tuck-portrait="left"><h3>Where to buy</h3><p>Here, or in our Amazon store.</p><a class="pill navy" href="#">Visit on Amazon</a></div>
+  <div class="bit col c3" data-tuck-portrait="left"><h3>Questions</h3><p>Ingredients, allergens, shipping and storage.</p><a class="pill navy" href="#">Read the FAQ</a></div>
+  <p class="bit tiny" data-tuck-portrait="left">Shipping · Returns · Privacy · Terms · Contact</p>
 </section>

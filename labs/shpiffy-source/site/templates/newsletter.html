@@ -9,18 +9,19 @@
 #__ID__ .pic{right:calc(7vw + 12*var(--v));top:24vh;width:calc(28*var(--v));filter:drop-shadow(0 calc(2*var(--v)) calc(2*var(--v)) #0004)}
 #__ID__ .fine{left:6vw;bottom:12vh;font-size:max(14px,calc(2.2*var(--v)));font-weight:700}
 @media (max-aspect-ratio:1/1){
- #__ID__ .head h1{font-size:max(34px,min(calc(9.5*var(--v)),12vw))}
- #__ID__ .sign input{flex:1;width:auto}
- #__ID__ .sun{right:auto;left:calc(50% - var(--d)/2);width:var(--d);height:var(--d);top:calc(var(--cy) - var(--d)/2)}
- #__ID__ .pic{right:auto;left:calc(50% - var(--d)*.26);width:calc(var(--d)*.52);top:calc(var(--cy) - var(--d)*.34)}
- #__ID__ .fine{left:var(--pad);right:var(--pad);bottom:var(--bottom)}
+ #__ID__ .head h1{font-size:max(30px,min(calc(9.5*var(--v)),9.4vw))}
+ #__ID__ .sign{flex-direction:column;align-items:stretch;gap:10px}
+ #__ID__ .sign input{width:100%}
+ #__ID__ .sun{right:auto;left:calc(var(--cx) - var(--d)/2);width:var(--d);height:var(--d);top:calc(var(--cy) - var(--d)/2)}
+ #__ID__ .pic{right:auto;left:calc(var(--cx) - var(--d)*.26);width:calc(var(--d)*.52);top:calc(var(--cy) - var(--d)*.34)}
+ #__ID__ .fine{left:var(--pad);right:auto;top:var(--top);bottom:auto;width:calc(var(--zl)*1vw - var(--pad) - 8px);font-size:max(13px,3.5vw);line-height:1.25}
 }
 </style>
-<section class="slide hero" id="__ID__" data-layout='{"a":0,"wave":[-0.04,0.5,1.5708],"bands":[["yellow",0.66],["blue",0.34]]}' data-layout-portrait='{"a":0,"wave":[-0.04,0.5,1.5708],"bands":[["yellow",0.62],["blue",0.38]]}' data-name="Newsletter signup" data-tuck="down">
+<section class="slide hero" id="__ID__" data-layout='{"a":0,"wave":[-0.04,0.5,1.5708],"bands":[["yellow",0.66],["blue",0.34]]}' data-layout-portrait='{"a":-90,"wave":[-0.04,0.5,1.5708],"bands":[["yellow",0.66],["blue",0.34]]}' data-name="Newsletter signup" data-tuck="down" data-tuck-portrait="right">
   <p class="bit kick">[Stay in the loop]</p>
   <div class="bit head"><h1>[Get the sweet news.]</h1><p>[New flavors, restocks and the occasional deal.]</p>
     <form class="sign" onsubmit="return false"><input type="email" aria-label="Email" placeholder="Email"><button class="pill navy" type="submit">Sign up</button></form></div>
   <div class="sun" data-disc="red"></div>
-  <img class="bit pic" src="img/mango-jelly.webp" alt="[Product image]">
-  <p class="bit fine w">[One email a month. Unsubscribe any time.]</p>
+  <img class="bit pic" data-tuck-portrait="down" src="img/mango-jelly.webp" alt="[Product image]">
+  <p class="bit fine w" data-tuck-portrait="left">[One email a month. Unsubscribe any time.]</p>
 </section>

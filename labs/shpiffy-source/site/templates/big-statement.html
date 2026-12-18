@@ -6,13 +6,16 @@
 #__ID__ .sub{left:6vw;bottom:11vh;width:52vw}
 #__ID__ .sub p{margin:0 0 calc(2.6*var(--v));font-size:max(16px,calc(2.6*var(--v)));font-weight:700}
 @media (max-aspect-ratio:1/1){
- #__ID__ .kick{left:var(--pad);top:var(--top)}
- #__ID__ .big{left:var(--pad);right:var(--pad);width:auto;top:calc(var(--top) + 2.2*var(--v) + 12px);font-size:max(40px,min(calc(15*var(--v)),15vw))}
- #__ID__ .sub{left:var(--pad);right:var(--pad);width:auto;bottom:var(--bottom)}
+ #__ID__{--zx:calc(44vw + 6vw + 8px)}
+ #__ID__ .kick{left:var(--zx);top:var(--top)}
+ #__ID__ .big{left:var(--zx);right:var(--pad);width:auto;top:calc(var(--top) + 2.2*var(--v) + 12px);font-size:max(30px,min(calc(15*var(--v)),8.4vw))}
+ #__ID__ .sub{left:var(--pad);right:auto;bottom:auto;top:var(--top);width:calc(44vw - 6vw - var(--pad) - 8px)}
+ #__ID__ .sub p{font-size:max(14px,3.8vw);margin-bottom:12px}
+ #__ID__ .sub .pill{white-space:normal;text-align:center;line-height:1.15;padding:8px 14px;font-size:14px}
 }
 </style>
-<section class="slide" id="__ID__" data-layout='{"a":0,"wave":[0.06,0.6,0],"bands":[["blue",0.62],["yellow",0.38]]}' data-layout-portrait='{"a":0,"wave":[0.04,0.6,0],"bands":[["blue",0.62],["yellow",0.38]]}' data-name="Big statement" data-tuck="down">
+<section class="slide" id="__ID__" data-layout='{"a":0,"wave":[0.06,0.6,0],"bands":[["blue",0.62],["yellow",0.38]]}' data-layout-portrait='{"a":-90,"wave":[0.06,0.6,0],"bands":[["blue",0.56],["yellow",0.44]]}' data-name="Big statement" data-tuck="down" data-tuck-portrait="right">
   <p class="bit kick w">[Eyebrow]</p>
   <p class="bit big w">[A big, bold<br>statement.]</p>
-  <div class="bit sub"><p>[One line that backs it up.]</p><a class="pill navy" href="#">[Button label]</a></div>
+  <div class="bit sub" data-tuck-portrait="left"><p>[One line that backs it up.]</p><a class="pill navy" href="#">[Button label]</a></div>
 </section>

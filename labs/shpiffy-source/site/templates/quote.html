@@ -4,11 +4,12 @@
 #__ID__ .q{left:6vw;top:17vh;width:84vw;font-size:min(calc(8*var(--v)),5.6vw);line-height:.98;letter-spacing:-.045em;font-weight:800}
 #__ID__ .by{left:6vw;bottom:12vh;font-size:max(16px,calc(2.6*var(--v)));font-weight:700}
 @media (max-aspect-ratio:1/1){
- #__ID__ .q{left:var(--pad);right:var(--pad);width:auto;top:var(--top);font-size:max(26px,min(calc(8*var(--v)),9vw))}
- #__ID__ .by{left:var(--pad);right:var(--pad);bottom:var(--bottom)}
+ #__ID__{--zx:calc(30vw + 5vw + 8px)}
+ #__ID__ .q{left:var(--zx);right:var(--pad);width:auto;top:var(--top);font-size:max(24px,min(calc(8*var(--v)),7.6vw))}
+ #__ID__ .by{left:var(--pad);right:auto;bottom:auto;top:var(--top);width:calc(30vw - var(--pad) - 8px);font-size:max(13px,3.6vw)}
 }
 </style>
-<section class="slide" id="__ID__" data-layout='{"a":0,"wave":[-0.05,0.5,1.5708],"bands":[["blue",0.7],["yellow",0.3]]}' data-name="Quote" data-tuck="down">
+<section class="slide" id="__ID__" data-layout='{"a":0,"wave":[-0.05,0.5,1.5708],"bands":[["blue",0.7],["yellow",0.3]]}' data-layout-portrait='{"a":-90,"wave":[-0.05,0.5,1.5708],"bands":[["blue",0.7],["yellow",0.3]]}' data-name="Quote" data-tuck="down" data-tuck-portrait="right">
   <p class="bit q w">&ldquo;[A short, glowing line from a happy customer, big enough to read from across the room.]&rdquo;</p>
-  <p class="bit by">[Name, City]</p>
+  <p class="bit by" data-tuck-portrait="left">[Name, City]</p>
 </section>

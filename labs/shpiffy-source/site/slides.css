@@ -116,14 +116,14 @@ img{display:block;height:auto;max-width:100%;-webkit-user-drag:none;user-select:
 .cols .col p{margin:calc(2*var(--v)) 0 calc(3*var(--v));font-size:max(15px,calc(2.4*var(--v)))}
 
 @media (max-aspect-ratio:1/1){
- .hero{--d:min(70vw,33vh);--cy:65vh}
- .hero .kick{left:var(--pad);top:var(--top)}
- .hero .head{left:var(--pad);right:var(--pad);width:auto;top:calc(var(--top) + 2.2*var(--v) + 14px)}
- .hero .head h1{font-size:max(34px,min(calc(10.5*var(--v)),13vw))}
- .hero .head p{margin:2vh 0 2.4vh;font-size:var(--fp)}
- .hero .sun{right:auto;left:calc(50% - var(--d)/2);width:var(--d);height:var(--d);top:calc(var(--cy) - var(--d)/2)}
- .hero .bag{right:auto;left:calc(50% - var(--d)*.3);width:calc(var(--d)*.6);top:calc(var(--cy) - var(--d)*.4)}
- .hero .tag{left:var(--pad);right:var(--pad);bottom:var(--bottom);font-size:max(15px,calc(2.4*var(--v)))}
+ .hero{--zl:34;--amp:5;--zx:calc(var(--zl)*1vw + var(--amp)*1vw + 8px);--d:min(70vw,34vh);--cx:41vw;--cy:calc(100vh - var(--bottom) - var(--d)/2 + 6px)}
+ .hero .tag{left:var(--pad);right:auto;bottom:auto;top:var(--top);width:calc(var(--zl)*1vw - var(--pad) - 8px);font-size:max(13px,min(3.5vw,calc(2.2*var(--v))));line-height:1.25}
+ .hero .kick{left:var(--zx);top:var(--top)}
+ .hero .head{left:var(--zx);right:var(--pad);width:auto;top:calc(var(--top) + 2.2*var(--v) + 14px)}
+ .hero .head h1{font-size:max(30px,min(calc(10.5*var(--v)),9.4vw))}
+ .hero .head p{margin:1.4vh 0 2vh;font-size:max(14px,min(var(--fp),4vw))}
+ .hero .sun{right:auto;left:calc(var(--cx) - var(--d)/2);width:var(--d);height:var(--d);top:calc(var(--cy) - var(--d)/2)}
+ .hero .bag{right:auto;left:calc(var(--cx) - var(--d)*.3);width:calc(var(--d)*.6);top:calc(var(--cy) - var(--d)*.4)}
 
  .rings{--gap:8px;--d:min(78vw,calc((100vh - var(--top) - var(--bottom) - 12*var(--v) - var(--extra,0px)) / var(--n) - var(--gap)))}
  .rings h2{top:var(--top);font-size:max(28px,calc(7.5*var(--v)))}
@@ -171,6 +171,7 @@ img{display:block;height:auto;max-width:100%;-webkit-user-drag:none;user-select:
 #editor fieldset{border:0;border-top:1px solid #dde1ee;margin:12px 0 0;padding:10px 0 0;display:grid;gap:4px}
 #editor legend{font-weight:800;font-size:14px;padding:0}
 #editor label{display:flex;justify-content:space-between;margin-top:4px}
+#editor label.full{justify-content:flex-start;gap:8px;align-items:center;font-size:13px}
 #editor output{color:#4a5375}
 #editor input[type=range],#editor select{width:100%}
 #editor select{font:inherit;padding:4px;border-radius:8px;border:1px solid #b9bfd6}
