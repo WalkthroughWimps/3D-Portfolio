@@ -6,7 +6,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#f6f7f4" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dfWcL3F3p0NoeARK7QKe7RXTKpIZsPZBBKD+DeOoPsI=' 'sha256-001fBHTUlKiAOMU+BM5Vw/PERMaQvaKzL+JavsWOPWk=' 'sha256-TF9iny/vkFRxD6LFhDO5ziCZf/D8H7IB1ieqB36Rekc=' 'sha256-Do1Ji8Uq99AKGhHqgnaUb2XivEg4W/KDQKAlxsfGNYA='; style-src 'sha256-w40LboPAkGVEsoebMr38romtRqBEN9Uk/njfSo6ks1A='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dfWcL3F3p0NoeARK7QKe7RXTKpIZsPZBBKD+DeOoPsI=' 'sha256-001fBHTUlKiAOMU+BM5Vw/PERMaQvaKzL+JavsWOPWk=' 'sha256-TF9iny/vkFRxD6LFhDO5ziCZf/D8H7IB1ieqB36Rekc=' 'sha256-Do1Ji8Uq99AKGhHqgnaUb2XivEg4W/KDQKAlxsfGNYA='; style-src 'sha256-BxiEiIcw5UrQ0AJlo0N6gCZxcsG149mQWn8dMkqzYYk='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
     <title>House Tracker</title>
     <style>* {
   box-sizing: border-box;
@@ -1220,8 +1220,20 @@ main:has(.splash) {
   fill: var(--tint);
   cursor: pointer;
 }
-.drawing polygon:is(:hover, :focus-visible) {
-  filter: brightness(0.9);
+/* The native SVG focus ring follows the bounding box, crossing adjacent rooms. */
+.drawing polygon:focus {
+  outline: none;
+}
+.drawing polygon:focus-visible {
+  stroke: #005c50;
+  stroke-width: 0.95;
+  stroke-linejoin: round;
+  pointer-events: visibleFill;
+}
+@media (hover: hover) {
+  .drawing polygon:hover {
+    filter: brightness(0.95);
+  }
 }
 .mapLabels {
   font-weight: 700;
