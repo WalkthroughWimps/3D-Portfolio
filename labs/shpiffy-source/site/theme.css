@@ -1,0 +1,6 @@
+:root { --theme-ink:#12205a; --theme-blue:#1746b0; --theme-red:#d9222c; --theme-yellow:#ffc41f; --theme-paper:#fff; --theme-tint:#eff2ff; }
+:root[data-theme="warm"] { --theme-ink:#432334; --theme-blue:#432334; --theme-red:#79324d; --theme-yellow:#ffd4b9; --theme-paper:#fcf8f1; --theme-tint:#f6e7e5; }
+.theme-switch { display:inline-flex; min-width:40px; min-height:40px; padding:0 9px; gap:6px; align-items:center; justify-content:center; border:1px solid currentColor; border-radius:100px; color:var(--theme-ink); background:var(--theme-paper); font:inherit; font-size:.8rem; font-weight:700; line-height:1; cursor:pointer; flex-shrink:0; }
+.theme-switch::before { content:""; width:14px; height:14px; border:1px solid var(--theme-ink); border-radius:50%; background:linear-gradient(90deg,var(--theme-blue) 50%,var(--theme-yellow) 50%); }
+.theme-switch:hover { background:var(--theme-tint); }
+@media(max-width:550px) { .theme-switch { padding:0; } .theme-switch span { display:none; } }

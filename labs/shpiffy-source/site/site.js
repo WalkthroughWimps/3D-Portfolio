@@ -52,11 +52,12 @@
     navHTML(site, current) {
       const first = site.pages[0] ? site.pages[0].id : ''
       const items = site.pages.filter(p => p.nav).map(p => `<a href="index.html?p=${encodeURIComponent(p.id)}"${p.id === current ? ' aria-current="page"' : ''}>${esc(p.nav)}</a>`).join('')
-      return `<nav aria-label="Main"><a class="home" href="index.html?p=${encodeURIComponent(first)}">${esc(site.name)}</a><div class="links" id="nav-links">${items}</div><a class="cart" href="cart.html"${current === '#cart' ? ' aria-current="page"' : ''}>Cart (0)</a><button class="menu" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button></nav>`
+      return `<nav aria-label="Main"><a class="home" href="index.html?p=${encodeURIComponent(first)}">${esc(site.name)}</a><div class="links" id="nav-links">${items}</div><a class="cart" href="cart.html"${current === '#cart' ? ' aria-current="page"' : ''}>Cart (0)</a><button class="menu" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button><button type="button" class="theme-switch" data-theme-switch aria-label="Change colors"><span>Colors</span></button></nav>`
     },
     mountNav(site, current) {
       document.querySelectorAll('body > nav').forEach(n => n.remove())
       document.body.insertAdjacentHTML('afterbegin', Site.navHTML(site, current))
+      window.ShpiffyTheme?.refresh()
       const nav = document.querySelector('body > nav'), btn = nav.querySelector('button.menu'), panel = nav.querySelector('.links')
       const set = (open, back) => { nav.classList.toggle('open', open); btn.setAttribute('aria-expanded', open); btn.textContent = open ? 'Close' : 'Menu'; if (open) panel.querySelector('a')?.focus(); else if (back) btn.focus() }
       btn.onclick = () => set(!nav.classList.contains('open'))

@@ -7,6 +7,12 @@
 //   opts.page: the page id; opts.still: show only the first slide, at rest, with no dots, editor or animation (for thumbnails)
 window.startSlides = function (opts = {}) {
   const COLOR = { blue: '#1746B0', red: '#D9222C', yellow: '#FFC41F', white: '#FFFFFF' }
+  const themeColors = { blue: '--theme-blue', red: '--theme-red', yellow: '--theme-yellow', white: '--theme-paper' }
+  function readThemeColors() {
+    const style = getComputedStyle(document.documentElement)
+    for (const [color, token] of Object.entries(themeColors)) COLOR[color] = style.getPropertyValue(token).trim() || COLOR[color]
+  }
+  readThemeColors()
   const P = Math.PI
   // Each slide carries its layout in data-layout (JSON), so a theme section can carry its own:
   //   a: degrees counterclockwise (0 = bands across, listed top to bottom; 90 = bands upright, listed left to right)
@@ -347,6 +353,7 @@ window.startSlides = function (opts = {}) {
     slides.forEach((s, k) => { s.classList.toggle('on', k === 0); s.inert = k !== 0 })
     document.body.dataset.still = '1'
     const draw = () => rest(scene(0))
+    addEventListener('shpiffy-theme-change', () => { readThemeColors(); draw() })
     draw(); document.fonts && document.fonts.ready.then(draw); addEventListener('resize', draw); addEventListener('load', draw)
     return
   }
@@ -443,6 +450,7 @@ window.startSlides = function (opts = {}) {
   document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(+b.dataset.go) })
   addEventListener('hashchange', () => { const n = +(/^#(\d{1,3})$/.exec(location.hash) || [])[1]; if (n) go(n - 1) })
   addEventListener('resize', () => { if (!busy) { settle(); rest(scene(index)) } })
+  addEventListener('shpiffy-theme-change', () => { readThemeColors(); if (!busy) { settle(); rest(scene(index)) } })
 
   // ---- The transition editor: settings for the slide on screen, previews against any other slide ----
   const ed = document.getElementById('editor'), ui = {}
