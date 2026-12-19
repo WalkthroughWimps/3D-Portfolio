@@ -1,24 +1,24 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme-default="bright">
 <head>
+<link rel="stylesheet" href="theme.css?v=1">
+<script src="theme.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shpiffy</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..800&display=swap">
-<link rel="stylesheet" href="slides.css?v=14">
+<link rel="stylesheet" href="slides.css?v=15">
 <style>
 .empty{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2dvh;text-align:center;padding:var(--top) var(--pad) var(--bottom)}
 .empty h1{font-size:min(9dvh,14vw)}
 .empty p{max-width:30em}
 </style>
-<link rel="stylesheet" href="comments.css">
-<script src="comments.js"></script>
 </head>
 <body>
 <canvas id="bands" aria-hidden="true"></canvas>
 <main id="stage"></main>
-<script src="site.js?v=2"></script>
-<script src="slides.js?v=10"></script>
+<script src="site.js?v=3"></script>
+<script src="slides.js?v=11"></script>
 <script>
 // The page renderer: index.html?p=<page id>#<slide number>
 //   &still=<n> or ?s=<slide id>&still=1 draws one slide at rest for thumbnails; ?tpl=<template id>&still=1 draws a template.

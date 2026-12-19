@@ -1,12 +1,14 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme-default="bright">
 <head>
+<link rel="stylesheet" href="theme.css?v=1">
+<script src="theme.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Site map</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..800&display=swap">
 <style>
-:root{--navy:#12205A;--blue:#1746B0;--red:#D9222C;--yellow:#FFC41F;--ink2:#4a5375;--line:#dde1ee;--tint:#f1f3fa}
+:root{--navy:var(--theme-ink);--blue:#1746B0;--red:#D9222C;--yellow:#FFC41F;--ink2:#4a5375;--line:#dde1ee;--tint:#f1f3fa}
 *{box-sizing:border-box}
 html{scroll-padding-top:120px}
 body{margin:0;font:500 16px/1.35 Outfit,system-ui,sans-serif;color:var(--navy);background:#fff}
@@ -104,8 +106,6 @@ dialog::backdrop{background:#12205a88}
   .acts .mini{flex:1}
 }
 </style>
-<link rel="stylesheet" href="comments.css">
-<script src="comments.js"></script>
 </head>
 <body>
 <header class="top">
@@ -137,7 +137,7 @@ dialog::backdrop{background:#12205a88}
   </div>
 </dialog>
 
-<script src="site.js?v=1"></script>
+<script src="site.js?v=3"></script>
 <script>
 (async () => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)]

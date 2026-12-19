@@ -21,7 +21,8 @@
   const money = value => usd.format(value);
   const find = id => catalog.find(product => product.id === id);
   const image = (name,alt,extra="") => `<img src="assets/${name}" alt="${alt}" ${extra}>`;
-  const hero = (extra="") => `<div class="candy-hero">${catalog.slice(0,3).map(p => `<figure>${image(p.img,`${p.brand} ${p.name}`,extra)}</figure>`).join("")}</div>`;
+  const heroProducts = ["almond-toffee", "toffee-duo", "milk-caramel"].map(find);
+  const hero = (extra="") => `<div class="candy-hero">${heroProducts.map(p => `<figure>${image(p.img,`${p.brand} ${p.name}`,extra)}</figure>`).join("")}</div>`;
   const button = (href,label,style="") => `<a class="button ${style}" href="#${href}">${label}</a>`;
   const banner = (title,copy) => `<h1 class="page-title">${title}</h1><p class="lead">${copy}</p>`;
   const page = content => `<section class="wrap section">${content}</section>`;
