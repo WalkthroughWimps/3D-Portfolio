@@ -6,14 +6,24 @@
   --line: #dfd0cd; --max: 1240px; --serif: Georgia, "Times New Roman", serif;
 }
 :root[data-theme="bright"] {
-  --ink:#12205a; --muted:#434e70; --paper:#fff; --white:#fff; --plum:#1746b0; --plum-deep:#12205a;
-  --peach:#ffc41f; --pink:#eef1ff; --line:#d9def0;
-  --hero-left:#ffc41f; --hero-right:#1746b0; --hero-card-left:#fff1bd; --hero-card-main:#fff; --hero-card-right:#e8eeff;
+  --ink:#432334; --muted:#625058; --paper:#fff; --white:#fff; --plum:#1746b0; --plum-deep:#351927;
+  --peach:#ffd4b9; --pink:#f6e7e5; --line:#dfd0cd;
+  --hero-left:#ffc41f; --hero-right:#d9222c; --hero-card-left:#fff1bd; --hero-card-main:#fff; --hero-card-right:#e8eeff;
 }
 :root[data-theme="bright"] .hero p:not(.eyebrow) { color:#fff; }
-:root[data-theme="bright"] .hero .button.outline, :root[data-theme="bright"] .band .button.outline { border-color:#bacaff; }
-:root[data-theme="bright"] .product-brand, :root[data-theme="bright"] .eyebrow { color:#ad131e; }
-:root[data-theme="bright"] .hero .eyebrow, :root[data-theme="bright"] .band .eyebrow { color:var(--peach); }
+:root[data-theme="bright"] .hero .button.outline { border-color:#bacaff; }
+:root[data-theme="bright"] .product-brand, :root[data-theme="bright"] .eyebrow { color:#79324d; }
+:root[data-theme="bright"] .hero .eyebrow { color:var(--peach); }
+/* Plum and peach are accents here: text, links and buttons. Blue, yellow and red keep the big areas. */
+:root[data-theme="bright"] .button:not(.light):not(.outline) { color:#fff; background:#432334; border-color:#432334; }
+:root[data-theme="bright"] .button:not(.light):not(.outline):hover { background:var(--plum-deep); }
+:root[data-theme="bright"] .section .button.outline { color:#432334; border-color:#432334; }
+:root[data-theme="bright"] .section-head a, :root[data-theme="bright"] .text-link, :root[data-theme="bright"] .link-button { color:#79324d; }
+:root[data-theme="bright"] .theme-switch { color:var(--ink); }
+:root[data-theme="bright"] .announcement, :root[data-theme="bright"] .band, :root[data-theme="bright"] .cart-link strong { color:#fff; background:var(--theme-red); }
+:root[data-theme="bright"] .wordmark span { color:var(--theme-red); }
+:root[data-theme="bright"] .band .eyebrow { color:#fff; }
+:root[data-theme="bright"] .band .button.outline { border-color:#fff; }
 * { box-sizing: border-box; }
 body { margin: 0; color: var(--ink); background: var(--paper); font: 1rem/1.55 Arial, sans-serif; }
 img { display: block; width: 100%; object-fit: cover; }
@@ -186,3 +196,8 @@ th { background: var(--pink); font-size: .92rem; }
 @media(max-width: 740px) { .candy-hero { min-height: clamp(270px,65vw,400px); } }
 
 @media(max-width:410px) { .navigation { column-gap:.45rem; } .navigation .wordmark { font-size:1.85rem; } }
+
+/* Bright hero: blue flows into yellow, then red, with white ribbons like the slides. */
+:root[data-theme="bright"] .candy-hero { background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill='%23fff' d='M0 0H9C14 17 14 33 9 50S4 83 9 100H0Z'/%3E%3Cpath fill='%231746b0' d='M0 0H6C11 17 11 33 6 50S1 83 6 100H0Z'/%3E%3Cpath fill='%23fff' d='M49 0C56 17 56 33 49 50S42 83 49 100H100V0Z'/%3E%3Cpath fill='%23d9222c' d='M52 0C59 17 59 33 52 50S45 83 52 100H100V0Z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat, linear-gradient(90deg,var(--plum) 1%,var(--hero-left) 1%) var(--plum); }
+:root[data-theme="bright"] .candy-hero::before { content:none; }
+@media(max-width:740px) { :root[data-theme="bright"] .hero .candy-hero { background-color:var(--hero-left); background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill='%23fff' d='M49 0C56 17 56 33 49 50S42 83 49 100H100V0Z'/%3E%3Cpath fill='%23d9222c' d='M52 0C59 17 59 33 52 50S45 83 52 100H100V0Z'/%3E%3C/svg%3E"); } }
