@@ -17,7 +17,7 @@
 //   unlisted  left off the landing page; its address still works for anyone who has the link
 //   off       left off the landing page, and its address shows the Labs "Page not found" page
 
-const ROUTED_SITES = ['planner', 'routemap', 'cake', 'top-fruit', 'shpiffy', 'teachers-game-site', 'arcade', 'piano', 'remodeling', 'landscaping'] // filled in by the build
+const ROUTED_SITES = ['planner', 'routemap', 'cake', 'top-fruit', 'shpiffy', 'candy-puller', 'teachers-game-site', 'arcade', 'piano', 'remodeling', 'landscaping'] // filled in by the build
 
 const STATES = ['listed', 'unlisted', 'off']
 // A site's state until the owner chooses one. Every other site starts out listed.

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Pull, twist and swirl four colors of hard candy.">
+<meta name="robots" content="noindex">
+<title>Candy Puller</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..700&display=swap">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{font:500 16px/1.4 Outfit,system-ui,sans-serif;color:#12205A;user-select:none;-webkit-user-select:none;touch-action:none;
+  background:radial-gradient(circle at 12% 18%,#ffd36b 0,transparent 42%),radial-gradient(circle at 88% 12%,#ff9f8c 0,transparent 46%),radial-gradient(circle at 78% 92%,#8fc3ff 0,transparent 48%),radial-gradient(circle at 18% 96%,#ffb0c9 0,transparent 46%),#ffe3cf}
+img{-webkit-user-drag:none}
+input{user-select:text;-webkit-user-select:text}
+[hidden]{display:none!important}
+#glass{position:fixed;inset:0;width:100%;height:100%}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #1746B0;outline-offset:3px}
+
+#open,#panel{position:fixed;right:18px;bottom:18px;z-index:5;background:#fffffff2;box-shadow:0 10px 34px #12205a33}
+#open{min-height:48px;padding:0 22px;border:0;border-radius:24px;font-weight:600}
+#panel{top:18px;width:330px;overflow:auto;padding:18px 20px;border-radius:24px;touch-action:pan-y}
+#panel header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:20px;font-weight:700}
+#panel header button{min-height:40px;padding:0 14px;border:0;border-radius:20px;background:#eef1f8;font-size:15px;font-weight:600}
+#panel label{display:grid;grid-template-columns:118px 1fr;align-items:center;gap:10px;min-height:34px;font-size:15px}
+#panel input[type=range]{width:100%;margin:0;accent-color:#1746B0}
+#colors{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0 6px;padding-top:14px;border-top:1px solid #12205a1f}
+#panel #colors label{display:block;min-height:0;text-align:center;font-size:13px}
+#colors input[type=color]{display:block;width:100%;height:36px;margin:0 auto 2px;padding:0;border:1px solid #12205a33;border-radius:10px;background:none;cursor:pointer}
+#colors input[type=range]{display:block;width:100%;height:22px;margin:0;accent-color:#1746B0}
+#key{margin:0 0 14px;font-size:13px;color:#4a5375}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.acts button{min-height:44px;border:1px solid #12205a40;border-radius:22px;background:#fff;font-weight:600;font-size:15px}
+.acts button:hover{border-color:#12205A}
+.acts .wide{grid-column:1/-1;background:#12205A;color:#fff}
+.acts select{min-height:44px;border:1px solid #12205a40;border-radius:22px;background:#fff;font:inherit;font-weight:600;font-size:15px;padding:0 12px;color:inherit}
+#tools{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 8px}
+#tools button{min-height:40px;padding:0 4px;border:1px solid #12205a33;border-radius:20px;background:#fff;font-weight:600;font-size:14px}
+#stops{display:flex;height:42px;margin:10px 0 8px;border-radius:12px;overflow:hidden;border:1px solid #12205a40}
+#stops .stop{flex-basis:0;min-width:10px;border:0;padding:0;border-radius:0}
+#stops .stop[aria-pressed=true]{box-shadow:inset 0 0 0 3px #12205A,inset 0 0 0 5px #fff}
+#stops .grip{flex:0 0 14px;margin:0 -7px;z-index:1;cursor:ew-resize;touch-action:none;background:linear-gradient(90deg,transparent 6px,#12205aaa 6px,#12205aaa 8px,transparent 8px)}
+#stopkit{display:grid;grid-template-columns:repeat(4,34px) 1fr 1fr;gap:6px;align-items:center;margin-bottom:6px}
+#stopkit [data-color]{width:34px;height:34px;padding:0;border-radius:50%;border:1px solid #12205a55}
+#stopkit button:not([data-color]){min-height:34px;border:1px solid #12205a40;border-radius:17px;background:#fff;font-weight:600;font-size:14px}
+#modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:22px;background:#eef1f8}
+#modes button{min-height:34px;border:0;border-radius:18px;background:none;font-weight:600;font-size:14px}
+#tools [aria-pressed=true],#modes [aria-pressed=true]{background:#12205A;color:#fff;border-color:#12205A}
+#hint{margin:8px 0 6px;font-size:13px;color:#4a5375;min-height:38px}
+#panel h2{margin:14px 0 4px;padding-top:12px;border-top:1px solid #12205a1f;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#4a5375}
+#brush{position:fixed;left:0;top:0;z-index:4;border-radius:50%;border:1.5px solid #ffffffcc;box-shadow:0 0 0 1px #12205a55,inset 0 0 0 1px #12205a33;pointer-events:none}
+#brush.down{border-color:#fff}
+#brush i{display:none;position:absolute;left:12%;right:12%;top:50%;border-top:1.5px dashed #ffffffcc;filter:drop-shadow(0 0 1px #12205a)}
+#brush.turns i{display:block}
+</style>
+</head>
+<body>
+<canvas id="glass" aria-hidden="true"></canvas>
+
+<div id="brush" hidden><i></i></div>
+<button id="open" type="button" hidden>Settings</button>
+<div id="panel">
+  <header>Candy Puller <button type="button" id="shut">Hide</button></header>
+  <div id="tools" aria-label="Tool"></div>
+  <div id="modes" aria-label="Mode"></div>
+  <p id="hint"></p>
+  <div id="tool-sliders"></div>
+  <h2>Everything</h2>
+  <div id="sliders"></div>
+  <div id="colors"></div>
+  <p id="key">Under each color: intensity, then brightness.</p>
+  <div class="acts">
+    <button type="button" id="reset">Clear the candy</button>
+    <button type="button" id="copy">Copy settings</button>
+    <select id="preset" aria-label="Presets"></select>
+    <button type="button" id="keep">Save as preset</button>
+  </div>
+</div>
+
+<script src="candy-puller.js?v=14"></script>
+</body>
+</html>
