@@ -107,12 +107,32 @@
     if (page === 'home' || page === 'about') return window.decorateIcing?.(); // rebuild the icing edge from this cake's own crumb
   }
 
+  // Every cake gets a turn before any comes back, across refreshes and page changes, and never the same one twice in a row.
+  const TURNS_KEY = 'cake-background-turns';
+  function unseen(allowed) {
+    let seen = [];
+    try { seen = JSON.parse(localStorage.getItem(TURNS_KEY)) || []; } catch {}
+    if (!Array.isArray(seen)) seen = [];
+    const fresh = allowed.filter(id => !seen.includes(id));
+    if (fresh.length) return fresh;
+    const last = seen[seen.length - 1];
+    try { localStorage.removeItem(TURNS_KEY); } catch {}
+    return allowed.length > 1 ? allowed.filter(id => id !== last) : allowed;
+  }
+  function tookTurn(id) {
+    try {
+      const seen = JSON.parse(localStorage.getItem(TURNS_KEY)) || [];
+      localStorage.setItem(TURNS_KEY, JSON.stringify([...seen.filter(other => other !== id), id]));
+    } catch {}
+  }
+
   const loadMenu = Promise.resolve(menuPromise).catch(() => null);
   function applyNext(menu, reroll) {
     const settings = settingsApi?.normalize ? settingsApi.normalize(menu?.appearance ?? defaultSettings) : (menu?.appearance || defaultSettings);
-    const allowed = availableBases(menu);
-    const choices = reroll && allowed.length > 1 ? allowed.filter(id => id !== selectedBackground) : allowed;
+    const allowed = availableBases(menu), next = unseen(allowed);
+    const choices = reroll && next.length > 1 ? next.filter(id => id !== selectedBackground) : next;
     const id = settingsApi?.choose ? settingsApi.choose(settings, page, Math.random, choices) : settings.pages?.[page] || settings.defaultCake || 'redVelvet';
+    if (settings.random !== false) tookTurn(id);
     // A studio that turned random cakes off keeps its own icing color too.
     if (settings.random !== false) selectedIcing = chooseIcing(menu, id);
     return apply(id);

@@ -17,6 +17,8 @@ body[data-page=order] #builder-huddle .huddle-option[aria-pressed=true]::before{
 .option-heart[aria-pressed=true] svg{fill:#d3194f;fill-opacity:1;stroke-opacity:1}
 .option-heart:active svg{scale:.85}@media(hover:hover){.option-heart:hover svg{scale:1.15;fill-opacity:.6}.option-heart[aria-pressed=true]:hover svg{fill-opacity:1}}
 .option-heart:focus-visible{outline:3px solid #7a2842;outline-offset:1px}
+/* Moving onto the heart counts as still being on its choice, so neither one tilts back. */
+@media(hover:hover){.huddle-option:not(:disabled):has(+.option-heart:hover){z-index:2;transform:scale(1.1) rotate(3deg)}.huddle-option:not(:disabled)+.option-heart:hover{transform:scale(1.1) rotate(3deg)}:root:not(.cake-motion-enabled) .huddle-option:has(+.option-heart:hover),:root:not(.cake-motion-enabled) .option-heart:hover{transform:scale(1.04)}}
 /* Only the heart shape inside its outline takes clicks. The box around it lets them through to the choice underneath. */
 .option-heart path{pointer-events:fill;cursor:pointer}
 @media(pointer:coarse){.option-heart,.option-heart svg{width:23px;height:23px}}
