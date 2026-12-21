@@ -12,13 +12,14 @@ body[data-page=order] #builder-huddle .huddle-option[aria-pressed=true]::before{
 .option-huddle.is-measuring .huddle-option{transform:none!important;transition:none!important}
 /* Favorites: a thin gold outline hugging the picture, plus a filled heart. The wide pink glow stays reserved for the choice on the cake. */
 .huddle-option[data-fav] .option-art{filter:drop-shadow(0 0 1px #8a5a00) drop-shadow(0 0 1px #f2b52f) drop-shadow(0 0 4px #f2b52f)}
-.option-heart{position:absolute;display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;z-index:4;transition:transform .18s ease;-webkit-tap-highlight-color:transparent}
-.option-heart svg{width:24px;height:24px;overflow:visible;fill:#4b4145;fill-opacity:.3;stroke:#fff;stroke-opacity:.85;stroke-width:1.8;filter:drop-shadow(0 1px 1.5px #2d171d88);transition:fill .15s,fill-opacity .15s,scale .15s}
+.option-heart{position:absolute;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;pointer-events:none;z-index:4;transition:transform .18s ease;-webkit-tap-highlight-color:transparent}
+.option-heart svg{width:20px;height:20px;overflow:visible;fill:#4b4145;fill-opacity:.3;stroke:#fff;stroke-opacity:.85;stroke-width:1.8;filter:drop-shadow(0 1px 1.5px #2d171d88);transition:fill .15s,fill-opacity .15s,scale .15s}
 .option-heart[aria-pressed=true] svg{fill:#d3194f;fill-opacity:1;stroke-opacity:1}
 .option-heart:active svg{scale:.85}@media(hover:hover){.option-heart:hover svg{scale:1.15;fill-opacity:.6}.option-heart[aria-pressed=true]:hover svg{fill-opacity:1}}
 .option-heart:focus-visible{outline:3px solid #7a2842;outline-offset:1px}
-/* The click area is only the heart itself, so choosing a topping never saves a favorite by accident. */
-@media(pointer:coarse){.option-heart{width:30px;height:30px}}
+/* Only the heart shape inside its outline takes clicks. The box around it lets them through to the choice underneath. */
+.option-heart path{pointer-events:fill;cursor:pointer}
+@media(pointer:coarse){.option-heart,.option-heart svg{width:23px;height:23px}}
 .huddle-option:is(:focus-visible,[aria-pressed=true])+.option-heart{transform:scale(1.1) rotate(3deg)}@media(hover:hover){.huddle-option:not(:disabled):hover+.option-heart,.huddle-option[aria-pressed=true]+.option-heart:hover{transform:scale(1.1) rotate(3deg)}}
 :root:not(.cake-motion-enabled) .option-heart,:root:not(.cake-motion-enabled) .option-heart svg{transition:none!important}:root:not(.cake-motion-enabled) .huddle-option:is(:hover,:focus-visible,[aria-pressed=true])+.option-heart{transform:scale(1.04)}
 .option-huddle.is-measuring .option-heart{transform:none!important}

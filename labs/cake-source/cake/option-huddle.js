@@ -89,9 +89,11 @@
         el.addEventListener('click',()=>onSelect(id,selectedIds.includes(id),el));layer.append(el);
         let heart=null;
         if(canFavorite(id)){
-          heart=document.createElement('button');heart.type='button';heart.className='option-heart';heart.dataset.label=label;heart.setAttribute('aria-label','Favorite '+label);
+          // Not a <button>: some browsers send every click in a button's box to the button, so its heart shape could not be the only target.
+          heart=document.createElement('span');heart.tabIndex=0;heart.setAttribute('role','button');heart.className='option-heart';heart.dataset.label=label;heart.setAttribute('aria-label','Favorite '+label);
           heart.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.2 12.9a4.9 4.9 0 0 1 0-7 5 5 0 0 1 7 0l.8.8.8-.8a5 5 0 0 1 7 0 4.9 4.9 0 0 1 0 7z"/></svg>';
           heart.addEventListener('click',event=>{event.stopPropagation();favorites.toggle(group,id);});
+          heart.addEventListener('keydown',event=>{if(event.key!=='Enter'&&event.key!==' ')return;event.preventDefault();event.stopPropagation();if(!event.repeat)favorites.toggle(group,id);});
           layer.append(heart);paintFavorite(el,heart,label,favorites.has(group,id));
         }
         return {id,label,i,el,visual,caption,heart,variants:[]};
@@ -206,9 +208,9 @@
         const rects=data.map(q=>q.el.getBoundingClientRect());let collisions=0;
         for(let i=0;i<rects.length;i++)for(let j=i+1;j<rects.length;j++)if(intersects({x:rects[i].left,y:rects[i].top,w:rects[i].width,h:rects[i].height},{x:rects[j].left,y:rects[j].top,w:rects[j].width,h:rects[j].height}))collisions++;
         layer.dataset.layoutCollisionCount=String(collisions);layer.classList.remove('is-measuring');layer.dataset.layoutImpossible=String(!placed||collisions>0||rects.some(r=>r.width<44||r.height<44||r.left<panel.left||r.right>panel.right+.1||r.top<panel.top||(r.bottom>panel.bottom+.1&&!layer.dataset.scroll)));
-        // Hearts sit on the top right corner of the picture and turn with it: same transform, same pivot.
+        // Hearts sit at the bottom left of the picture, just above the name, and turn with it: same transform, same pivot.
         for(const q of data){if(!q.heart)continue;
-          const size=q.heart.offsetWidth,x=q.el.offsetLeft+q.visual.offsetLeft+q.visual.offsetWidth*.86,y=q.el.offsetTop+q.visual.offsetTop+q.visual.offsetHeight*.14;
+          const size=q.heart.offsetWidth,x=q.el.offsetLeft+q.visual.offsetLeft+q.visual.offsetWidth*.08,y=q.el.offsetTop+q.visual.offsetTop+q.visual.offsetHeight-size/2;
           const left=Math.max(0,Math.min(w-size,x-size/2)),top=Math.max(0,y-size/2);
           q.heart.style.left=left+'px';q.heart.style.top=top+'px';
           q.heart.style.transformOrigin=(q.el.offsetLeft+q.el.offsetWidth/2-left)+'px '+(q.el.offsetTop+q.el.offsetHeight/2-top)+'px';
