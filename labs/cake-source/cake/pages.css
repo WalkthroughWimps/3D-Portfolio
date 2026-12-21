@@ -100,3 +100,23 @@ html.cake-high-contrast body[data-page="about"] h1 { color:var(--title-color)!im
 :root.cake-motion-enabled .gallery-grid[data-slide-from] > [data-page-current="true"] { animation:gallery-in .22s ease-out; }
 .gallery-grid[data-slide-from="left"] { --slide-from:-28px; }
 @keyframes gallery-in { from { opacity:.25; transform:translateX(var(--slide-from,28px)); } }
+/* Gallery on a phone held sideways: words and buttons on the left, the photo and its arrows on the right. */
+@media (max-height:500px) {
+  body[data-page="gallery"] .page-content { justify-content:flex-start; max-height:100%; overflow-y:auto; scrollbar-width:thin; }
+}
+@media (max-height:500px) and (min-width:540px) {
+  body[data-page="gallery"] .page-content { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:auto auto auto auto auto 1fr auto; align-items:center; gap:.2rem 1rem; padding-block:.45rem; }
+  body[data-page="gallery"] .page-content h1 { margin-bottom:.3rem; line-height:1; }
+  body[data-page="gallery"] .page-content > * { grid-column:1; }
+  body[data-page="gallery"] .page-content > .eyebrow { display:none; }
+  body[data-page="gallery"] .page-content > .gallery-grid { grid-column:2; grid-row:1/7; }
+  body[data-page="gallery"] .page-content > .gallery-grid + .page-carousel-controls { grid-column:2; grid-row:7; }
+  body[data-page="gallery"] .page-content > .page-actions { grid-row:7; margin:0; }
+  body[data-page="gallery"] .gallery-grid img { height:min(calc(100dvh - 11rem),40vw); }
+  body[data-page="gallery"] .labs-gallery-tools { justify-items:start; margin:0; gap:.2rem; text-align:left; }
+  body[data-page="gallery"] .labs-gallery-add { min-height:40px; padding-block:.4rem; }
+  body[data-page="gallery"] .labs-gallery-note { line-height:1.25; }
+  body[data-page="gallery"] .page-carousel-controls { gap:.4rem; }
+  body[data-page="gallery"] .page-carousel-controls .carousel-arrow { padding-inline:.7rem; font-size:.85rem; white-space:nowrap; }
+}
+@media (max-height:345px) and (min-width:540px) { body[data-page="gallery"] .page-intro { display:none; } body[data-page="gallery"] .page-content { row-gap:.05rem; } body[data-page="gallery"] .page-content h1 { margin-bottom:.15rem; font-size:1.35rem; } }

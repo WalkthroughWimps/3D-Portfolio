@@ -22,21 +22,26 @@
     const W=w-left-right,n=data.length;let H=h-pad*2;if(W<44||H<44||!n)return false;
     const rowsFor=r=>{const base=Math.floor(n/r),extra=n%r,order=[...Array(r).keys()].sort((a,b)=>a%2-b%2||a-b);const counts=Array(r).fill(base);for(let i=0;i<extra;i++)counts[order[i]]++;return counts;};
     // Many options in a small panel: accept smaller art (never below 26px), then scroll.
-    const fit=(r,rowH,floor)=>{
+    // Names must not touch: compare the longest word of each choice with its neighbour's, at the smallest text size.
+    // A word wider than its column spills to the right, so it needs more room on that side.
+    const ruler=document.createElement('canvas').getContext('2d');ruler.font='600 12px Georgia,serif';
+    const words=data.map(item=>Math.max(...item.label.split(/\s+/).map(word=>ruler.measureText(word).width))),comfy=Math.max(...words)+28;
+    const namesClear=(counts,cellW)=>{let i=0;const room=cellW-8;for(const count of counts){for(let col=1;col<count;col++){const a=words[i+col-1],b=words[i+col];if(Math.max(a/2,a-room/2)+Math.min(b,room)/2+5>cellW)return false;}i+=count;}return true;};
+    const fit=(r,rowH,floor,clear=false)=>{
       const counts=rowsFor(r),cols=Math.max(...counts),cellW=W/cols,cellH=rowH;
       const font=Math.max(12,Math.min(20,cellW*.11,(cellW-16)/7.5)),labelH=font*2.3+12;
       const art=Math.floor(Math.min(artMax,cellW*.62,(cellH-labelH)*.88));
-      if(art<floor||cellW<60)return null;
+      if(art<floor||cellW<60||clear&&!namesClear(counts,cellW))return null;
       return {r,counts,cellW,cellH,font,art,score:art-r*8-Math.max(0,100-cellW)*1.5};
     };
     let best=null;
-    for(const floor of [40,26]){
-      for(let r=1;r<=n;r++){const c=fit(r,H/r,floor);if(c&&(!best||c.score>best.score))best=c;}
+    for(const [floor,clear] of [[40,true],[26,true],[40,false],[26,false]]){
+      for(let r=1;r<=n;r++){const c=fit(r,H/r,floor,clear);if(c&&(!best||c.score>best.score))best=c;}
       if(best)break;
     }
     if(!best){
       // Last resort: 40px art, rows of natural height, and the area scrolls.
-      const cols=Math.max(1,Math.floor(W/84)),r=Math.ceil(n/cols),rowH=Math.ceil(40/.88+Math.max(12,Math.min(20,W/cols*.11))*2.3+12);
+      const cols=Math.max(1,Math.floor(W/Math.max(84,comfy-18))),r=Math.ceil(n/cols),rowH=Math.ceil(40/.88+Math.max(12,Math.min(20,W/cols*.11))*2.3+12);
       best=fit(r,rowH,0);H=r*rowH;data[0].el.parentElement.style.overflowY='auto';data[0].el.parentElement.dataset.scroll='1';
     }
     let {counts,cellW,cellH,font,art}=best,index=0,top=pad;if(align==='end'){cellH=Math.min(cellH,art+font*2.3+40);top=pad+H-counts.length*cellH;}
@@ -46,8 +51,8 @@
         const item=data[index];if(!item)break;
         let size=art,rect;
         for(let tries=0;tries<14;tries++){
-          Object.assign(item.el.style,{flexDirection:'column',gap:'6px',padding:'4px',width:'auto',maxWidth:(cellW-8)+'px'});
-          item.el.classList.remove('is-inline');item.caption.style.minWidth='0';item.caption.style.flex='0 1 auto';item.caption.style.fontSize=font+'px';item.caption.style.paddingInline='.4em';
+          Object.assign(item.el.style,{flexDirection:'column',gap:'6px',padding:cellW<comfy?'4px 0':'4px',width:'auto',maxWidth:(cellW-8)+'px'});
+          item.el.classList.remove('is-inline');item.caption.style.minWidth='0';item.caption.style.flex='0 1 auto';item.caption.style.fontSize=font+'px';item.caption.style.paddingInline=cellW<comfy?'0':'.4em';
           item.visual.style.setProperty('--art-size',size+'px');
           rect=item.el.getBoundingClientRect();
           const wordFits=item.caption.scrollWidth<=item.caption.clientWidth+1;
@@ -83,7 +88,7 @@
       lastSize=w+'x'+h;layer.replaceChildren();layer.classList.add('is-measuring');
       let state=(hash(group)+hash(seed)+1)>>>0;const rand=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
       const data=entries.map(([id,label],i)=>{
-        const el=document.createElement('button');el.type='button';el.className='huddle-option';el.dataset.id=id;el.style.boxSizing='border-box';el.style.minHeight='44px';
+        const el=document.createElement('button');el.type='button';el.className='huddle-option';el.dataset.id=id;el.style.boxSizing='border-box';el.style.minHeight='44px';el.style.minWidth='44px';
         const visual=window.CakeOptionVisuals.render(group,id,menu),caption=document.createElement('span');caption.className='huddle-label';caption.textContent=label;
         el.append(visual,caption);el.setAttribute('aria-label',label);el.setAttribute('aria-pressed',String(selectedIds.includes(id)));el.classList.toggle('is-selected',selectedIds.includes(id));
         el.addEventListener('click',()=>onSelect(id,selectedIds.includes(id),el));layer.append(el);
