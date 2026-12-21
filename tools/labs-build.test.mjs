@@ -19,7 +19,7 @@ test('Labs build includes the public Cake demo and retains Route Map and host fi
 
     const cake = path.join(output, 'cake');
     assert.equal(fs.existsSync(path.join(cake, 'index.html')), true);
-    assert.match(fs.readFileSync(path.join(cake, 'index.html'), 'utf8'), /<title>Sample Cake Studio<\/title>/);
+    assert.match(fs.readFileSync(path.join(cake, 'index.html'), 'utf8'), /<title>Bougie Cakes<\/title>/);
     assert.match(fs.readFileSync(path.join(output, 'index.html'), 'utf8'), /href="\/cake\/"/);
     for (const control of ['_headers', '_redirects', '404.html']) {
       assert.equal(fs.existsSync(path.join(fixtureLabs, 'cake-source', control)), true, `${control} is in the Cake snapshot`);
@@ -49,7 +49,7 @@ test('Labs build includes the public Cake demo and retains Route Map and host fi
     assert.match(fs.readFileSync(path.join(output, '_headers'), 'utf8'), /^\/cake\/\*/m);
     assert.match(fs.readFileSync(path.join(output, '_redirects'), 'utf8'), /^\/cake \/cake\/ 301$/m);
     assert.match(fs.readFileSync(path.join(output, '404.html'), 'utf8'), /Matt Hall Labs/);
-    assert.doesNotMatch(fs.readFileSync(path.join(output, '404.html'), 'utf8'), /Sample Cake Studio/);
+    assert.doesNotMatch(fs.readFileSync(path.join(output, '404.html'), 'utf8'), /Bougie Cakes/);
     assert.equal(fs.existsSync(path.join(output, 'index.html')), true);
     assert.equal(fs.existsSync(path.join(output, 'styles.css')), true);
     assert.equal(fs.existsSync(path.join(output, 'README-LABS-DEPLOYMENT.md')), true);

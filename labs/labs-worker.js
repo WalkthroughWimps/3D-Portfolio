@@ -130,17 +130,29 @@ function inOrder(items, order) {
 }
 
 // Rewrites the landing page's HTML so its cards are in the saved order. The cards are plain <a class="project-card">
-// blocks written one after another in labs/index.html; if anything else ever sits between them, the page is left as is.
+// blocks in labs/index.html, grouped into sections. Cards written one after another (only whitespace between them) form
+// a group; each group is sorted on its own, so a card never moves into another section.
 const CARD = /<a class="project-card"[^>]*>[\s\S]*?<\/a>/g
 function reorderCards(html, order) {
   const blocks = [...html.matchAll(CARD)]
   if (!order.length || blocks.length < 2) return html
-  const start = blocks[0].index
-  const end = blocks.at(-1).index + blocks.at(-1)[0].length
-  if (html.slice(start, end).replace(CARD, '').trim()) return html
-  const gap = html.slice(start + blocks[0][0].length, blocks[1].index)
-  const cards = blocks.map(([card]) => ({ id: siteOf(/\bhref="([^"]*)"/.exec(card)?.[1]), card }))
-  return html.slice(0, start) + inOrder(cards, order).map(({ card }) => card).join(gap) + html.slice(end)
+  const groups = []
+  for (const block of blocks) {
+    const last = groups.at(-1)?.at(-1)
+    if (last && !html.slice(last.index + last[0].length, block.index).trim()) groups.at(-1).push(block)
+    else groups.push([block])
+  }
+  let out = ''
+  let at = 0
+  for (const group of groups) {
+    const start = group[0].index
+    const end = group.at(-1).index + group.at(-1)[0].length
+    const gap = group.length > 1 ? html.slice(start + group[0][0].length, group[1].index) : ''
+    const cards = group.map(([card]) => ({ id: siteOf(/\bhref="([^"]*)"/.exec(card)?.[1]), card }))
+    out += html.slice(at, start) + inOrder(cards, order).map(({ card }) => card).join(gap)
+    at = end
+  }
+  return out + html.slice(at)
 }
 
 async function readSettings(env) {

@@ -54,10 +54,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 #brush.down{border-color:#fff}
 #brush i{display:none;position:absolute;left:12%;right:12%;top:50%;border-top:1.5px dashed #ffffffcc;filter:drop-shadow(0 0 1px #12205a)}
 #brush.turns i{display:block}
+.labs-back{position:fixed;z-index:6;top:max(12px,env(safe-area-inset-top,0px));left:max(12px,env(safe-area-inset-left,0px));display:inline-flex;align-items:center;gap:.45em;min-height:44px;padding:0 1rem;border-radius:10px;background:#0c0e0dd1;color:#fff;font:600 1rem/1 "Segoe UI",system-ui,sans-serif;text-decoration:none}.labs-back:hover{background:#000;text-decoration:underline}.labs-back:focus-visible{outline:3px solid #fff;outline-offset:2px}
 </style>
 </head>
 <body>
 <canvas id="glass" aria-hidden="true"></canvas>
+<a class="labs-back" href="/"><span aria-hidden="true">←</span> Labs</a>
 
 <div id="brush" hidden><i></i></div>
 <button id="open" type="button" hidden>Settings</button>
