@@ -22,7 +22,7 @@ body { height:100%; min-height:0; margin:0; overflow:hidden; background-color:va
 .flavor-list li { display:flex; align-items:center; min-height:3rem; padding:.65rem .8rem; border-radius:.65rem; background:#f5e8dc; color:#4b242b; font-weight:600; line-height:1.35; overflow-wrap:anywhere; }
 .flavor-list li::before { content:"✦"; margin-right:.55rem; color:#8b334b; }
 .page-actions { display:flex; flex-wrap:wrap; gap:.7rem; margin:.25rem 0 0; }
-.page-carousel-controls { display:flex; align-items:center; justify-content:space-between; gap:.6rem; min-height:2.75rem; }
+.page-carousel-controls { display:flex; align-items:center; justify-content:center; gap:clamp(.5rem,2vw,1.1rem); min-height:2.75rem; }
 .page-carousel-controls[hidden] { display:none; }.page-carousel-controls .carousel-arrow { min-height:44px; padding:.55rem .8rem; font-size:.9rem; cursor:pointer; }.page-carousel-controls .carousel-arrow:disabled { opacity:.45; cursor:default; }.carousel-count { min-width:4rem; color:#4b242b; font-size:.9rem; font-weight:700; text-align:center; }
 .button { display:inline-flex; align-items:center; justify-content:center; gap:.55rem; min-width:0; max-width:100%; min-height:48px; padding:.75rem 1.1rem; border:1px solid #6d2034; border-radius:999px; background:#6d2034; color:#fffaf2; font-weight:700; line-height:1.2; text-decoration:none; overflow-wrap:anywhere; }
 .button:hover { background:#52182a; }.button:focus-visible,.page-logo:focus-visible,.page-button:focus-visible { outline:3px solid #ffdf86; outline-offset:3px; box-shadow:0 0 0 5px #45101d; }
@@ -96,3 +96,7 @@ body[data-page="about"] .button-quiet:hover { background:var(--icing-wash,rgb(25
 /* High contrast darkens text everywhere else; words on the icing follow the icing instead. */
 html.cake-high-contrast body[data-page="about"] .eyebrow { color:var(--eyebrow-color)!important; }
 html.cake-high-contrast body[data-page="about"] h1 { color:var(--title-color)!important; }
+/* Photos slide in from the side you are heading toward. */
+:root.cake-motion-enabled .gallery-grid[data-slide-from] > [data-page-current="true"] { animation:gallery-in .22s ease-out; }
+.gallery-grid[data-slide-from="left"] { --slide-from:-28px; }
+@keyframes gallery-in { from { opacity:.25; transform:translateX(var(--slide-from,28px)); } }
