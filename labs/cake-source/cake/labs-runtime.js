@@ -222,7 +222,7 @@
 
   const PRIVATE_MESSAGE = 'Private test details were cleared. Contact details and notes are discarded before saving; named allergy information is not stored. This local demo saves cake choices, event date/time, and only a generic allergy flag.';
   const PRIVATE_DISCARDED_MESSAGE = 'Private test details were discarded. The saved sample uses fixed demo contact details and blank notes/address fields.';
-  const PRIVACY_INTRO = 'This is a sample bakery site that runs entirely in your browser. Build a cake and try the order form freely: names, contact details, addresses, and notes are thrown away, never saved or sent. The allergy checklist hides ingredients that conflict, and saved samples keep only a general allergy note.';
+  const PRIVACY_INTRO = 'This is a sample bakery site that runs entirely in your browser. Build a cake and try the order form freely: names, contact details, addresses, and notes are thrown away, never saved or sent. The allergy checklist hides ingredients that conflict, and saved samples keep only a general allergy note. The gallery cakes are stock photos from Magnific.';
   function purgeDrafts() {
     let purged = false;
     try { for (const key of DRAFT_KEYS) if (sessionStorage.getItem(key) !== null) { sessionStorage.removeItem(key); purged = true; } } catch {}
