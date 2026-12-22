@@ -147,3 +147,6 @@ combined_files(*).txt
 !assets/about-cube/glb/originals/
 assets/about-cube/glb/originals/*
 !assets/about-cube/glb/originals/model.glb
+
+# Local piano shape tester models. Over the 25 MiB per-file limit on Cloudflare Pages, so they stay on this computer.
+/_5-music/intro-tester/*.glb

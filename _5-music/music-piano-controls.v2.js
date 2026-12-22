@@ -5175,7 +5175,7 @@ if (!PIANO_ONLY) recorderPreviewImage.src = assetUrl('../assets/svg/music-record
 // text rules live in music-piano-picker.mjs; this only paints them.
 const pickerTimeline = createPickerTimeline({ reduced: () => prefersReducedMotion() });
 const pickerPrompt = createPromptText({ reduced: () => prefersReducedMotion() });
-let pickerSnap = null, pickerSnapKey = null, pickerPickedTitle = null, pickerFrame = null;
+let pickerSnap = null, pickerSnapKey = null, pickerPickedTitle = null;
 function pickerNeedsFrames() {
   return PIANO_ONLY && (pickerTimeline.busy() || pickerPrompt.busy(performance.now()));
 }
@@ -5198,7 +5198,7 @@ function updatePickerFrame(now) {
   const hovered = f.interactive && topPadHoverUi?.type === 'track' ? MUSIC_TRACK_NAMES[TRACK_ICON_KEYS[topPadHoverUi.index]] : null;
   pickerPrompt.request(picked || hovered, now, { force: picked !== pickerPickedTitle });
   pickerPickedTitle = picked;
-  return (pickerFrame = f);
+  return f;
 }
 function drawPickerSnapshot(ctx, W, H, rect, f) {
   if (!pickerSnap || pickerSnapKey !== f.key || f.videoAlpha <= 0) return;

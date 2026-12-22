@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createPickerTimeline, createPromptText, layoutPianoPicker, pickerIcons, PICKER_TEXT } from '../_5-music/music-piano-picker.mjs';
 
-const run = (timeline, from, to, step = 16) => { let f; for (let t = from; t < to; t += step) timeline.sample(t); return timeline.sample(to); };
+const run = (timeline, from, to, step = 16) => { for (let t = from; t < to; t += step) timeline.sample(t); return timeline.sample(to); };
 
 test('the picker fills the screen with four icons that do not overlap', () => {
   for (const [w, h] of [[1600, 1000], [844, 390 * 1.6]]) {
