@@ -52,7 +52,7 @@ test('Music inline audio controls use site volume and track-local MIDI sync', ()
   const state = {
     trackVideo,
     MUSIC_PLAYER_THEME: {},
-    createVideoControlsUI: value => { options = value; return {}; },
+    createVideoControlsUI: value => { options = value; return {}; }, PIANO_ONLY: false,
     requestMusicSiteAudio: (volume, muted, active) => calls.push(['volume', volume, muted, active()]),
     setTrackMidiSyncOffsetMs: value => calls.push(['track sync', value])
   };

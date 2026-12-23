@@ -74,7 +74,7 @@ test('recorded pitch is fixed while standalone video retains the saved pitch opt
   runInNewContext(extract(music,'applyStoredPitchModeToMusicVideoSurfaces')+'\napplyStoredPitchModeToMusicVideoSurfaces();',state);
   assert.deepEqual(calls.map(([,preserve])=>preserve),[true,true,false]);
   let options;
-  const context={trackVideo:{},MUSIC_PLAYER_THEME:theme,createVideoControlsUI:value=>{options=value;return {};}};
+  const context={trackVideo:{},PIANO_ONLY:false,MUSIC_PLAYER_THEME:theme,createVideoControlsUI:value=>{options=value;return {};}};
   runInNewContext(extract(music,'ensureTrackVideoUi')+'\nensureTrackVideoUi();',context);
   assert.equal(options.shortcutCapabilities.pitch,false);
   assert.equal(options.featherProfile,'readable');

@@ -6,14 +6,14 @@ import { isAudioAllowed, onAudioConsentChange } from '../../_7-shared-scripts/au
 
 const PROJECTS = Object.freeze({
   coursebooks: { title: 'Just Speak', url: '../../_3-graphics/graphics.html?embed=1&preview=coursebooks', page: '../../_3-graphics/graphics.html', image: 'assets/selected-work/coursebooks.png', kind: 'frame' },
-  'toy-piano': { title: 'Toy Piano', url: '../../_5-music/music.html?embed=1&track=raisins', page: '../../_5-music/music.html', image: 'assets/selected-work/toy-piano.png', kind: 'frame' },
   'global-conquest': { title: 'Global Conquest', url: '../../_3-graphics/shelf/tabletop.html?embed=1', page: '../../_3-graphics/graphics.html', image: 'assets/selected-work/global-conquest.png', kind: 'frame' },
-  plunky: { title: 'Go Plunky, Go!', url: '../../games/plinko/index.html?embed=1', page: '../../_4-games/games.html', image: 'games/images/plinko.png', kind: 'game' }
+  plunky: { title: 'Go Plunky, Go!', url: '../../games/plinko/index.html?embed=1', page: '../../_4-games/games.html', image: 'games/images/plinko.png', kind: 'game' },
+  'toy-piano': { title: 'Toy Piano', url: '../../_5-music/music.html?embed=1', page: '../../_5-music/music.html', image: 'assets/selected-work/toy-piano.png', kind: 'frame' }
 });
 
 const PROJECT_EXPLAINERS = Object.freeze({
   coursebooks: 'An illustrated coursebook collection for Grades 1–6. Choose a book from the spread to browse its pages.',
-  'toy-piano': 'A playable 3D piano with a choice of instruments. Press Play to hear my composition “Those Raisins Are Mine!”, or try the keys yourself.',
+  'toy-piano': 'A playable 3D piano with a choice of instruments. Pick one of my original songs, or try the keys yourself.',
   'global-conquest': 'Map, card and component design in a freeform tabletop. Move the pieces and explore the artwork; no game rules are enforced.',
   plunky: 'A team game with customizable names and tokens. Read the introduction, then press Play when you’re ready.'
 });

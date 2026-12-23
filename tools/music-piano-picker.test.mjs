@@ -148,3 +148,13 @@ test('only the left button, touch or pen presses anything on the piano', () => {
   assert.equal(pressed(0), true);
   for (const button of [1, 2, 3, 4]) assert.equal(pressed(button), undefined, `button ${button}`);
 });
+
+test('Raisins leads the song list, and only the simplified piano hides the video panel', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { isPianoOnly } = await import('../_5-music/music-screen-layout.mjs');
+  const read = file => readFileSync(new URL(file, import.meta.url), 'utf8');
+  assert.match(read('../_5-music/music-piano-controls.v2.js'), /TRACK_ICON_KEYS = \['raisins',/);
+  assert.match(read('../_5-music/music.html'), /get\('embed'\)==='1'\)\{[^}]*MUSIC_PIANO_ONLY=true;\}/);
+  assert.equal(isPianoOnly(), false);
+  try { globalThis.MUSIC_PIANO_ONLY = true; assert.equal(isPianoOnly(), true); } finally { delete globalThis.MUSIC_PIANO_ONLY; }
+});

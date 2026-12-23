@@ -12,7 +12,7 @@ import { PICKER_COLUMNS, createLatestAuditionQueue } from './instruments/picker-
 import { layoutMusicTrackIcons, layoutSelectedMusicTrackIcons, drawMusicTrackIcon, withMusicCanvasState } from './music-track-icon-layout.mjs';
 import { createMusicAfterEffectsPrototype } from './after-effects-prototype/runtime.mjs';
 import { createPickerTimeline, createPromptText, layoutPianoPicker, pickerIcons, PICKER_TEXT } from './music-piano-picker.mjs';
-import { sampleInstrumentSlide, sampleScreenTransition, layoutInstrumentPanels, clipInstrumentHit, instrumentSpace, layoutMusicVideoZones, PIANO_ONLY_SCREEN, fitRecorderPreview, recorderPreviewSource } from './music-screen-layout.mjs';
+import { sampleInstrumentSlide, sampleScreenTransition, layoutInstrumentPanels, clipInstrumentHit, instrumentSpace, layoutMusicVideoZones, PIANO_ONLY_SCREEN, isPianoOnly, fitRecorderPreview, recorderPreviewSource } from './music-screen-layout.mjs';
 import { growUpperTablet, shapeUpperTabletScreen } from './music-tablet-proportions.mjs';
 import { mountPianoShapeControls } from './intro-tester/constructor.mjs';
 import { createPianoShapeLinkage } from './intro-tester/shape-linkage.mjs';
@@ -23,7 +23,8 @@ import { isInteractiveKeyboardTarget } from '../_7-shared-scripts/core/keyboard-
 import { getSharedSettings } from '../_7-shared-scripts/core/settings.js';
 import { createProjectedOverlapUi, projectObjectFootprint } from '../_7-shared-scripts/core/projected-overlap-ui.js';
 
-const babyAfterEffectsPrototype = globalThis.SITE_STANDALONE ? { setEnabled() {}, isActive: () => false, draw() {}, dispose() {} } : createMusicAfterEffectsPrototype({
+const PIANO_ONLY = isPianoOnly();
+const babyAfterEffectsPrototype = PIANO_ONLY ? { setEnabled() {}, isActive: () => false, draw() {}, dispose() {} } : createMusicAfterEffectsPrototype({
   metadataUrl: './after-effects-prototype/baby-note-symbols.json',
   videoUrl: './after-effects-prototype/output/baby-note-symbols.webm'
 });
@@ -45,7 +46,6 @@ import { createSceneStickyAdapter, createSceneInputOwnership } from '../_7-share
 let musicPageSignal = null;
 // True only in the standalone copy on Labs: songs and instruments, with no
 // Sunil video or recorder panel and a 16:10 upper screen.
-const PIANO_ONLY = globalThis.SITE_STANDALONE?.page === 'piano';
 let musicOverlapUi = null, musicOverlapAt = 0;
 const MUSIC_OVERLAP_TARGETS = '.page-summary-trigger, .page-summary-panel, .header > .title, .header-utility-dock, .header-mouse-controls, .header-gear, .header-beta-label';
 let musicHighlights = null;
@@ -313,6 +313,8 @@ const canvas = document.getElementById('pianoCanvas');
 if (!canvas) { console.error('Canvas #pianoCanvas not found'); }
 else {
   canvas.tabIndex = 0;
+  canvas.addEventListener('pointerdown', () => canvas.classList.add('pointer-focus'), { capture: true });
+  document.addEventListener('keydown', event => { if (event.key === 'Tab') canvas.classList.remove('pointer-focus'); }, { capture: true });
   canvas.setAttribute('aria-description', 'Piano keys work while the piano is active. The instrument controls contain lower and higher instrument panels, category tabs, instrument buttons, and a single or dual instrument toggle. Press Tab for controls; open Shortcuts (?) for the key list.');
 }
 let centerOnViewport = false;
@@ -1178,14 +1180,10 @@ let musicTrackIconTransition = { from: 0, to: 0, start: 0, duration: 0 };
 let topPadHoverCell = null;
 let topPadHoverUi = null;
 let topPadUiRects = { speedButtons: [], playRect: null, stopRect: null, instrumentModeToggle: null, syncSlider: null, volumeSlider: null, sunilCircle: null };
-const TRACK_ICON_KEYS = ['baby', 'snow-thanks', 'raisins', 'forests'];
+// Order of the song icons: left to right, top to bottom.
+const TRACK_ICON_KEYS = ['raisins', 'snow-thanks', 'baby', 'forests'];
 const TRACK_ICON_STROKES = { baby: '#f6b5c7', 'snow-thanks': '#a6dfff', raisins: '#f5bf56', forests: '#9bd15c' };
-const topPadIconSources = [
-  assetUrl('../assets/images/music-track-icons/baby-icon.svg'),
-  assetUrl('../assets/images/music-track-icons/snow-thanks-icon.svg'),
-  assetUrl('../assets/images/music-track-icons/raisins-icon.svg'),
-  assetUrl('../assets/images/music-track-icons/forests-icon.svg')
-];
+const topPadIconSources = TRACK_ICON_KEYS.map(key => assetUrl(`../assets/images/music-track-icons/${key}-icon.svg`));
 const topPadIconImages = topPadIconSources.map((src) => {
   const img = new Image();
   img.crossOrigin = 'anonymous';
@@ -5096,7 +5094,7 @@ function remapTextureToUvBounds(mesh, texture) {
       if (z > maxZ) { maxZ = z; iMaxZ = i; }
     }
   }
-  if (!globalThis.SITE_STANDALONE && TOPPAD_UV_OVERRIDE && Number.isFinite(TOPPAD_UV_OVERRIDE.umin) && Number.isFinite(TOPPAD_UV_OVERRIDE.umax) &&
+  if (!PIANO_ONLY && TOPPAD_UV_OVERRIDE && Number.isFinite(TOPPAD_UV_OVERRIDE.umin) && Number.isFinite(TOPPAD_UV_OVERRIDE.umax) &&
     Number.isFinite(TOPPAD_UV_OVERRIDE.vmin) && Number.isFinite(TOPPAD_UV_OVERRIDE.vmax)) {
     umin = TOPPAD_UV_OVERRIDE.umin;
     umax = TOPPAD_UV_OVERRIDE.umax;
@@ -5306,7 +5304,7 @@ function renderTopPadGrid() {
   const greenTertiary = MUSIC_SCREEN_THEME.accent;
   const textLight = MUSIC_SCREEN_THEME.fg;
   const titleY = Math.round(cellH * 0.75);
-  const pianoOnly = globalThis.SITE_STANDALONE?.page === 'piano';
+  const pianoOnly = PIANO_ONLY;
   const pf = pianoOnly ? updatePickerFrame(performance.now()) : null;
   if (pianoOnly) { /* the picker is painted after the video, below */ }
   else {
@@ -6561,7 +6559,7 @@ const TRACKS = {
 };
 // Labs serves small MP3 copies made from these same WAV files (labs/standalone/score-audio),
 // so they keep the WAV timing above. The portfolio keeps using the WAV files.
-if (PIANO_ONLY) for (const [key, name] of [['baby', 'baby'], ['snow-thanks', 'flautist'], ['raisins', 'raisins'], ['forests', 'forests']]) {
+if (globalThis.SITE_STANDALONE) for (const [key, name] of [['baby', 'baby'], ['snow-thanks', 'flautist'], ['raisins', 'raisins'], ['forests', 'forests']]) {
   TRACKS[key].audioCandidates.unshift(assetUrl(`../score-audio/${name}.mp3`));
 }
 let currentTrackKey = 'baby';
@@ -7744,10 +7742,10 @@ function getTrackVideoElements(key) {
   lq.setAttribute('playsinline', '');
   const hq = document.createElement('video');
   hq.crossOrigin = 'anonymous';
-  // On Labs, small touch screens play the lighter file.
-  const light = globalThis.SITE_STANDALONE && globalThis.matchMedia?.('(pointer: coarse) and (max-width: 1100px)').matches;
+  // In the simplified piano, small touch screens play the lighter file.
+  const light = PIANO_ONLY && globalThis.matchMedia?.('(pointer: coarse) and (max-width: 1100px)').matches;
   hq.src = light ? track.video.lq : track.video.hq;
-  if (globalThis.SITE_STANDALONE) lq.preload = 'metadata';
+  if (PIANO_ONLY) lq.preload = 'metadata';
   hq.muted = true;
   hq.loop = false;
   hq.preload = 'auto';
@@ -7793,7 +7791,7 @@ function syncTrackVideoToPlayback(autoplay, seek = true) {
 
 function ensureTrackVideoUi() {
   if (trackVideo.ui) return;
-  trackVideo.ui = createVideoControlsUI({ enablePointer: true, controlScale: 1.4, seekHitPadding: 18, showVolumeSlider: true, solidBars: true, compact: true, syncLabelLeft: true, feather: true, featherProfile: 'readable', speedMode: 'cycle', ...(globalThis.SITE_STANDALONE ? { barRatio: PIANO_ONLY_SCREEN.controlsRatio } : {}), shortcutCapabilities: { playerView: false, exit: false, pitch: false }, backAccent: '#c4ee75', theme: MUSIC_PLAYER_THEME });
+  trackVideo.ui = createVideoControlsUI({ enablePointer: true, controlScale: 1.4, seekHitPadding: 18, showVolumeSlider: true, solidBars: true, compact: true, syncLabelLeft: true, feather: true, featherProfile: 'readable', speedMode: 'cycle', ...(PIANO_ONLY ? { barRatio: PIANO_ONLY_SCREEN.controlsRatio } : {}), shortcutCapabilities: { playerView: false, exit: false, pitch: false }, backAccent: '#c4ee75', theme: MUSIC_PLAYER_THEME });
   trackVideo.ui.onAction = (action) => {
     if (action.type === 'togglePlay') {
       togglePlayPause();

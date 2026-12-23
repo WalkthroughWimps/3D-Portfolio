@@ -61,6 +61,8 @@ export function musicPlayerRect(width, height) {
 
 // Standalone piano on Labs: a 16:10 screen with no side panels. The 16:9 video
 // fills the width and the strip left underneath holds the playback controls.
+// The simplified piano (tracks only, 16:10 screen): the Labs copy, and Start's Toy Piano preview (set in music.html).
+export const isPianoOnly = () => globalThis.SITE_STANDALONE?.page === 'piano' || globalThis.MUSIC_PIANO_ONLY === true;
 export const PIANO_ONLY_SCREEN = Object.freeze({ aspect: 16 / 10, controlsRatio: .1 });
 function layoutPianoOnlyZones(width, height) {
   const h = Math.min(height, width * 9 / 16);
@@ -84,7 +86,7 @@ export function layoutPianoOnlySongs(width, height, count = 4) {
 }
 
 // Expand around the screen center so both side panels give the video room.
-export function layoutMusicVideoZones(width, height, progress = 0, pianoOnly = globalThis.SITE_STANDALONE?.page === 'piano') {
+export function layoutMusicVideoZones(width, height, progress = 0, pianoOnly = isPianoOnly()) {
   if (pianoOnly) return layoutPianoOnlyZones(width, height);
   const p = clamp01(progress);
   const base = musicPlayerRect(width, height);

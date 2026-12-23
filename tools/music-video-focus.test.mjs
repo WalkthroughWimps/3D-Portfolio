@@ -82,7 +82,7 @@ test('taller actual piano GLB video and controls fit fully across landscape and 
   const camera = new THREE.PerspectiveCamera(45,1, .001, 500);
   camera.position.set(0,2,12);
   const state = {
-    THREE, layoutMusicVideoZones, musicVideoLayoutProgress:()=>1, topPadMesh:mesh, topPadCanvas:canvas, cam:camera,
+    THREE, PIANO_ONLY:false, layoutMusicVideoZones, musicVideoLayoutProgress:()=>1, topPadMesh:mesh, topPadCanvas:canvas, cam:camera,
     topPadVideo:{videoRect:null,thumbRect:{x:800,y:50,w:400,h:230}},
     topPadUvRemap:{repeatU:1,repeatV:1,offsetU:0,offsetV:0,swap:false,mirrorU:false,mirrorV:false},
     TOPPAD_UV_OVERRIDE:{umin:0.004085332155227661,umax:1,vmin:0.3804967403411865,vmax:0.6195032596588135},

@@ -479,3 +479,6 @@ canvas#instrumentVisualizer { width:28px; height:420px; background:transparent; 
     }
 }
 .piano-notes { margin-top: 0.5rem; color: #c9c9d4; font: 500 12px/1.4 "Source Sans 3", system-ui; text-align: center; }
+
+/* Clicking a song focuses the piano for Space and arrow keys; only keyboard users need the outline. */
+html:not(.a11y-focus-always) #pianoCanvas.pointer-focus:focus-visible { outline: none !important; box-shadow: none !important; }
