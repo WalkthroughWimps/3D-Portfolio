@@ -112,7 +112,7 @@ main:has(#pick:not([hidden])){display:grid;grid-template-columns:auto minmax(0,1
 #editor button{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:20px;background:#fff;font-size:14px;font-weight:600}
 #editor .slot{width:44px;height:44px;padding:0;border:2px solid #fff;border-radius:10px;box-shadow:0 0 0 1px #8b8f98}
 #editor .turn{display:grid;place-items:center;width:40px;padding:0}
-.parts{display:flex;align-items:center;gap:6px;margin-left:4px}
+.parts{display:flex;flex:none;align-items:center;gap:6px;margin-left:4px}
 .parts .part{width:36px;min-width:36px;height:32px;min-height:32px;padding:0;border:2px solid #fff;border-radius:8px;box-shadow:0 0 0 1px #8b8f98;font-size:13px;font-weight:600}
 .parts .part:hover{box-shadow:0 0 0 2px #17181b}
 .banner-top{--ink:#17181b}
