@@ -411,3 +411,6 @@ button.dots:hover{border-color:var(--ink)!important}
 /* Compare and Finalists have no color column. */
 main:has(#banner-colors[hidden]){display:block!important}
 @media(max-width:560px){#banner-pics .seg:has([data-part]){flex-wrap:wrap}#banner-pics .seg [data-part]{flex:0 0 auto;white-space:nowrap}}
+.s-ledge img.wrapped{width:15cqw;height:12cqw;object-fit:contain}
+.s-ledge>span{width:15cqw}
+.t-candy.wrapped{left:4cqw;width:auto;height:18cqw;max-width:22cqw;object-fit:contain;transform:rotate(-14deg)}

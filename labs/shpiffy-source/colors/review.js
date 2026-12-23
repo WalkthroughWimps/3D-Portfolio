@@ -48,9 +48,26 @@
   const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 
   let SCHEMES = [], byId = {}
-  let state = { brand: 'tp', banner: 'candyReal', design: 'halves', order: {}, tone: 'soft', set: 'name', lineup: 'nuts', shopline: 'duo', shopgrid: 'on', part: 'store', wordmark: 'logo', bannerIn: 'pistachio-leads', custom: [], draft: {}, recent: [], saved: [], device: 'computer', fav: [], hide: [], note: {}, edit: {}, brown: {}, pair: ['mango-leads', 'pistachio-leads'] }
+  let state = { brand: 'tp', banner: 'candyReal', design: 'halves', order: {}, looks: {}, tone: 'soft', set: 'name', lineup: 'nuts', shopline: 'duo', shopgrid: 'on', part: 'store', wordmark: 'logo', bannerIn: 'pistachio-leads', custom: [], draft: {}, recent: [], saved: [], device: 'computer', fav: [], hide: [], note: {}, edit: {}, brown: {}, pair: ['mango-leads', 'pistachio-leads'] }
   // What the views other than Banners show: the whole store or one part of it.
   const SHOWS = { store: 'Whole store', ...SETS }
+  // Each brand's three card types keep their own look, saved as 'brand:type'. The older shared settings are the starting point.
+  const TYPES = ['name', 'all', 'cta']
+  let type = 'name' // the card type being drawn
+  function look(t = type) {
+    const l = { banner: state.banner, tone: state.tone, wordmark: state.wordmark, design: state.design, scene: state.order.scene ?? 0, lineup: state.shopline, ...state.looks[state.brand + ':' + t] }
+    // Best seller is a brand name banner only.
+    if (t !== 'name' && l.banner.startsWith('best')) l.banner = l.banner.replace('best', 'candy')
+    return l
+  }
+  const setLook = (t, change) => { state.looks = { ...state.looks, [state.brand + ':' + t]: { ...look(t), ...change } } }
+  function as(t, draw) {
+    const was = type
+    type = t
+    try { return draw() } finally { type = was }
+  }
+  // The color turn of one banner, kept for each brand.
+  const turnOf = key => state.order[state.brand + ':' + key] ?? state.order[key] ?? 0
   let view = '', open = null, from = 'grid', jumped = ''
   const scrolls = {}
 
@@ -106,13 +123,13 @@
     const l2 = l + (1 - l) * (lum(hex) < .2 ? .62 : .45), a = sat * Math.min(l2, 1 - l2)
     return '#' + [0, 8, 4].map(n => { const k = (n + h * 2) % 12; return Math.round(255 * (l2 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0') }).join('').toUpperCase()
   }
-  const toned = hex => state.tone === 'soft' ? lighter(hex) : hex
+  const toned = hex => look().tone === 'soft' ? lighter(hex) : hex
   // The six ways to hand out three colors. In a two-color design they give all six ordered pairs.
   const ORDERS = [[0, 1, 2], [1, 0, 2], [2, 0, 1], [0, 2, 1], [1, 2, 0], [2, 1, 0]]
   function bannerColors(s, design) {
     const base = trioOf(s), { text } = colorsOf(s).c, [, used, behind] = DESIGNS[design]
     if (design === 'letters') base.sort((x, y) => lum(y) - lum(x))
-    const [a, b, c] = ORDERS[state.order[design] ?? 0].map(i => base[i]), by = { a, b, c }
+    const [a, b, c] = ORDERS[turnOf(design)].map(i => base[i]), by = { a, b, c }
     const bg = toned(by[behind]), out = { ka: toned(a), kb: toned(b), kc: toned(c) }
     if (design === 'letters') [out.n, out.l2] = [b, c].map(x => ratio(x, bg) >= 1.5 ? x : readable(text, bg, 3))
     else out.n = nameOn(bg, [...used].map(x => by[x]), text)
@@ -124,7 +141,7 @@
     const { c, on } = colorsOf(s), button = ratio(color, bg) >= 1.5 ? color : c.text
     return { button, onbutton: button === c.button ? readable(on.button, button, 4.5) : ratio('#FFFFFF', button) >= 4.5 ? '#FFFFFF' : readable(c.text, button, 4.5) }
   }
-  const topOf = bg => state.tone === 'soft' ? '#FFFFFF' : bg
+  const topOf = bg => look().tone === 'soft' ? '#FFFFFF' : bg
   function sceneColors(s, order) {
     const { text } = colorsOf(s).c, t = trioOf(s), [a, b, c] = ORDERS[order].map(i => t[i]), ka = toned(a), kb = toned(b)
     return { ka, kb, kc: c, top: topOf(ka), ona: readable(nameOn(ka, t, text), ka, 4.5), ...buttonOn(s, c, kb) }
@@ -140,12 +157,12 @@
   }
   function paint(el, s) {
     const set = (to, d) => { for (const k in d) to.style.setProperty('--' + k, d[k]) }
-    const home = x => x.closest('.banner') ?? x, { c, on } = colorsOf(s), main = sceneColors(s, 0)
+    const home = x => x.closest('.banner') ?? x, { c, on } = colorsOf(s), main = as('all', () => sceneColors(s, 0))
     set(el, { page: c.page, text: c.text, trim: c.trim, button: c.button, onbutton: readable(on.button, c.button, 4.5), enda: main.ka, endb: main.kb })
-    el.querySelectorAll('.s-hero').forEach(x => set(home(x), bannerColors(s, x.dataset.hero)))
-    el.querySelectorAll('.s-scene').forEach(x => set(home(x), sceneColors(s, Number(x.dataset.scene))))
-    el.querySelectorAll('.s-tile').forEach(x => set(home(x), tileColors(s, x.dataset.own, state.order[x.dataset.tile] ?? 0, x.dataset.tile)))
-    el.classList.toggle('soft', state.tone === 'soft')
+    el.querySelectorAll('.s-hero').forEach(x => set(home(x), as('name', () => bannerColors(s, x.dataset.hero))))
+    el.querySelectorAll('.s-scene').forEach(x => set(home(x), as('all', () => sceneColors(s, Number(x.dataset.scene)))))
+    el.querySelectorAll('.s-tile').forEach(x => set(home(x), as('cta', () => tileColors(s, x.dataset.own, turnOf(x.dataset.tile), x.dataset.tile))))
+    el.classList.toggle('soft', look('name').tone === 'soft')
   }
 
   // ---- The sample store page ----
@@ -174,55 +191,62 @@
       more: [],
     },
   }
-  const bannerFor = () => [state.banner, state.banner + 'Real'].find(k => BANNERS[k]?.[1][state.brand]) ?? 'bagsReal'
-  const designFor = () => DESIGNS[state.design] ? state.design : 'halves'
+  const bannerFor = () => [look().banner, look().banner + 'Real'].find(k => BANNERS[k]?.[1][state.brand]) ?? 'bagsReal'
+  const designFor = () => DESIGNS[look('name').design] ? look('name').design : 'halves'
   const WAVE = `<svg class="wide" viewBox="0 0 100 36" preserveAspectRatio="none" aria-hidden="true"><path class="c" d="M0 0H48C40 9 53 15 48.500 23S42 32 46 36H0Z"/><path class="b" d="M0 0H45C37 9 50 15 45.500 23S39 32 43 36H0Z"/></svg>
     <svg class="tall" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="c" d="M0 0H100V46C82 40 70 52 50 48S18 44 0 50Z"/><path class="b" d="M0 0H100V43C82 37 70 49 50 45S18 41 0 47Z"/></svg>`
-  function hero(kind, design = designFor()) {
-    const b = state.brand, pics = BANNERS[kind][1][b], mid = (pics.length - 1) / 2
+  const hero = (design = designFor()) => as('name', () => {
+    const kind = bannerFor(), b = state.brand, pics = BANNERS[kind][1][b], mid = (pics.length - 1) / 2
     const art = pics.map((n, i) => `<span><img src="img/${n}.webp" alt="" style="--i:${i - mid};--d:${Math.abs(i - mid)}"></span>`)
     if (pics.length === 1) { art.unshift('<span></span>'); art.push('<span></span>') }
-    return `<div class="s-hero ${BANNERS[kind][3]} ${b} d-${design}${state.wordmark === 'logo' ? ' marked' : ''}" data-hero="${design}">${design === 'wave' ? WAVE : ''}<i class="veil"></i><div class="s-name" role="img" aria-label="${BRANDS[b]}">${state.wordmark === 'logo' ? `<img src="img/${PAGES[b].logo}.webp" alt="">` : ''}</div>
+    return `<div class="s-hero ${BANNERS[kind][3]} ${b} d-${design}${look().wordmark === 'logo' ? ' marked' : ''}" data-hero="${design}">${design === 'wave' ? WAVE : ''}<i class="veil"></i><div class="s-name" role="img" aria-label="${BRANDS[b]}">${look().wordmark === 'logo' ? `<img src="img/${PAGES[b].logo}.webp" alt="">` : ''}</div>
       <div class="s-art${pics.length === 1 ? ' one' : ''}">${art.join('')}</div></div>`
-  }
+  })
   const usingAI = () => BANNERS[bannerFor()][2] === 'AI'
   const POUCH = { almond: 'pouch-almond-toffee', macadamia: 'pouch-macadamia-toffee', pistachio: 'pouch-pistachio-toffee', caramel: 'pouch-soft-milk-caramel' }
   const bag = k => img(k === 'mango' ? 'mango-bag' : usingAI() ? POUCH[k] : 'real-bag-' + k)
   const piece = k => k === 'mango' ? 'candy-mango-1' : (usingAI() ? 'candy-' : 'real-candy-') + k
+  // The loose candy beside the bags: unwrapped, wrapped, or none when only the bags are wanted.
+  function loose(k, cls = '') {
+    const kind = bannerFor()
+    if (kind.startsWith('bags')) return cls ? '' : '<span></span>'
+    if (!kind.startsWith('wrap')) return cls && k === 'mango' ? '' : `<img class="${cls}" src="img/${piece(k)}.webp" alt="">`
+    return `<img class="${cls} wrapped" src="img/${k === 'mango' ? kind === 'wrap' ? 'wrap-mango-front' : 'wrap-mango-2' : (usingAI() ? 'wrap-' : 'real-wrap-') + k}.webp" alt="">`
+  }
   const link = (id, label, name, cls = 's-btn') => id
     ? `<a class="${cls}" href="https://www.amazon.com/dp/${id}" target="_blank" rel="noopener noreferrer" aria-label="${label}: ${name}">${label}</a>`
     : `<button class="${cls}" type="button" data-page="all" aria-label="${label}: ${name}">${label}</button>`
   // Every product in one picture, with a dot on each. On Amazon the dots come from the shoppable image tile.
-  function scene(p, order = state.order.scene ?? 0, lineup = state.lineup) {
+  const scene = (p, order = look('all').scene, lineup = look('all').lineup) => as('all', () => {
     const tf = state.brand === 'tf', keys = (LINEUPS[lineup] ?? LINEUPS.nuts)[1]
     const list = tf ? p.products : keys.map(k => p.products.find(x => x[0] === k))
     const ends = tf ? ['mango', 'mango'] : [keys[0], keys.at(-1)]
     return `<div class="s-scene n${list.length} ${state.brand}" data-scene="${order}"><h3>${p.pick}</h3>
       <div class="s-line">${list.map(([, name, , , id, bags]) => `<div class="s-spot${bags.length > 1 ? ' two' : ''}">${bags.map(bag).join('')}
         <button class="s-dot" type="button" aria-label="${name}"></button><span class="s-tip"><b>${name}</b>${link(id, 'Shop now', name, 's-link')}</span></div>`).join('')}</div>
-      <div class="s-ledge"><img src="img/${piece(ends[0])}.webp" alt=""><button class="s-btn" type="button" data-page="all">${p.all}</button><img src="img/${piece(ends[1])}.webp" alt=""></div></div>`
-  }
-  const tile = ([key, name, line, color, id, bags]) => `<div class="s-tile${bags.length > 1 ? ' two' : ''}" data-tile="t-${key}" data-own="${color}">
-      <div class="t-bags">${bags.map(bag).join('')}</div>${bags[0] === 'mango' ? '' : `<img class="t-candy" src="img/${piece(bags[0])}.webp" alt="">`}
-      <div class="t-text"><h4>${name}</h4><p>${line}</p>${link(id, 'Shop now', name)}</div></div>`
-  function saveTile() {
+      <div class="s-ledge">${loose(ends[0])}<button class="s-btn" type="button" data-page="all">${p.all}</button>${loose(ends[1])}</div></div>`
+  })
+  const tile = ([key, name, line, color, id, bags]) => as('cta', () => `<div class="s-tile${bags.length > 1 ? ' two' : ''}" data-tile="t-${key}" data-own="${color}">
+      <div class="t-bags">${bags.map(bag).join('')}</div>${loose(bags[0], 't-candy')}
+      <div class="t-text"><h4>${name}</h4><p>${line}</p>${link(id, 'Shop now', name)}</div></div>`)
+  const saveTile = () => as('cta', () => {
     // Top Fruit's real wrapper photos are cropped, so it shows the front-facing ones unless the real ones are picked.
     const front = state.brand === 'tf' ? bannerFor() !== 'wrapReal' : usingAI(), wraps = BANNERS[front ? 'wrap' : 'wrapReal'][1][state.brand]
     return `<div class="s-tile save ${state.brand}" data-tile="t-save" data-own=""><div class="t-fan${front ? ' front' : ''}">${wraps.map((n, i) => `<img src="img/${n}.webp" alt="" style="--i:${i - (wraps.length - 1) / 2}">`).join('')}</div>
       <div class="t-text"><h4>Subscribe &amp; Save</h4><p>Your favorites, delivered on repeat</p><button class="s-btn" type="button" data-page="save">Subscribe now</button></div></div>`
-  }
+  })
   // Amazon's own product grid. Amazon sets its look and fills in the price and stars, so the color set doesn't change it.
   const SIZES = { macadamia: ', 3.8 oz', pistachio: ', 3.8 oz', almond: ', 3.8 oz', caramel: ', 4.23 oz', duo: ', Almond and Soft Caramel' }
   const amazonGrid = (list, title = '') => `<div class="z-shop">${title ? `<h3>${title}</h3>` : ''}<div class="z-grid" style="--n:${5}">${list.map(([k, name, id]) => `<div class="z-card">${img((state.brand === 'tf' ? 'product-' : 'shop-') + k)}<h4>${name}${SIZES[k] ?? ''}</h4><span class="z-stars" aria-hidden="true">★★★★★</span><span class="z-price">Price from Amazon</span>${link(id, 'Add to cart', name, 'z-btn')}</div>`).join('')}</div></div>`
   // The closing picture from the meeting: bags behind, candy close-ups in front, each linked to its product.
-  function ending(p) {
+  const ending = p => as('all', () => {
     const tf = state.brand === 'tf', list = tf ? p.products : ['macadamia', 'pistachio', 'almond', 'caramel'].map(k => p.products.find(x => x[0] === k))
     const rounds = tf ? ['close-mango', 'close-mango-plate'] : list.map(x => 'round-' + x[0])
     return `<div class="s-end">${list.map(([, name, , , id, bags], i) => {
       const inner = `<span class="e-bags">${bags.map(bag).join('')}</span><img class="e-round" src="img/${rounds[i]}.webp" alt="">`
       return id ? `<a href="https://www.amazon.com/dp/${id}" target="_blank" rel="noopener noreferrer" aria-label="${name}">${inner}</a>` : `<button type="button" data-page="all" aria-label="${name}">${inner}</button>`
     }).join('')}</div>`
-  }
+  })
   function sample(s) {
     const b = state.brand, p = PAGES[b], main = p.products.map(x => [x[0], x[1], x[4]])
     const tabs = [['home', 'Home'], ['all', 'Shop All'], ['save', 'Subscribe &amp; Save']]
@@ -231,10 +255,10 @@
     el.innerHTML = `
       <div class="s-head"><img class="s-logo ${b}" src="img/${p.logo}.webp" alt="${BRANDS[b]}">
         <div class="s-nav">${tabs.map(([k, t]) => `<button type="button" data-page="${k}" aria-pressed="${k === 'home'}">${t}</button>`).join('')}</div></div>
-      <div data-shows="home">${hero(bannerFor())}${scene(p, undefined, state.shopline)}${state.shopgrid === 'on' ? amazonGrid(main) : ''}<div class="s-tiles">${p.products.map(tile).join('')}${saveTile()}</div>${p.second ? amazonGrid(p.second.map(k => [...p.more, ...main].find(x => x[0] === k)), 'Recommended products') : ''}${ending(p)}</div>
+      <div data-shows="home">${hero()}${scene(p)}${state.shopgrid === 'on' ? amazonGrid(main) : ''}<div class="s-tiles">${p.products.map(tile).join('')}${saveTile()}</div>${p.second ? amazonGrid(p.second.map(k => [...p.more, ...main].find(x => x[0] === k)), 'Recommended products') : ''}${ending(p)}</div>
       <div data-shows="all" hidden>${amazonGrid([...main, ...p.more])}</div>
       <div data-shows="save" hidden><div class="s-tiles solo">${saveTile()}</div>${amazonGrid(main)}</div>`
-    const only = { name: () => hero(bannerFor()), all: () => scene(p, undefined, state.shopline), cta: () => `<div class="s-tiles">${p.products.map(tile).join('')}${saveTile()}</div>` }[state.part]
+    const only = { name: () => hero(), all: () => scene(p), cta: () => `<div class="s-tiles">${p.products.map(tile).join('')}${saveTile()}</div>` }[state.part]
     if (only) el.innerHTML = only()
     el.addEventListener('click', e => {
       const go = e.target.closest('[data-page]')?.dataset.page
@@ -355,10 +379,25 @@
   for (const [i, side] of ['a', 'b'].entries()) $('pick-' + side).onchange = e => { state.pair[i] = e.target.value; save(); drawCompare() }
 
   // ---- Finalists and the summary ----
+  // One card type's settings in words.
+  const lookText = t => as(t, () => {
+    const l = look(), kind = bannerFor(), candy = kind.replace('Real', ''), tp = state.brand === 'tp'
+    const first = t === 'name' ? [DESIGNS[designFor()][0], l.wordmark === 'logo' ? 'logo' : 'solid color name', `color order ${turnOf(designFor()) + 1} of 6`]
+      : t === 'all' ? [...(tp ? [LINEUPS[l.lineup]?.[0] ?? LINEUPS.duo[0]] : []), `Look ${l.scene + 1}`] : []
+    return [...first, { candy: 'unwrapped candies', wrap: 'wrapped candies', bags: t === 'name' ? 'bags' : 'bags only', best: 'best seller' }[candy], usingAI() ? 'AI pictures' : BANNERS[candy]?.[1][state.brand] ? 'real photos' : '', l.tone === 'soft' ? 'soft gradients' : 'full color'].filter(Boolean).join(', ')
+  })
+  function brandText(b) {
+    const was = state.brand
+    state.brand = b
+    try {
+      const turned = [...PAGES[b].products.map(x => ['t-' + x[0], x[1]]), ['t-save', 'Subscribe & Save']].filter(([k]) => turnOf(k)).map(([k, name]) => `    ${name}: color pair ${turnOf(k) + 1} of 7`)
+      return [BRANDS[b], '  Brand name: ' + lookText('name'), '  All products: ' + lookText('all'), '  Call to action: ' + lookText('cta'), ...turned, '']
+    } finally { state.brand = was }
+  }
   function summary() {
     const name = id => byId[id].name
     const list = ids => ids.filter(id => byId[id]).map(name).join(', ') || 'none'
-    const lines = ['Amazon brand colors', '', 'Banner: ' + DESIGNS[designFor()][0] + ', ' + BANNERS[state.banner][0].toLowerCase() + (BANNERS[state.banner][2] === 'AI' ? ' (AI pictures)' : ' (real photos)') + (state.order[designFor()] ? ', color order ' + (state.order[designFor()] + 1) + ' of 6' : ''), 'Store page: ' + (LINEUPS[state.shopline] ?? LINEUPS.duo)[0].toLowerCase() + (state.shopgrid === 'on' ? ', with the product grid' : ', no product grid'), 'All products: ' + LINEUPS[state.lineup][0].toLowerCase() + ', look ' + ((state.order.scene ?? 0) + 1), 'Banner colors: ' + chosen().name + (state.draft.base === chosen().id ? ' with unsaved changes' : '') + ' (' + colorsNow().join(', ') + ')', ...tileNotes(picked()), ...state.custom.flatMap(x => ['Custom set ' + x.name + ': ' + [...trioOf(x), colorsOf(x).c.text].join(', '), ...tileNotes(x)]), 'Brand name: ' + (state.wordmark === 'logo' ? 'logo' : 'solid color'), 'Color strength: ' + (state.tone === 'soft' ? 'soft gradients' : 'full color'), 'Favorites: ' + list(state.fav), 'Hidden: ' + list(state.hide)]
+    const lines = ['Amazon brand colors', '', ...Object.keys(BRANDS).flatMap(brandText), 'Banner colors: ' + chosen().name + (state.draft.base === chosen().id ? ' with unsaved changes' : '') + ' (' + colorsNow().join(', ') + ')', ...tileNotes(picked()), ...state.custom.flatMap(x => ['Custom set ' + x.name + ': ' + [...trioOf(x), colorsOf(x).c.text].join(', '), ...tileNotes(x)]), 'Product grid on Home: ' + (state.shopgrid === 'on' ? 'yes' : 'no'), 'Favorites: ' + list(state.fav), 'Hidden: ' + list(state.hide)]
     for (const s of SCHEMES) {
       const out = [], note = state.note[s.id]?.trim(), edits = Object.entries(state.edit[s.id] ?? {}), brown = brownOf(s)
       if (brown && (brown !== 'both' || loved(s.id))) out.push('Brown: ' + BROWN[brown])
@@ -411,7 +450,7 @@
 
   // ---- Undo and redo: each step keeps only what changed, before and after ----
   const editing = () => view === 'banners' || view === 'store' // where the color editor shows
-  const TRACKED = ['bannerIn', 'draft', 'custom', 'order', 'tone', 'wordmark', 'edit', 'fav', 'hide', 'pair']
+  const TRACKED = ['bannerIn', 'draft', 'custom', 'order', 'looks', 'edit', 'fav', 'hide', 'pair']
   const past = [], future = []
   const snap = () => Object.fromEntries(TRACKED.map(k => [k, JSON.stringify(state[k])]))
   function record(was) {
@@ -434,7 +473,7 @@
     index()
     save()
     chrome()
-    if (!editing() || step.some(([k]) => k === 'wordmark')) DRAW[view]()
+    if (!editing() || step.some(([k]) => k === 'looks')) DRAW[view]()
     else if (view === 'banners' && state.set === 'all') drawBanners()
     else { drawPick(); repaint() }
     if (act) $('editor').querySelector(`[data-act="${act}"]:enabled`)?.focus()
@@ -568,8 +607,18 @@
     record(was)
   })
   // The color, strength and picture buttons shared by Banners and Store page.
+  // The card types a setting changes: the one on screen, or all three on the whole store.
+  const targets = () => { const t = view === 'banners' ? state.set : state.part; return t === 'store' ? TYPES : [t] }
+  function setPicture(t, key, value) {
+    const now = as(t, bannerFor), base = key === 'pic' ? value : now.replace('Real', '')
+    // Top Fruit's wrappers start with the front-facing AI ones, since the real photos are cropped.
+    const ai = key === 'source' ? value === 'AI' : !now.endsWith('Real') || base === 'wrap' && state.brand === 'tf'
+    setLook(t, { banner: base + (ai && BANNERS[base]?.[1][state.brand] ? '' : 'Real') })
+  }
   function drawPick() {
-    const kind = bannerFor(), base = kind.replace('Real', ''), ai = usingAI()
+    // The settings below belong to the card types on screen. If those differ, no button shows as chosen.
+    const on = targets(), same = f => { const all = on.map(t => as(t, f)); return all.every(x => x === all[0]) ? all[0] : null }
+    const base = same(() => bannerFor().replace('Real', '')), ai = same(usingAI), tone = same(() => look().tone), only = on.length === 1 && on[0]
     const swatch = x => { const [a, b, c] = trioOf(x); return `<button type="button" data-in="${x.id}" aria-pressed="${x.id === (editing() ? chosen().id : jumped)}" title="${esc(x.name)}"><i style="background:linear-gradient(90deg,${a} 0 40%,${b} 0 70%,${c} 0)"></i><span>${esc(x.name)}</span></button>` }
     // Heart, hide, then the color button. Custom sets can also be deleted.
     const row = x => `<div class="c-row"><button type="button" class="mark heart" data-mark="fav" data-id="${x.id}" aria-pressed="${loved(x.id)}" aria-label="Favorite ${esc(x.name)}" title="Favorite">${HEART}</button><button type="button" class="mark" data-mark="hide" data-id="${x.id}" aria-pressed="${gone(x.id)}" aria-label="Hide ${esc(x.name)}" title="${gone(x.id) ? 'Show again' : 'Hide'}">${CROSS}</button>${swatch(x)}${x.group === 'custom' ? `<button type="button" class="mark bin" data-remove="${x.id}" aria-label="Delete ${esc(x.name)}" title="Delete">${BIN}</button>` : ''}</div>`
@@ -582,12 +631,12 @@
     const seg = (label, list) => `<div class="pick-group"><small aria-hidden="true">${label}</small><span class="seg" role="group" aria-label="${label}">${list.map(([attr, on, text]) => `<button type="button" ${attr} aria-pressed="${on}">${text}</button>`).join('')}</span></div>`
     // Top row: always there, in the same place. Second row: choices that depend on the view, steadiest first.
     const always = (view === 'banners' ? seg('Show', Object.entries(SETS).map(([k, t]) => [`data-set="${k}"`, k === state.set, t])) : seg('Show', Object.entries(SHOWS).map(([k, t]) => [`data-part="${k}"`, k === state.part, t])))
-      + seg('Color', [['data-tone="soft"', state.tone === 'soft', 'Soft gradients'], ['data-tone="full"', state.tone !== 'soft', 'Full color']])
-      + seg('Candy', Object.keys(PICTURES).filter(k => has(k + 'Real')).map(k => [`data-pic="${k + ((ai || k === 'wrap' && state.brand === 'tf') && has(k) ? '' : 'Real')}"`, k === base, k === 'bags' && state.brand === 'tf' ? 'Bag' : PICTURES[k]]))
-    const extra = (has(base) ? seg('Pictures', [[`data-pic="${base}Real"`, !ai, 'Real photos'], [`data-pic="${base}"`, ai, 'AI']]) : '')
-      + (state.brand === 'tp' && (view === 'banners' ? state.set === 'all' : ['store', 'all'].includes(state.part)) ? seg('Products', Object.entries(LINEUPS).map(([k, [t]]) => { const key = view === 'banners' ? 'lineup' : 'shopline'; return [`data-${key}="${k}"`, k === state[key], t] })) : '')
+      + seg('Color', [['data-tone="soft"', tone === 'soft', 'Soft gradients'], ['data-tone="full"', tone === 'full', 'Full color']])
+      + seg('Candy', Object.keys(PICTURES).filter(k => has(k + 'Real') && (k !== 'best' || only === 'name')).map(k => [`data-pic="${k}"`, k === base, k === 'bags' && state.brand === 'tf' ? 'Bag' : PICTURES[k]]))
+    const extra = (on.some(t => has(as(t, bannerFor).replace('Real', ''))) ? seg('Pictures', [['data-source="Real"', ai === false, 'Real photos'], ['data-source="AI"', ai === true, 'AI']]) : '')
+      + (state.brand === 'tp' && on.includes('all') ? seg('Products', Object.entries(LINEUPS).map(([k, [t]]) => [`data-lineup="${k}"`, k === look('all').lineup, t])) : '')
       + (view !== 'banners' && state.part === 'store' ? seg('Home page', [['data-shopgrid="on"', state.shopgrid === 'on', 'Product grid'], ['data-shopgrid="off"', state.shopgrid !== 'on', 'No grid']]) : '')
-      + ((view === 'banners' ? state.set : state.part === 'store' ? 'name' : state.part) === 'name' ? seg('Name', [['data-wordmark="color"', state.wordmark !== 'logo', 'Solid color'], ['data-wordmark="logo"', state.wordmark === 'logo', 'Logo']]) : '')
+      + (on.includes('name') ? seg('Name', [['data-wordmark="color"', look('name').wordmark !== 'logo', 'Solid color'], ['data-wordmark="logo"', look('name').wordmark === 'logo', 'Logo']]) : '')
     $('banner-pics').innerHTML = `<div class="pick-row">${always}</div><div class="pick-row extra">${extra}</div>`
   }
   function drawStore() {
@@ -597,9 +646,9 @@
   // Every tile in a set: [name, colors shown, order key (tap to change), what "Use this" does, the banner].
   function setTiles() {
     const p = PAGES[state.brand]
-    if (state.set === 'all') return ORDERS.map((_, i) => [`Look ${i + 1}`, 'abc', '', ['scene', i, i === (state.order.scene ?? 0)], scene(p, i)])
+    if (state.set === 'all') return ORDERS.map((_, i) => [`Look ${i + 1}`, 'abc', '', ['scene', i, i === look('all').scene], scene(p, i)])
     if (state.set === 'cta') return [...p.products.map(x => [x[1], 'ab', 't-' + x[0], null, tile(x)]), ['Subscribe & Save', 'ab', 't-save', null, saveTile()]]
-    return Object.entries(DESIGNS).map(([k, [name, colors]]) => [name, colors, k, ['design', k, k === designFor()], hero(bannerFor(), k)])
+    return Object.entries(DESIGNS).map(([k, [name, colors]]) => [name, colors, k, ['design', k, k === designFor()], hero(k)])
   }
   function drawBanners() {
     const s = picked()
@@ -620,7 +669,7 @@
   function showOrder(el) {
     const b = el.querySelector('[data-order]')
     if (!b) return
-    const at = (state.order[b.dataset.order] ?? 0) + 1, all = turnsOf(b.dataset.order)
+    const at = turnOf(b.dataset.order) + 1, all = turnsOf(b.dataset.order)
     b.lastElementChild.textContent = `${at}/${all}`
     b.setAttribute('aria-label', `Change the colors, now ${at} of ${all}`)
     el.querySelectorAll('[data-part]').forEach(x => {
@@ -694,7 +743,13 @@
   $('banner-pics').addEventListener('click', e => {
     const [key, value] = Object.entries(e.target.closest('button')?.dataset ?? {})[0] ?? []
     if (!key) return
-    track(() => { state[key === 'pic' ? 'banner' : key] = value })
+    track(() => {
+      if (key === 'pic' || key === 'source') targets().forEach(t => setPicture(t, key, value))
+      else if (key === 'tone') targets().forEach(t => setLook(t, { tone: value }))
+      else if (key === 'wordmark') setLook('name', { wordmark: value })
+      else if (key === 'lineup') setLook('all', { lineup: value })
+      else state[key] = value
+    })
     save()
     DRAW[view]()
     $('banner-pics').querySelector(`[data-${key}="${value}"]`)?.focus({ preventScroll: true })
@@ -707,7 +762,7 @@
       return track(() => setDraft(colorsNow(), rest))
     }
     if (turn) {
-      track(() => { state.order[turn] = ((state.order[turn] ?? 0) + 1) % turnsOf(turn) })
+      track(() => { state.order[state.brand + ':' + turn] = (turnOf(turn) + 1) % turnsOf(turn) })
       save()
       const el = e.target.closest('.banner')
       paint(el, picked())
@@ -715,7 +770,8 @@
     }
     const { use, value } = e.target.closest('[data-use]')?.dataset ?? {}
     if (!use) return
-    if (use === 'scene') track(() => { state.order.scene = Number(value) }); else state.design = value
+    track(() => use === 'scene' ? setLook('all', { scene: Number(value) }) : setLook('name', { design: value }))
+    toast(`On the store page: ${lookText(use === 'scene' ? 'all' : 'name')}`)
     save()
     drawBanners()
     document.querySelector(`[data-use="${use}"][data-value="${value}"]`).focus({ preventScroll: true })
