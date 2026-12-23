@@ -1,0 +1,26 @@
+[
+{"id":"mango-leads","name":"Mango leads","group":"idea","from":"Mango orange up front, nut cream behind it, a pistachio green button.",
+ "colors":{"page":"#FFF8E4","big1":"#F7941D","big2":"#FBE6B4","soft":"#FFF0CC","text":"#4A3529","trim":"#8A6A55","button":"#2F5A2B"},"on":{"big1":"#3B2A20","big2":"#3B2A20","button":"#FFF8E4"},"brown":true},
+{"id":"pistachio-leads","name":"Pistachio leads","group":"idea","from":"Deep pistachio green up front, nut cream behind it, a mango button.",
+ "colors":{"page":"#FFF8E4","big1":"#2F5A2B","big2":"#F4E7C3","soft":"#E6EBCF","text":"#4A3529","trim":"#8A6A55","button":"#F7941D"},"on":{"big1":"#FFF8E4","big2":"#3B2A20","button":"#3B2A20"},"brown":true},
+{"id":"cream-leads","name":"Nut cream leads","group":"idea","from":"The yellow-white of the nuts, with green headings and a mango button.",
+ "colors":{"page":"#FFFBEF","big1":"#F6E9C6","big2":"#FBF1D6","soft":"#FFF5DD","text":"#4A3529","trim":"#A78570","button":"#F7941D","accent":"#2F5A2B"},"on":{"big1":"#4A3529","big2":"#2F5A2B","button":"#3B2A20"},"brown":true},
+{"id":"even-split","name":"Even split","group":"idea","from":"Mango and pistachio share the big areas equally, with nut cream between.",
+ "colors":{"page":"#FFF8E4","big1":"#F7941D","big2":"#2F5A2B","soft":"#F6E9C6","text":"#4A3529","trim":"#8A6A55","button":"#2F5A2B"},"on":{"big1":"#3B2A20","big2":"#FFF8E4","button":"#FFF8E4"},"brown":true},
+
+{"id":"pouch-row","name":"The pouch row","group":"packs","from":"Almond yellow, macadamia cream and the pistachio pouch green.",
+ "colors":{"page":"#FFFDF6","big1":"#F8B40A","big2":"#5C8439","soft":"#EFE1C0","text":"#4A3529","trim":"#D7301F","button":"#D7301F"},"on":{"big1":"#3B2A20","big2":"#FFFFFF","button":"#FFFFFF"},"panel":true},
+{"id":"label-peach","name":"Peach label","group":"packs","from":"The peach label panel and the orange printed on the pouches.",
+ "colors":{"page":"#FFF6EF","big1":"#FBD0B5","big2":"#E85D0C","soft":"#FDE6D8","text":"#5A2A14","trim":"#D7301F","button":"#5A2A14"},"on":{"big1":"#5A2A14","big2":"#FFFFFF","button":"#FFF6EF"},"panel":true},
+{"id":"blue-beret","name":"Blue beret","group":"packs","from":"The little characters’ blue berets and orange coats.",
+ "colors":{"page":"#FFF9EE","big1":"#A9CBFB","big2":"#F47B20","soft":"#E3EEFD","text":"#1C2F57","trim":"#3F7DE0","button":"#1F4FA8"},"on":{"big1":"#1C2F57","big2":"#2B1A10","button":"#FFFFFF"}},
+{"id":"logo-colors","name":"Tiny Poke logo","group":"packs","from":"The light blue and red of the Tiny Poke logo, with cream.",
+ "colors":{"page":"#FFFBF2","big1":"#86CDE3","big2":"#D92A15","soft":"#FFF1DC","text":"#1F3348","trim":"#D92A15","button":"#D92A15"},"on":{"big1":"#1F3348","big2":"#FFFFFF","button":"#FFFFFF"}},
+{"id":"golden-leaf","name":"Gold and leaf","group":"packs","from":"The yellow Top Fruit bag and its mango leaves.",
+ "colors":{"page":"#FFFFFF","big1":"#FDC205","big2":"#3E7A2E","soft":"#FFF3C2","text":"#23401F","trim":"#F28F15","button":"#23401F"},"on":{"big1":"#23401F","big2":"#FFFFFF","button":"#FFFFFF"}},
+{"id":"pistachio-shell","name":"Pistachio shell","group":"packs","from":"A quiet one: pale pistachio, shell tan and cream.",
+ "colors":{"page":"#FBF8EF","big1":"#CBD8A6","big2":"#EAD9BD","soft":"#EEF2DD","text":"#3F3A2C","trim":"#B08D6A","button":"#2F5A2B"},"on":{"big1":"#2C4222","big2":"#4A3529","button":"#FBF8EF"}},
+
+{"id":"current","name":"Current colors","group":"compare","from":"The blue, yellow and red in use now.",
+ "colors":{"page":"#FFFFFF","big1":"#1746B0","big2":"#FFC421","soft":"#F3F1EC","text":"#332335","trim":"#D9232E","button":"#D9232E"},"on":{"big1":"#FFFFFF","big2":"#332335","button":"#FFFFFF"}}
+]
