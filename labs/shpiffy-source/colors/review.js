@@ -580,13 +580,15 @@
     const has = k => BANNERS[k]?.[1][state.brand]
     // Each group has a small title, so the choices don't run together.
     const seg = (label, list) => `<div class="pick-group"><small aria-hidden="true">${label}</small><span class="seg" role="group" aria-label="${label}">${list.map(([attr, on, text]) => `<button type="button" ${attr} aria-pressed="${on}">${text}</button>`).join('')}</span></div>`
-    $('banner-pics').innerHTML = (view === 'banners' ? seg('Show', Object.entries(SETS).map(([k, t]) => [`data-set="${k}"`, k === state.set, t])) : seg('Show', Object.entries(SHOWS).map(([k, t]) => [`data-part="${k}"`, k === state.part, t])))
+    // Top row: always there, in the same place. Second row: choices that depend on the view, steadiest first.
+    const always = (view === 'banners' ? seg('Show', Object.entries(SETS).map(([k, t]) => [`data-set="${k}"`, k === state.set, t])) : seg('Show', Object.entries(SHOWS).map(([k, t]) => [`data-part="${k}"`, k === state.part, t])))
+      + seg('Color', [['data-tone="soft"', state.tone === 'soft', 'Soft gradients'], ['data-tone="full"', state.tone !== 'soft', 'Full color']])
+      + seg('Candy', Object.keys(PICTURES).filter(k => has(k + 'Real')).map(k => [`data-pic="${k + ((ai || k === 'wrap' && state.brand === 'tf') && has(k) ? '' : 'Real')}"`, k === base, k === 'bags' && state.brand === 'tf' ? 'Bag' : PICTURES[k]]))
+    const extra = (has(base) ? seg('Pictures', [[`data-pic="${base}Real"`, !ai, 'Real photos'], [`data-pic="${base}"`, ai, 'AI']]) : '')
       + (state.brand === 'tp' && (view === 'banners' ? state.set === 'all' : ['store', 'all'].includes(state.part)) ? seg('Products', Object.entries(LINEUPS).map(([k, [t]]) => { const key = view === 'banners' ? 'lineup' : 'shopline'; return [`data-${key}="${k}"`, k === state[key], t] })) : '')
       + (view !== 'banners' && state.part === 'store' ? seg('Home page', [['data-shopgrid="on"', state.shopgrid === 'on', 'Product grid'], ['data-shopgrid="off"', state.shopgrid !== 'on', 'No grid']]) : '')
       + ((view === 'banners' ? state.set : state.part === 'store' ? 'name' : state.part) === 'name' ? seg('Name', [['data-wordmark="color"', state.wordmark !== 'logo', 'Solid color'], ['data-wordmark="logo"', state.wordmark === 'logo', 'Logo']]) : '')
-      + seg('Color', [['data-tone="soft"', state.tone === 'soft', 'Soft gradients'], ['data-tone="full"', state.tone !== 'soft', 'Full color']])
-      + seg('Candy', Object.keys(PICTURES).filter(k => has(k + 'Real')).map(k => [`data-pic="${k + ((ai || k === 'wrap' && state.brand === 'tf') && has(k) ? '' : 'Real')}"`, k === base, k === 'bags' && state.brand === 'tf' ? 'Bag' : PICTURES[k]]))
-      + (has(base) ? seg('Pictures', [[`data-pic="${base}Real"`, !ai, 'Real photos'], [`data-pic="${base}"`, ai, 'AI']]) : '')
+    $('banner-pics').innerHTML = `<div class="pick-row">${always}</div><div class="pick-row extra">${extra}</div>`
   }
   function drawStore() {
     drawPick()
