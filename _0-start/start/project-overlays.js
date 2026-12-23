@@ -163,7 +163,7 @@ export function mountStartProjectOverlays({ scope, onOpen, onClose, returnLabel 
         if (key === 'plunky') return;
         const embeddedStyle = child.createElement('style');
         embeddedStyle.textContent = key === 'global-conquest'
-          ? 'body>header,body>footer,aside a.back,.site-selected-work{display:none!important}.table{height:100dvh!important}main{min-height:100dvh!important}.tabletop-tools{top:68px!important}'
+          ? '.site-selected-work{display:none!important}'
           : '#patterned-background,#header-placeholder,.header-direct-links,.site-selected-work,.header-gear,.navigation,.nav-wrap,.header-mouse,.header-beta-label,.header-utility-dock,.header-page-summary,.page-summary,.page-summary-trigger,.page-summary-panel,.utility-dock{display:none!important}';
         child.head.append(embeddedStyle);
         cleanups.push(() => embeddedStyle.remove());

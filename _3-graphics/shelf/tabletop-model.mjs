@@ -36,6 +36,12 @@ export class Tabletop {
     if(!card||!hand||card===hand||card.kind!=='cards'||card.cards.length!==1||!hand.fanned||card.noRejoinHand===handId&&now<card.noRejoinUntil)return false;
     hand.cards.push(...card.cards);this.bodies.splice(this.bodies.indexOf(card),1);this.cardBounds(hand);this.revision++;return true;
   }
+  addToPile(cardId,pileId){
+    const card=this.get(cardId),pile=this.get(pileId);
+    if(!card||!pile||card===pile||card.kind!=='cards'||pile.kind!=='cards'||card.family!==pile.family)return false;
+    // Index 0 is the top card. Turning a packet over also reverses its order.
+    pile.cards.unshift(...(card.faceUp===pile.faceUp?card.cards:[...card.cards].reverse()));this.bodies.splice(this.bodies.indexOf(card),1);this.revision++;return true;
+  }
   draw(id,count=1,faceDown=false){const b=this.get(id);if(b?.kind!=='cards')return [];const n=Math.min(b.cards.length,Math.max(1,Math.floor(count)||1)),result=[];
     for(let i=0;i<n;i++){const hand=this.bodies.filter(q=>q.kind==='cards'&&q.cards.length===1&&q.faceUp).length;
       // A compact hand area stays within the board's reset perimeter.

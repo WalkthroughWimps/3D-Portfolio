@@ -25,6 +25,8 @@ Other contextual actions are layered SVG relief artwork in the right column, wit
 
 Both games open `tabletop.html` in the scene's modal. Their view state is separate from the shelf's. No route, destination, vehicle, scoring or turn rules execute. Global Conquest retains the light-blue source map, stickers, original card art, meeples and transport sticks.
 
+Controls (December 2026): `tabletop-pointer.mjs` owns the board-table mouse and touch input. Left drags or clicks (draw from a deck, roll a die, slide a card out of a spread), right click flips, right drag turns the view, and the wheel zooms. There are no button combinations or double clicks. All other actions are buttons in the bottom panel, which shows only what the selected piece can do. Any older chord, wheel-flip or side-panel description below applies only to Letter Tiles, which still uses `tabletop-input.mjs`.
+
 Card controls:
 
 - LMB click draws the selected count to the current hand; double LMB cuts in order. Hold/drag picks up.
