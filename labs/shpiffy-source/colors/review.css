@@ -17,37 +17,34 @@ h2:focus{outline:0}
 nav{display:flex;flex-wrap:wrap;gap:4px}
 nav a{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:22px;color:var(--mute);font-weight:600;text-decoration:none}
 nav a:hover{background:var(--fill);color:var(--ink)}
-nav a[aria-current]{background:var(--ink);color:#fff}
+nav a[aria-current]{border-radius:0;box-shadow:inset 0 -3px var(--ink);color:var(--ink);font-weight:700}
 .saved{width:100%;font-size:13px;color:var(--mute)}
 .seg{display:inline-flex;padding:3px;border:1px solid var(--line);border-radius:26px;background:#fff}
 .seg button{min-height:40px;padding:0 14px;border:0;border-radius:20px;background:none;font-weight:600;white-space:nowrap}
 .seg button[aria-pressed=true]{background:var(--ink);color:#fff}
 
 main{max-width:1500px;margin:0 auto;padding:20px clamp(12px,3vw,40px) 60px}
-.intro{color:var(--mute);margin-bottom:8px}
 h2{font-size:24px;letter-spacing:-.02em;margin:22px 0 14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,calc(50% - 8px)),1fr));gap:24px 16px;align-items:start}
 .card{padding:8px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.card.here{border-color:#3b6fd4;box-shadow:0 0 0 2px #3b6fd4}
 .card.loved{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
 .thumb{position:relative}
 .open{position:absolute;inset:0;width:100%;border:0;border-radius:8px;background:none}
 .open:hover{box-shadow:0 0 0 2px var(--ink)}
-.row{display:flex;align-items:center;gap:2px;margin-top:8px}
-.row h3{flex:1;font-size:16px;line-height:1.2}
+.row{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.row h3{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px;line-height:1.2}
 .icon{flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--mute)}
 .icon:hover{background:var(--fill);color:var(--ink)}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .heart[aria-pressed=true]{color:var(--ink)}
 .heart[aria-pressed=true] svg{fill:currentColor}
-.card>p{font-size:14px;line-height:1.35;color:var(--mute);margin-bottom:8px}
-.strip{display:flex;height:16px;border-radius:5px;overflow:hidden;box-shadow:0 0 0 1px #0002}
+.saved:empty,#banner-colors[hidden]{display:none!important}
+.strip{display:flex;flex:1 1 0;min-width:44px;max-width:130px;margin-left:auto;height:16px;border-radius:5px;overflow:hidden;box-shadow:0 0 0 1px #0002}
 .strip i{display:block;flex:var(--share) 1 0}
-.noted{display:block;font-size:13px;font-weight:500;color:var(--mute)}
-#hidden-box{margin-top:32px;border-top:1px solid var(--line)}
+.noted{display:block;margin:-4px 0 8px;font-size:13px;font-weight:500;color:var(--mute)}
 summary{padding:12px 0;font-weight:600;cursor:pointer}
-#hidden-list{list-style:none;margin:0;padding:0}
-#hidden-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:420px;padding:4px 0}
-#hidden-list button,.primary,#f-reset,.f-bar>button,.f-nav button,.f-act button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:22px;background:#fff;font-weight:600}
+.primary,#f-reset,.f-bar>button,.f-nav button,.f-act button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:22px;background:#fff;font-weight:600}
 .empty{grid-column:1/-1;color:var(--mute);padding:24px 0}
 
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 20px;align-items:start}
@@ -105,8 +102,16 @@ fieldset label{display:flex;align-items:center;gap:8px;min-height:36px}
 main:has(#pick:not([hidden])){display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:22px}
 #pick{display:contents}
 #banner-colors{grid-row:1/3;align-self:start;position:sticky;top:0;max-height:100vh;overflow-y:auto;scrollbar-width:thin;display:flex;flex-direction:column;gap:6px;padding:10px 0}
-#pick-top{position:sticky;top:0;z-index:2;padding:10px 0 6px;background:#fafafa}
-#banner-pics{display:flex;flex-wrap:wrap;gap:6px 12px}
+#pick-top{overflow-x:clip;position:sticky;top:0;z-index:2;padding:10px 0 6px;background:#fafafa}
+#banner-pics{display:flex;flex-wrap:wrap;gap:8px 0;margin-left:-15px}
+/* A title over each group and a line between groups. The line at the start of a row falls outside the clipped area. */
+.pick-group{display:grid;gap:3px;padding:0 14px;border-left:1px solid #c9ccd3}
+.pick-group small{font-size:12px;font-weight:600;line-height:1.2;color:var(--mute)}
+#banner-pics .seg{justify-self:start;padding:2px;border-radius:9px;background:#e9ebef;border-color:#e9ebef}
+#banner-pics .seg button{border-radius:7px}
+#banner-pics .seg button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 0 0 1px #17181b,0 1px 3px #0003}
+#banner-pics .seg button:not([aria-pressed=true]){color:var(--mute)}
+#banner-pics .seg button:hover{color:var(--ink)}
 #editor{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-right:auto}
 .bar h1:has(+#editor:not([hidden])){margin-right:0}
 #editor button{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:20px;background:#fff;font-size:14px;font-weight:600}
@@ -159,25 +164,30 @@ main:has(#pick:not([hidden])){display:grid;grid-template-columns:auto minmax(0,1
 #banner-colors button{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px 0 6px;border:1px solid var(--line);border-radius:20px;background:#fff;font-size:14px;font-weight:600}
 #banner-colors button:hover{border-color:var(--ink)}
 #banner-colors button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:#fff}
-#banner-colors .own{position:relative;display:grid}
-#banner-colors .own>[data-in]{padding-right:38px}
-#banner-colors .own span{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#banner-colors .own>[data-remove]{position:absolute;right:2px;top:50%;display:grid;place-items:center;width:34px;min-height:34px;padding:0;border:0;background:none;color:var(--mute);transform:translateY(-50%)}
-#banner-colors .own>[data-remove]:hover{background:var(--fill);color:var(--ink)}
-#banner-colors .own>[aria-pressed=true]+[data-remove]{color:#fff}
-#banner-colors .own>[aria-pressed=true]+[data-remove]:hover{background:#fff3}
-#banner-colors .own svg{width:16px;height:16px}
+#banner-colors .c-row{display:flex;align-items:center;gap:2px}
+#banner-colors .c-row>[data-in]{flex:1;margin-left:4px}
+#banner-colors .c-row span{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#banner-colors .mark{flex:none;display:grid;place-items:center;width:32px;padding:0;border:0;background:none;color:var(--mute)}
+#banner-colors .mark:hover{background:var(--fill);color:var(--ink)}
+#banner-colors .mark[aria-pressed=true]{background:none;color:var(--ink)}
+#banner-colors .mark svg{width:19px;height:19px}
+#banner-colors .mark[aria-pressed=true]:not(.heart) svg{stroke-width:4}
+#banner-colors details[open]{display:grid;gap:6px}
+#banner-colors summary{padding:8px 6px;font-size:14px}
 #banner-colors i{width:42px;height:26px;border-radius:13px;box-shadow:0 0 0 1px #0002}
-#banner-list{display:grid;justify-content:center;gap:12px}
+#banner-list{padding-top:6px;display:grid;justify-content:center;gap:12px}
 .banner-top{display:flex;align-items:center;justify-content:space-between;gap:8px;height:40px}
 .banner-top h3{overflow:hidden;font-size:15px;white-space:nowrap;text-overflow:ellipsis}
 .banner-top small{font-size:13px;font-weight:500;color:var(--mute)}
 #banners .banner-top h3{letter-spacing:-.01em}
 @media(max-width:800px){#banner-pics .seg button{padding:0 9px;font-size:13px}main:has(#pick:not([hidden])){column-gap:10px}#banner-colors button{padding:0 6px}#banner-colors h3{margin-left:0;font-size:12px}#editor{width:100%}#banner-colors span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.banner-top h3{font-size:13px}.banner-top small{font-size:12px}#banner-colors button{min-height:36px;font-size:13px}}
-/* On a phone the set's button is only a swatch, so deleting is under Save or delete. */
-@media(max-width:800px){#banner-colors .own>[data-remove]{display:none}#banner-colors .own>[data-in]{padding:0 6px}}
+/* On a phone there is only room for the marks of the set in use, under its swatch. Deleting is under Save or delete. */
+@media(max-width:800px){#banner-colors .mark{display:none;width:28px}#banner-colors .c-row{flex-wrap:wrap;width:56px;gap:0}#banner-colors .c-row>[data-in]{order:-1;flex:0 0 56px;margin:0}#banner-colors .c-row:has([data-in][aria-pressed=true]) .mark:not(.bin){display:grid}#banner-colors summary{padding:8px 0;font-size:12px}}
 .banner-top button{flex:none;min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:16px;background:#fff;font-size:13px;font-weight:600}
-.banner-top button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:#fff}
+.banner-top button[aria-pressed=true]{border-color:#2f62c8;background:#2f62c8;color:#fff}
+/* The banner in use on the store page. */
+.banner.used{outline:3px solid #2f62c8;outline-offset:3px;border-radius:4px}
+.used .banner-top{padding:0 6px}
 /* Drawn at 1000px wide, then shrunk to fit, so small banners keep the computer layout. */
 
 .b-frame .s-dot{zoom:calc(.8/var(--fit,1))}
@@ -198,10 +208,10 @@ button.dots:hover{border-color:var(--ink)!important}
 .b-frame :is(h3,h4,p){margin:0}
 .b-frame{font:16px/1.45 Arial,sans-serif;color:#26201c}
 .s-serif,.sample h2,.sample h3,.b-frame h3{font-family:Georgia,serif;font-weight:500;letter-spacing:-.035em;line-height:1.05}
-.s-head{padding:14px 5cqw 0;text-align:center;background:#fff;border-bottom:2px solid var(--trim)}
-.s-logo{display:block;width:auto;height:84px;margin:0 auto}
-.s-nav{display:flex;flex-wrap:wrap;justify-content:center;gap:0 10px;margin-top:6px}
-.s-nav button{min-height:46px;padding:0 16px;border:0;border-bottom:4px solid transparent;background:none;font:700 16px Arial,sans-serif;color:var(--text)}
+.s-head{display:flex;align-items:center;gap:28px;padding:10px 3cqw 0;background:#fff;border-bottom:2px solid var(--trim)}
+.s-logo{display:block;width:auto;height:64px;margin-bottom:10px}
+.s-nav{display:flex;align-self:flex-end;gap:10px}
+.s-nav button{min-height:56px;padding:0 16px;border:0;border-bottom:4px solid transparent;background:none;font:700 16px Arial,sans-serif;color:var(--text)}
 .s-nav button[aria-pressed=true]{border-color:var(--button)}
 .s-hero{display:grid;grid-template-columns:34% minmax(0,1fr);align-items:center;gap:4cqw;height:36cqw;padding:0 5cqw;overflow:hidden;background:var(--ka)}
 .s-name{height:22cqw;background:var(--n);-webkit-mask:url(img/name-tiny-poke.webp) center/contain no-repeat;mask:url(img/name-tiny-poke.webp) center/contain no-repeat}
@@ -240,6 +250,11 @@ button.dots:hover{border-color:var(--ink)!important}
 .d-letters{background:var(--ka)}
 .d-letters>.s-name::after{content:"";position:absolute;inset:0;background:var(--l2);-webkit-mask:url(img/name-tiny-poke-alt.webp) center/contain no-repeat;mask:url(img/name-tiny-poke-alt.webp) center/contain no-repeat}
 .d-letters.tf>.s-name::after{-webkit-mask-image:url(img/name-top-fruit-alt.webp);mask-image:url(img/name-top-fruit-alt.webp)}
+/* The real logo in place of the one-color name. Top Fruit's sits on a white label, as on its wrapper. */
+.marked>.s-name{display:grid;place-items:center;background:none;-webkit-mask:none;mask:none}
+.marked>.s-name::after{display:none}
+.marked>.s-name img{position:static!important;display:block;width:auto!important;height:22cqw!important;max-width:100%;margin:0!important;object-fit:contain;translate:none!important;transform:none!important;filter:none}
+.marked.tf>.s-name img{box-sizing:border-box;padding:1.800cqw;background:#fff}
 /* Fans: each piece turns around a point below the banner. --i runs from left to right around 0. */
 .candy .s-art img,.wrap .s-art img{position:absolute;left:50%}
 .candy.tp img{width:19cqw;top:9cqw;margin-left:-9.5cqw;transform-origin:50% 31cqw;transform:rotate(calc(var(--i)*29deg))}
@@ -247,6 +262,7 @@ button.dots:hover{border-color:var(--ink)!important}
 .wrap.tp img{width:12.5cqw;top:4cqw;margin-left:-6.25cqw;transform-origin:50% 29cqw;transform:rotate(calc(var(--i)*25deg))}
 .wrap.real.tp img{width:auto;height:24cqw;margin-left:0;translate:-50%}
 .wrap.tf img{width:21cqw;top:11cqw;margin-left:-10.5cqw;transform-origin:50% 44cqw;transform:rotate(calc(var(--i)*22deg))}
+.wrap.tf:not(.real) img{width:15cqw;top:5cqw;margin-left:-7.500cqw;transform-origin:50% 32cqw;transform:rotate(calc(var(--i)*26deg))}
 /* Tiles: one color block behind each piece, so the fan and row positions are switched off. */
 .d-tiles{padding-right:0;background:var(--ka)}
 .d-tiles .s-art{display:grid!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0;height:100%}
@@ -269,10 +285,10 @@ button.dots:hover{border-color:var(--ink)!important}
 .s-scene.n3 .s-line{gap:4cqw}.s-scene.n3 .s-spot{width:22cqw}
 .s-scene.n4 .s-line{gap:2.500cqw}.s-scene.n4 .s-spot{width:19cqw}
 .s-scene.n2 .s-spot{width:26cqw}.s-scene.n2 .s-spot.two{width:42cqw}
-.s-dot{position:absolute;left:50%;top:52%;width:44px;height:44px;margin:-22px;border:0;border-radius:50%;background:radial-gradient(circle,#222b 0 12px,#fff 12.500px 15px,#0000 15.500px)}
+.s-dot{position:absolute;left:50%;top:21%;width:44px;height:44px;margin:-22px;border:0;border-radius:50%;background:radial-gradient(circle,#222b 0 12px,#fff 12.500px 15px,#0000 15.500px)}
 .s-dot::after{content:"";position:absolute;inset:6px;border-radius:50%;border:2px solid #fff;opacity:0}
 .s-spot:hover .s-dot::after,.s-dot:focus-visible::after{opacity:1}
-.s-tip{position:absolute;z-index:3;left:50%;top:52%;display:grid;gap:8px;justify-items:center;width:max-content;max-width:190px;margin-top:18px;padding:12px 16px;border-radius:12px;background:#fff;color:#1c1c1c;box-shadow:0 6px 24px #0004;font-size:15px;line-height:1.2;transform:translateX(-50%);visibility:hidden}
+.s-tip{position:absolute;z-index:3;left:50%;top:21%;display:grid;gap:8px;justify-items:center;width:max-content;max-width:190px;margin-top:18px;padding:12px 16px;border-radius:12px;background:#fff;color:#1c1c1c;box-shadow:0 6px 24px #0004;font-size:15px;line-height:1.2;transform:translateX(-50%);visibility:hidden}
 .s-spot:hover .s-tip,.s-spot:focus-within .s-tip{visibility:visible}
 .s-line:has(.s-spot:hover) .s-spot:focus-within:not(:hover) .s-tip{visibility:hidden}
 :is(.sample,.b-frame) .s-link{display:block;padding:8px 16px;border:0;border-radius:20px;background:var(--button);color:var(--onbutton);font:700 14px Arial,sans-serif;text-decoration:none}
@@ -301,24 +317,41 @@ button.dots:hover{border-color:var(--ink)!important}
 .t-fan{position:absolute;left:0;top:0;width:50cqw;height:100%}
 .t-fan img{position:absolute;left:50%;top:9cqw;width:auto;height:27cqw;translate:-50%;transform-origin:50% 40cqw;transform:rotate(calc(var(--i)*21deg));filter:drop-shadow(0 3px 6px #0004)}
 .tf .t-fan img{height:15cqw;top:16cqw}
+.tf .t-fan.front img{height:22cqw;top:12cqw}
 .solo .t-fan img{height:20cqw;top:6cqw;transform-origin:50% 30cqw}
 /* Shop All */
-.s-shop{padding:4cqw 5cqw;text-align:center}
-.sample .s-shop h3{margin-bottom:3cqw;font-size:clamp(30px,4.600cqw,54px);color:var(--text)}
-.s-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2cqw;max-width:1240px;margin:0 auto}
-.s-card{display:flex;flex-direction:column;align-items:center;padding-bottom:16px;background:#fff;border:1px solid #0002;border-radius:12px;overflow:hidden}
-.s-card img{display:block;width:100%;aspect-ratio:1;object-fit:contain}
-.sample .s-card h4{margin:auto 0;padding:4px 10px 12px;font:700 clamp(15px,1.700cqw,19px)/1.2 Georgia,serif}
-.sample .s-card .s-btn{min-height:42px;padding:0 20px;font-size:15px}
-.s-close{background:linear-gradient(var(--endtop),var(--endbg));color:var(--endtext);padding:4cqw;text-align:center}
-.s-close .s-serif{font-size:clamp(28px,3.600cqw,42px)}
+/* The closing picture: bags stand behind the band, candy close-ups sit on it. */
+.s-end{display:flex;justify-content:center;gap:3cqw;padding:3.500cqw 4cqw 2.500cqw;background:linear-gradient(var(--enda) 0 0) bottom/100% 13.500cqw no-repeat,var(--endb)}
+:is(.s-end a,.s-end button){position:relative;display:flex;flex-direction:column;align-items:center;width:19cqw;padding:0;border:0;background:none}
+.e-bags{display:flex;justify-content:center;width:100%;height:14cqw;overflow:hidden}
+.e-bags img{display:block;flex:none;align-self:flex-start;width:84%;height:auto}
+.e-bags img+img{margin-left:-50%}
+.e-round{display:block;width:12.500cqw;aspect-ratio:1;margin-top:-1.500cqw;object-fit:cover;border:.500cqw solid #fff;border-radius:50%;box-shadow:0 4px 12px #0003;transition:transform .2s}
+:is(.s-end a,.s-end button):is(:hover,:focus-visible) .e-round{transform:scale(1.05)}
+/* Amazon's own grid: its look is fixed, whatever the color set. */
+.z-shop{padding:2.500cqw 3cqw;background:#fff;color:#0f1111}
+.sample .z-shop h3{margin:0 0 16px;font:700 24px/1.2 Arial,sans-serif;letter-spacing:0}
+.z-grid{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:16px}
+.z-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:15px}
+.z-card>img{display:block;width:100%;aspect-ratio:1;margin-bottom:6px;object-fit:contain;background:#f7f7f7;mix-blend-mode:normal}
+.sample .z-card h4{margin:0;font:400 16px/1.3 Arial,sans-serif;letter-spacing:0}
+.z-stars{margin-top:auto;color:#b9bdbd;letter-spacing:1px}
+.z-price{color:#565959}
+.z-btn{display:inline-flex;align-items:center;min-height:40px;margin-top:4px;padding:0 16px;border:0;border-radius:20px;background:#ffd814;color:#0f1111;font:400 14px Arial,sans-serif;text-decoration:none}
 @container (max-width:600px){
-  .s-head{padding:10px 4px 0}
-  .s-logo{height:70px}
-  .s-nav{gap:0}
-  .s-nav button{padding:0 9px;font-size:14px}
+  .s-head{gap:8px;padding:8px 8px 0}
+  .s-logo{height:44px;margin-bottom:8px}
+  .s-end{gap:2cqw;padding:7cqw 2cqw 5cqw;background-size:100% 20cqw}
+  :is(.s-end a,.s-end button){width:23cqw}
+  .e-bags{height:18cqw}
+  .e-round{width:18cqw}
+  .z-shop{padding:20px 14px}
+  .z-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px}
+  .s-nav{gap:0;min-width:0}
+  .s-nav button{padding:0 6px;font-size:13px;white-space:nowrap}
   .s-hero{display:block;height:auto;padding:28px 16px 0}
   .s-name{height:34cqw;margin-bottom:24px}
+  .marked>.s-name img{height:34cqw!important}
   .s-art{height:56cqw}
   .bags.tp .s-art{height:auto;justify-content:center}
   .bags.tp img{width:28cqw;margin:0 -3cqw}
@@ -331,6 +364,7 @@ button.dots:hover{border-color:var(--ink)!important}
   .wrap.real.tp img{width:auto;height:34cqw;margin-left:0}
   .best.real img{width:50cqw;margin-bottom:3cqw}
   .wrap.tf img{width:36cqw;top:14cqw;margin-left:-18cqw;transform-origin:50% 72cqw}
+  .wrap.tf:not(.real) img{width:25cqw;top:7cqw;margin-left:-12.500cqw;transform-origin:50% 52cqw}
   .s-hero .wide{display:none}
   .s-hero .tall{display:block}
   .d-halves{background:linear-gradient(var(--kb) var(--e),var(--ka) 0)}
@@ -342,8 +376,6 @@ button.dots:hover{border-color:var(--ink)!important}
   .d-tiles{padding:28px 0 0}
   .d-tiles .s-art{height:48cqw!important}
   .d-tiles .s-art img{height:40cqw!important}
-  .s-shop{padding:28px 14px}
-  .s-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .s-scene{padding-top:22px}
   .s-line{gap:0;padding:7cqw 0 0}
   .s-spot{width:24cqw;margin:0 -3.500cqw}
@@ -365,13 +397,13 @@ button.dots:hover{border-color:var(--ink)!important}
 /* The colors stay in reach while the store page scrolls. */
 @media(min-width:1200px) and (min-height:601px){.bar:has(#editor:not([hidden])){position:sticky;top:0;z-index:3}.bar:has(#editor:not([hidden])) ~ main :is(#pick-top,#banner-colors){top:var(--bar,0)}.bar ~ main #banner-colors{max-height:calc(100vh - var(--bar,0px))}}
 @media(max-width:560px){
-  .row{flex-wrap:wrap}
-  .row h3{flex-basis:100%;min-height:2.4em}
-  .row .heart{margin-left:-11px}
-  .card>p{font-size:13px}
+  .grid{grid-template-columns:minmax(0,1fr)}
   .f-bar{gap:6px 4px}
   .f-bar .seg button{min-height:38px;padding:0 9px;font-size:14px}
   .f-bar>button{padding:0 12px}
   .f-act{width:100%;justify-content:center}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+/* Compare and Finalists have no color column. */
+main:has(#banner-colors[hidden]){display:block!important}
+@media(max-width:560px){#banner-pics .seg:has([data-part]){flex-wrap:wrap}#banner-pics .seg [data-part]{flex:0 0 auto;white-space:nowrap}}

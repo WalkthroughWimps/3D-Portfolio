@@ -23,15 +23,13 @@
     <a href="#/compare" data-view="compare">Compare</a>
     <a href="#/finalists" data-view="finalists">Finalists <b id="count"></b></a>
   </nav>
-  <p class="saved" id="saved">Your choices are saved in this browser.</p>
+  <p class="saved" id="saved"></p>
 </header>
 
 <main>
   <div id="pick" hidden><div id="banner-colors" role="group" aria-label="Colors"></div><div id="pick-top"><div id="banner-pics"></div></div></div>
   <section id="grid" hidden>
-    <p class="intro">Same layout every time, so only the color changes. Open one to see it full size.</p>
     <div id="groups"></div>
-    <details id="hidden-box"><summary>Hidden</summary><ul id="hidden-list"></ul></details>
   </section>
   <section id="banners" hidden>
     <h2 class="vh">Banners</h2>
@@ -84,7 +82,6 @@
     <div class="f-stage" id="f-stage"><div class="frame" id="f-frame"></div></div>
     <aside>
       <h2 id="f-name" tabindex="-1"></h2>
-      <p id="f-from"></p>
       <h3>Colors</h3>
       <ul id="f-swatches"></ul>
       <button type="button" id="f-reset">Reset colors</button>

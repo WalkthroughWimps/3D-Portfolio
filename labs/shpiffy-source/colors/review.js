@@ -14,7 +14,7 @@
     candyReal: ['Unwrapped candies', { tp: ['real-candy-macadamia', 'real-candy-almond', 'real-candy-pistachio', 'real-candy-caramel'], tf: ['candy-mango-1', 'candy-mango-2', 'candy-mango-3', 'candy-mango-4'] }, 'Real', 'candy'],
     candy: ['Unwrapped candies', { tp: ['candy-macadamia', 'candy-almond', 'candy-pistachio', 'candy-caramel'] }, 'AI', 'candy'],
     wrapReal: ['Wrapped candies', { tp: ['real-wrap-macadamia', 'real-wrap-almond', 'real-wrap-pistachio', 'real-wrap-caramel'], tf: ['wrap-mango-2', 'wrap-mango-1', 'wrap-mango-3'] }, 'Real', 'wrap real'],
-    wrap: ['Wrapped candies', { tp: ['wrap-macadamia', 'wrap-almond', 'wrap-pistachio', 'wrap-caramel'] }, 'AI', 'wrap'],
+    wrap: ['Wrapped candies', { tp: ['wrap-macadamia', 'wrap-almond', 'wrap-pistachio', 'wrap-caramel'], tf: ['wrap-mango-front', 'wrap-mango-front', 'wrap-mango-front'] }, 'AI', 'wrap'],
     bagsReal: ['The bags', { tp: ['real-bag-almond', 'real-bag-macadamia', 'real-bag-pistachio', 'real-bag-caramel'], tf: ['mango-bag'] }, 'Real', 'bags'],
     bags: ['The bags', { tp: ['pouch-almond-toffee', 'pouch-macadamia-toffee', 'pouch-pistachio-toffee', 'pouch-soft-milk-caramel'] }, 'AI', 'bags'],
     bestReal: ['Best seller', { tp: ['real-best'] }, 'Real', 'best real'],
@@ -42,13 +42,16 @@
   const PICTURES = { candy: 'Unwrapped', wrap: 'Wrapped', bags: 'Bags', best: 'Best seller' }
   const BROWN = { text: 'Text only', both: 'Text and trim', none: 'None' }
   const BROWNS = ['#3B2A20', '#4A3529'], GREEN = '#2F5A2B', NOT_BROWN = '#23331F'
+  const BIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>'
   const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3C5.4 15.6 3 12.5 3 9a4.9 4.9 0 0 1 9-2.7A4.9 4.9 0 0 1 21 9c0 3.5-2.4 6.6-9 11.3z"/></svg>'
   const CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
   const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 
   let SCHEMES = [], byId = {}
-  let state = { brand: 'tp', banner: 'candyReal', design: 'halves', order: {}, tone: 'soft', set: 'name', lineup: 'nuts', bannerIn: 'pistachio-leads', custom: [], draft: {}, recent: [], saved: [], device: 'computer', fav: [], hide: [], note: {}, edit: {}, brown: {}, pair: ['mango-leads', 'pistachio-leads'] }
-  let view = '', open = null, from = 'grid'
+  let state = { brand: 'tp', banner: 'candyReal', design: 'halves', order: {}, tone: 'soft', set: 'name', lineup: 'nuts', shopline: 'duo', shopgrid: 'on', part: 'store', wordmark: 'logo', bannerIn: 'pistachio-leads', custom: [], draft: {}, recent: [], saved: [], device: 'computer', fav: [], hide: [], note: {}, edit: {}, brown: {}, pair: ['mango-leads', 'pistachio-leads'] }
+  // What the views other than Banners show: the whole store or one part of it.
+  const SHOWS = { store: 'Whole store', ...SETS }
+  let view = '', open = null, from = 'grid', jumped = ''
   const scrolls = {}
 
   // ---- Saving (the page still works if storage is blocked) ----
@@ -138,7 +141,7 @@
   function paint(el, s) {
     const set = (to, d) => { for (const k in d) to.style.setProperty('--' + k, d[k]) }
     const home = x => x.closest('.banner') ?? x, { c, on } = colorsOf(s), main = sceneColors(s, 0)
-    set(el, { page: c.page, text: c.text, trim: c.trim, button: c.button, onbutton: readable(on.button, c.button, 4.5), endbg: main.ka, endtop: main.top, endtext: main.ona })
+    set(el, { page: c.page, text: c.text, trim: c.trim, button: c.button, onbutton: readable(on.button, c.button, 4.5), enda: main.ka, endb: main.kb })
     el.querySelectorAll('.s-hero').forEach(x => set(home(x), bannerColors(s, x.dataset.hero)))
     el.querySelectorAll('.s-scene').forEach(x => set(home(x), sceneColors(s, Number(x.dataset.scene))))
     el.querySelectorAll('.s-tile').forEach(x => set(home(x), tileColors(s, x.dataset.own, state.order[x.dataset.tile] ?? 0, x.dataset.tile)))
@@ -159,7 +162,8 @@
         ['almond', 'Almond Toffee', 'Buttery toffee with real almonds', '#FBE08A', 'B0GM92GY39', ['almond']],
         ['caramel', 'Soft Milk Caramel', 'Smooth, milky soft toffee', '#B3CDF3', 'B0H6352788', ['caramel']],
       ],
-      more: [['almond-2', 'Almond Toffee, 2-Pack', 'B0HQPSNP57'], ['almond-3', 'Almond Toffee, 3-Pack', 'B0HQPXKKM2'], ['caramel-7', 'Soft Milk Caramel, 7.05 oz', 'B0H4V3G1S6']],
+      second: ['almond-2', 'almond-3', 'macadamia-2', 'pistachio-2', 'duo'],
+      more: [['macadamia-2', 'Macadamia Toffee, 2-Pack', ''], ['pistachio-2', 'Pistachio Toffee, 2-Pack', ''], ['almond-2', 'Almond Toffee, 2-Pack', 'B0HQPSNP57'], ['almond-3', 'Almond Toffee, 3-Pack', 'B0HQPXKKM2'], ['caramel-7', 'Soft Milk Caramel, 7.05 oz', 'B0H4V3G1S6']],
     },
     tf: {
       logo: 'logo-top-fruit', pick: 'Pick your pack', all: 'Shop all fruit candy',
@@ -178,7 +182,7 @@
     const b = state.brand, pics = BANNERS[kind][1][b], mid = (pics.length - 1) / 2
     const art = pics.map((n, i) => `<span><img src="img/${n}.webp" alt="" style="--i:${i - mid};--d:${Math.abs(i - mid)}"></span>`)
     if (pics.length === 1) { art.unshift('<span></span>'); art.push('<span></span>') }
-    return `<div class="s-hero ${BANNERS[kind][3]} ${b} d-${design}" data-hero="${design}">${design === 'wave' ? WAVE : ''}<i class="veil"></i><div class="s-name" role="img" aria-label="${BRANDS[b]}"></div>
+    return `<div class="s-hero ${BANNERS[kind][3]} ${b} d-${design}${state.wordmark === 'logo' ? ' marked' : ''}" data-hero="${design}">${design === 'wave' ? WAVE : ''}<i class="veil"></i><div class="s-name" role="img" aria-label="${BRANDS[b]}">${state.wordmark === 'logo' ? `<img src="img/${PAGES[b].logo}.webp" alt="">` : ''}</div>
       <div class="s-art${pics.length === 1 ? ' one' : ''}">${art.join('')}</div></div>`
   }
   const usingAI = () => BANNERS[bannerFor()][2] === 'AI'
@@ -189,8 +193,8 @@
     ? `<a class="${cls}" href="https://www.amazon.com/dp/${id}" target="_blank" rel="noopener noreferrer" aria-label="${label}: ${name}">${label}</a>`
     : `<button class="${cls}" type="button" data-page="all" aria-label="${label}: ${name}">${label}</button>`
   // Every product in one picture, with a dot on each. On Amazon the dots come from the shoppable image tile.
-  function scene(p, order = state.order.scene ?? 0) {
-    const tf = state.brand === 'tf', keys = (LINEUPS[state.lineup] ?? LINEUPS.nuts)[1]
+  function scene(p, order = state.order.scene ?? 0, lineup = state.lineup) {
+    const tf = state.brand === 'tf', keys = (LINEUPS[lineup] ?? LINEUPS.nuts)[1]
     const list = tf ? p.products : keys.map(k => p.products.find(x => x[0] === k))
     const ends = tf ? ['mango', 'mango'] : [keys[0], keys.at(-1)]
     return `<div class="s-scene n${list.length} ${state.brand}" data-scene="${order}"><h3>${p.pick}</h3>
@@ -202,11 +206,23 @@
       <div class="t-bags">${bags.map(bag).join('')}</div>${bags[0] === 'mango' ? '' : `<img class="t-candy" src="img/${piece(bags[0])}.webp" alt="">`}
       <div class="t-text"><h4>${name}</h4><p>${line}</p>${link(id, 'Shop now', name)}</div></div>`
   function saveTile() {
-    const wraps = BANNERS[usingAI() ? 'wrap' : 'wrapReal'][1][state.brand]
-    return `<div class="s-tile save ${state.brand}" data-tile="t-save" data-own=""><div class="t-fan">${wraps.map((n, i) => `<img src="img/${n}.webp" alt="" style="--i:${i - (wraps.length - 1) / 2}">`).join('')}</div>
+    // Top Fruit's real wrapper photos are cropped, so it shows the front-facing ones unless the real ones are picked.
+    const front = state.brand === 'tf' ? bannerFor() !== 'wrapReal' : usingAI(), wraps = BANNERS[front ? 'wrap' : 'wrapReal'][1][state.brand]
+    return `<div class="s-tile save ${state.brand}" data-tile="t-save" data-own=""><div class="t-fan${front ? ' front' : ''}">${wraps.map((n, i) => `<img src="img/${n}.webp" alt="" style="--i:${i - (wraps.length - 1) / 2}">`).join('')}</div>
       <div class="t-text"><h4>Subscribe &amp; Save</h4><p>Your favorites, delivered on repeat</p><button class="s-btn" type="button" data-page="save">Subscribe now</button></div></div>`
   }
-  const shelf = list => `<div class="s-row">${list.map(([k, name, id]) => `<div class="s-card">${img((state.brand === 'tf' ? 'product-' : 'shop-') + k, name)}<h4>${name}</h4>${link(id, 'Shop now', name)}</div>`).join('')}</div>`
+  // Amazon's own product grid. Amazon sets its look and fills in the price and stars, so the color set doesn't change it.
+  const SIZES = { macadamia: ', 3.8 oz', pistachio: ', 3.8 oz', almond: ', 3.8 oz', caramel: ', 4.23 oz', duo: ', Almond and Soft Caramel' }
+  const amazonGrid = (list, title = '') => `<div class="z-shop">${title ? `<h3>${title}</h3>` : ''}<div class="z-grid" style="--n:${5}">${list.map(([k, name, id]) => `<div class="z-card">${img((state.brand === 'tf' ? 'product-' : 'shop-') + k)}<h4>${name}${SIZES[k] ?? ''}</h4><span class="z-stars" aria-hidden="true">★★★★★</span><span class="z-price">Price from Amazon</span>${link(id, 'Add to cart', name, 'z-btn')}</div>`).join('')}</div></div>`
+  // The closing picture from the meeting: bags behind, candy close-ups in front, each linked to its product.
+  function ending(p) {
+    const tf = state.brand === 'tf', list = tf ? p.products : ['macadamia', 'pistachio', 'almond', 'caramel'].map(k => p.products.find(x => x[0] === k))
+    const rounds = tf ? ['close-mango', 'close-mango-plate'] : list.map(x => 'round-' + x[0])
+    return `<div class="s-end">${list.map(([, name, , , id, bags], i) => {
+      const inner = `<span class="e-bags">${bags.map(bag).join('')}</span><img class="e-round" src="img/${rounds[i]}.webp" alt="">`
+      return id ? `<a href="https://www.amazon.com/dp/${id}" target="_blank" rel="noopener noreferrer" aria-label="${name}">${inner}</a>` : `<button type="button" data-page="all" aria-label="${name}">${inner}</button>`
+    }).join('')}</div>`
+  }
   function sample(s) {
     const b = state.brand, p = PAGES[b], main = p.products.map(x => [x[0], x[1], x[4]])
     const tabs = [['home', 'Home'], ['all', 'Shop All'], ['save', 'Subscribe &amp; Save']]
@@ -215,13 +231,14 @@
     el.innerHTML = `
       <div class="s-head"><img class="s-logo ${b}" src="img/${p.logo}.webp" alt="${BRANDS[b]}">
         <div class="s-nav">${tabs.map(([k, t]) => `<button type="button" data-page="${k}" aria-pressed="${k === 'home'}">${t}</button>`).join('')}</div></div>
-      <div data-shows="home">${hero(bannerFor())}${scene(p)}<div class="s-tiles">${p.products.map(tile).join('')}${saveTile()}</div></div>
-      <div data-shows="all" hidden><div class="s-shop"><h3>Shop all</h3>${shelf([...main, ...p.more])}</div></div>
-      <div data-shows="save" hidden><div class="s-tiles solo">${saveTile()}</div><div class="s-shop">${shelf(main)}</div></div>
-      <div class="s-close"><p class="s-serif">${BRANDS[b]}</p></div>`
+      <div data-shows="home">${hero(bannerFor())}${scene(p, undefined, state.shopline)}${state.shopgrid === 'on' ? amazonGrid(main) : ''}<div class="s-tiles">${p.products.map(tile).join('')}${saveTile()}</div>${p.second ? amazonGrid(p.second.map(k => [...p.more, ...main].find(x => x[0] === k)), 'Recommended products') : ''}${ending(p)}</div>
+      <div data-shows="all" hidden>${amazonGrid([...main, ...p.more])}</div>
+      <div data-shows="save" hidden><div class="s-tiles solo">${saveTile()}</div>${amazonGrid(main)}</div>`
+    const only = { name: () => hero(bannerFor()), all: () => scene(p, undefined, state.shopline), cta: () => `<div class="s-tiles">${p.products.map(tile).join('')}${saveTile()}</div>` }[state.part]
+    if (only) el.innerHTML = only()
     el.addEventListener('click', e => {
       const go = e.target.closest('[data-page]')?.dataset.page
-      if (!go) return
+      if (!go || only) return
       el.querySelectorAll('[data-shows]').forEach(x => { x.hidden = x.dataset.shows !== go })
       el.querySelectorAll('.s-nav button').forEach(x => x.setAttribute('aria-pressed', x.dataset.page === go))
     })
@@ -297,13 +314,10 @@
   }
   function card(s) {
     const el = document.createElement('article')
-    el.className = 'card' + (loved(s.id) ? ' loved' : '')
+    el.className = 'card' + (loved(s.id) ? ' loved' : '') + (view === 'grid' && s.id === jumped ? ' here' : '')
     el.dataset.id = s.id
-    el.innerHTML = `<div class="thumb"><div class="frame"></div><button type="button" class="open" data-do="open" aria-label="Open ${s.name} full size"></button></div>
-      <div class="row"><h3>${s.name}${state.note[s.id] ? '<span class="noted">Has a note</span>' : ''}</h3>
-        <button type="button" class="icon heart" data-do="love" aria-pressed="${loved(s.id)}" aria-label="Favorite ${s.name}" title="Favorite">${HEART}</button>
-        <button type="button" class="icon" data-do="hide" aria-label="Hide ${s.name}" title="Hide">${CROSS}</button></div>
-      <p>${s.from}</p>${strip(s)}`
+    el.innerHTML = `<div class="row"><h3>${esc(s.name)}</h3>${strip(s)}</div>${state.note[s.id] ? '<span class="noted">Has a note</span>' : ''}
+      <div class="thumb"><div class="frame"></div><button type="button" class="open" data-do="open" aria-label="Open ${s.name} full size"></button></div>`
     return el
   }
   function fill(grid, list) {
@@ -313,6 +327,7 @@
   }
 
   function drawGrid() {
+    drawPick()
     $('groups').replaceChildren()
     for (const [key, title] of GROUPS) {
       const list = SCHEMES.filter(s => s.group === key && !gone(s.id))
@@ -323,15 +338,12 @@
       $('groups').append(h, grid)
       fill(grid, list)
     }
-    if (!$('groups').children.length) $('groups').innerHTML = '<p class="empty">Everything is hidden. Restore schemes below.</p>'
-    const hidden = SCHEMES.filter(s => gone(s.id))
-    $('hidden-box').hidden = !hidden.length
-    $('hidden-box').firstElementChild.textContent = `Hidden (${hidden.length})`
-    $('hidden-list').innerHTML = hidden.map(s => `<li><span>${s.name}</span><button type="button" data-do="revive" data-id="${s.id}" aria-label="Restore ${s.name}">Restore</button></li>`).join('')
+    if (!$('groups').children.length) $('groups').innerHTML = '<p class="empty">Everything is hidden. Open Hidden on the left to bring colors back.</p>'
   }
 
   // ---- Compare ----
   function drawCompare() {
+    drawPick()
     for (const [i, side] of ['a', 'b'].entries()) {
       if (!byId[state.pair[i]]) state.pair[i] = SCHEMES[i].id
       const select = $('pick-' + side)
@@ -346,7 +358,7 @@
   function summary() {
     const name = id => byId[id].name
     const list = ids => ids.filter(id => byId[id]).map(name).join(', ') || 'none'
-    const lines = ['Amazon brand colors', '', 'Banner: ' + DESIGNS[designFor()][0] + ', ' + BANNERS[state.banner][0].toLowerCase() + (BANNERS[state.banner][2] === 'AI' ? ' (AI pictures)' : ' (real photos)') + (state.order[designFor()] ? ', color order ' + (state.order[designFor()] + 1) + ' of 6' : ''), 'All products: ' + LINEUPS[state.lineup][0].toLowerCase() + ', look ' + ((state.order.scene ?? 0) + 1), 'Banner colors: ' + chosen().name + (state.draft.base === chosen().id ? ' with unsaved changes' : '') + ' (' + colorsNow().join(', ') + ')', ...tileNotes(picked()), ...state.custom.flatMap(x => ['Custom set ' + x.name + ': ' + [...trioOf(x), colorsOf(x).c.text].join(', '), ...tileNotes(x)]), 'Color strength: ' + (state.tone === 'soft' ? 'soft gradients' : 'full color'), 'Favorites: ' + list(state.fav), 'Hidden: ' + list(state.hide)]
+    const lines = ['Amazon brand colors', '', 'Banner: ' + DESIGNS[designFor()][0] + ', ' + BANNERS[state.banner][0].toLowerCase() + (BANNERS[state.banner][2] === 'AI' ? ' (AI pictures)' : ' (real photos)') + (state.order[designFor()] ? ', color order ' + (state.order[designFor()] + 1) + ' of 6' : ''), 'Store page: ' + (LINEUPS[state.shopline] ?? LINEUPS.duo)[0].toLowerCase() + (state.shopgrid === 'on' ? ', with the product grid' : ', no product grid'), 'All products: ' + LINEUPS[state.lineup][0].toLowerCase() + ', look ' + ((state.order.scene ?? 0) + 1), 'Banner colors: ' + chosen().name + (state.draft.base === chosen().id ? ' with unsaved changes' : '') + ' (' + colorsNow().join(', ') + ')', ...tileNotes(picked()), ...state.custom.flatMap(x => ['Custom set ' + x.name + ': ' + [...trioOf(x), colorsOf(x).c.text].join(', '), ...tileNotes(x)]), 'Brand name: ' + (state.wordmark === 'logo' ? 'logo' : 'solid color'), 'Color strength: ' + (state.tone === 'soft' ? 'soft gradients' : 'full color'), 'Favorites: ' + list(state.fav), 'Hidden: ' + list(state.hide)]
     for (const s of SCHEMES) {
       const out = [], note = state.note[s.id]?.trim(), edits = Object.entries(state.edit[s.id] ?? {}), brown = brownOf(s)
       if (brown && (brown !== 'both' || loved(s.id))) out.push('Brown: ' + BROWN[brown])
@@ -358,9 +370,10 @@
     return lines.join('\n')
   }
   function drawFinalists() {
+    drawPick()
     const list = state.fav.filter(id => byId[id] && !gone(id)).map(id => byId[id])
     fill($('final-grid'), list)
-    if (!list.length) $('final-grid').innerHTML = '<p class="empty">No favorites yet. Press the heart on any scheme.</p>'
+    if (!list.length) $('final-grid').innerHTML = '<p class="empty">No favorites yet. Press the heart beside any color set.</p>'
     $('summary').value = summary()
   }
   $('copy').onclick = async () => {
@@ -375,14 +388,6 @@
     if (!button) return
     const id = button.dataset.id ?? button.closest('.card').dataset.id, what = button.dataset.do
     if (what === 'open') { location.hash = `#/${view}/${id}`; return }
-    if (what === 'love') love(id)
-    if (what === 'hide') hide(id)
-    if (what === 'revive') revive(id)
-    const y = scrollY
-    render()
-    scrollTo(0, y)
-    const next = document.querySelector(`#${view} .card[data-id="${id}"] [data-do="${what === 'revive' ? 'open' : what}"]`)
-    ;(next ?? document.querySelector(`#${view} button`))?.focus({ preventScroll: true })
   })
 
   // ---- Banners: every picture idea in one scheme ----
@@ -405,7 +410,8 @@
   const tilesNow = () => picked().tiles ?? {}
 
   // ---- Undo and redo: each step keeps only what changed, before and after ----
-  const TRACKED = ['bannerIn', 'draft', 'custom', 'order', 'tone', 'edit', 'fav', 'hide', 'pair']
+  const editing = () => view === 'banners' || view === 'store' // where the color editor shows
+  const TRACKED = ['bannerIn', 'draft', 'custom', 'order', 'tone', 'wordmark', 'edit', 'fav', 'hide', 'pair']
   const past = [], future = []
   const snap = () => Object.fromEntries(TRACKED.map(k => [k, JSON.stringify(state[k])]))
   function record(was) {
@@ -428,7 +434,8 @@
     index()
     save()
     chrome()
-    if (view === 'banners' && state.set === 'all') drawBanners()
+    if (!editing() || step.some(([k]) => k === 'wordmark')) DRAW[view]()
+    else if (view === 'banners' && state.set === 'all') drawBanners()
     else { drawPick(); repaint() }
     if (act) $('editor').querySelector(`[data-act="${act}"]:enabled`)?.focus()
   }
@@ -437,7 +444,7 @@
   }
   addEventListener('keydown', e => {
     const key = e.key.toLowerCase()
-    if (open || !(e.ctrlKey || e.metaKey) || e.altKey || !['z', 'y'].includes(key) || (view !== 'banners' && view !== 'store')) return
+    if (open || !(e.ctrlKey || e.metaKey) || e.altKey || !['z', 'y'].includes(key) || !(editing() || view === 'grid')) return
     // The name box keeps its own undo.
     if (e.target.matches('textarea,input[type=text]') && !e.target.closest('.picker')) return
     e.preventDefault()
@@ -563,16 +570,23 @@
   // The color, strength and picture buttons shared by Banners and Store page.
   function drawPick() {
     const kind = bannerFor(), base = kind.replace('Real', ''), ai = usingAI()
-    const swatch = x => { const [a, b, c] = trioOf(x); return `<button type="button" data-in="${x.id}" aria-pressed="${x.id === chosen().id}" title="${esc(x.name)}"><i style="background:linear-gradient(90deg,${a} 0 40%,${b} 0 70%,${c} 0)"></i><span>${esc(x.name)}</span></button>` }
-    $('banner-colors').innerHTML = SCHEMES.filter(x => x.group !== 'custom').map(swatch).join('') + (state.custom.length ? '<h3>Custom</h3>' + state.custom.map(x => `<div class="own">${swatch(x)}<button type="button" data-remove="${x.id}" aria-label="Delete ${esc(x.name)}" title="Delete">${CROSS}</button></div>`).join('') : '')
+    const swatch = x => { const [a, b, c] = trioOf(x); return `<button type="button" data-in="${x.id}" aria-pressed="${x.id === (editing() ? chosen().id : jumped)}" title="${esc(x.name)}"><i style="background:linear-gradient(90deg,${a} 0 40%,${b} 0 70%,${c} 0)"></i><span>${esc(x.name)}</span></button>` }
+    // Heart, hide, then the color button. Custom sets can also be deleted.
+    const row = x => `<div class="c-row"><button type="button" class="mark heart" data-mark="fav" data-id="${x.id}" aria-pressed="${loved(x.id)}" aria-label="Favorite ${esc(x.name)}" title="Favorite">${HEART}</button><button type="button" class="mark" data-mark="hide" data-id="${x.id}" aria-pressed="${gone(x.id)}" aria-label="Hide ${esc(x.name)}" title="${gone(x.id) ? 'Show again' : 'Hide'}">${CROSS}</button>${swatch(x)}${x.group === 'custom' ? `<button type="button" class="mark bin" data-remove="${x.id}" aria-label="Delete ${esc(x.name)}" title="Delete">${BIN}</button>` : ''}</div>`
+    const shown = SCHEMES.filter(x => !gone(x.id)), own = shown.filter(x => x.group === 'custom'), hidden = SCHEMES.filter(x => gone(x.id)), wasOpen = $('banner-colors').querySelector('details')?.open
+    $('banner-colors').innerHTML = shown.filter(x => x.group !== 'custom').map(row).join('') + (own.length ? '<h3>Custom</h3>' + own.map(row).join('') : '')
+      + (hidden.length ? `<details${wasOpen ? ' open' : ''}><summary>Hidden (${hidden.length})</summary>${hidden.map(row).join('')}</details>` : '')
     drawEditor()
     const has = k => BANNERS[k]?.[1][state.brand]
-    const seg = (label, list) => `<span class="seg" role="group" aria-label="${label}">${list.map(([attr, on, text]) => `<button type="button" ${attr} aria-pressed="${on}">${text}</button>`).join('')}</span>`
-    $('banner-pics').innerHTML = (view === 'banners' ? seg('Set', Object.entries(SETS).map(([k, t]) => [`data-set="${k}"`, k === state.set, t])) : '')
-      + (state.brand === 'tp' && (view === 'store' || state.set === 'all') ? seg('Products shown', Object.entries(LINEUPS).map(([k, [t]]) => [`data-lineup="${k}"`, k === state.lineup, t])) : '')
-      + seg('Color strength', [['data-tone="soft"', state.tone === 'soft', 'Soft gradients'], ['data-tone="full"', state.tone !== 'soft', 'Full color']])
-      + seg('Picture', Object.keys(PICTURES).filter(k => has(k + 'Real')).map(k => [`data-pic="${k + (ai && has(k) ? '' : 'Real')}"`, k === base, k === 'bags' && state.brand === 'tf' ? 'Bag' : PICTURES[k]]))
-      + (has(base) ? seg('Picture source', [[`data-pic="${base}Real"`, !ai, 'Real photos'], [`data-pic="${base}"`, ai, 'AI']]) : '')
+    // Each group has a small title, so the choices don't run together.
+    const seg = (label, list) => `<div class="pick-group"><small aria-hidden="true">${label}</small><span class="seg" role="group" aria-label="${label}">${list.map(([attr, on, text]) => `<button type="button" ${attr} aria-pressed="${on}">${text}</button>`).join('')}</span></div>`
+    $('banner-pics').innerHTML = (view === 'banners' ? seg('Show', Object.entries(SETS).map(([k, t]) => [`data-set="${k}"`, k === state.set, t])) : seg('Show', Object.entries(SHOWS).map(([k, t]) => [`data-part="${k}"`, k === state.part, t])))
+      + (state.brand === 'tp' && (view === 'banners' ? state.set === 'all' : ['store', 'all'].includes(state.part)) ? seg('Products', Object.entries(LINEUPS).map(([k, [t]]) => { const key = view === 'banners' ? 'lineup' : 'shopline'; return [`data-${key}="${k}"`, k === state[key], t] })) : '')
+      + (view !== 'banners' && state.part === 'store' ? seg('Home page', [['data-shopgrid="on"', state.shopgrid === 'on', 'Product grid'], ['data-shopgrid="off"', state.shopgrid !== 'on', 'No grid']]) : '')
+      + ((view === 'banners' ? state.set : state.part === 'store' ? 'name' : state.part) === 'name' ? seg('Name', [['data-wordmark="color"', state.wordmark !== 'logo', 'Solid color'], ['data-wordmark="logo"', state.wordmark === 'logo', 'Logo']]) : '')
+      + seg('Color', [['data-tone="soft"', state.tone === 'soft', 'Soft gradients'], ['data-tone="full"', state.tone !== 'soft', 'Full color']])
+      + seg('Candy', Object.keys(PICTURES).filter(k => has(k + 'Real')).map(k => [`data-pic="${k + ((ai || k === 'wrap' && state.brand === 'tf') && has(k) ? '' : 'Real')}"`, k === base, k === 'bags' && state.brand === 'tf' ? 'Bag' : PICTURES[k]]))
+      + (has(base) ? seg('Pictures', [[`data-pic="${base}Real"`, !ai, 'Real photos'], [`data-pic="${base}"`, ai, 'AI']]) : '')
   }
   function drawStore() {
     drawPick()
@@ -591,8 +605,8 @@
     $('banner-list').innerHTML = setTiles().map(([name, colors, order, use, html]) => {
       const dots = [...colors].map(x => `<i style="background:var(--k${x})"></i>`).join('')
       const parts = order.startsWith('t-') ? Object.entries(PARTS).map(([k, [t]]) => `<button type="button" class="part" data-part="${k}" title="${t[0].toUpperCase() + t.slice(1)} color" aria-haspopup="dialog">${k === 'text' ? 'Aa' : ''}</button>`).join('') : ''
-      return `<div class="banner"><div class="banner-top"><h3>${esc(name)}</h3>${parts ? `<span class="parts">${parts}<button class="turns" type="button" data-order="${order}" title="Try the next color pair"><span></span></button></span>` : order ? `<button class="dots" type="button" data-order="${order}" title="Change the colors">${dots}<span></span></button>` : `<span class="dots">${dots}</span>`}
-        ${use ? `<button type="button" data-use="${use[0]}" data-value="${use[1]}" aria-pressed="${use[2]}" aria-label="Use ${name.toLowerCase()} on the store page">${use[2] ? 'In use' : 'Use this'}</button>` : ''}</div>
+      return `<div class="banner${use?.[2] ? ' used' : ''}"><div class="banner-top"><h3>${esc(name)}</h3>${parts ? `<span class="parts">${parts}<button class="turns" type="button" data-order="${order}" title="Try the next color pair"><span></span></button></span>` : order ? `<button class="dots" type="button" data-order="${order}" title="Change the colors">${dots}<span></span></button>` : `<span class="dots">${dots}</span>`}
+        ${use ? `<button type="button" data-use="${use[0]}" data-value="${use[1]}" aria-pressed="${use[2]}" aria-label="Use ${name.toLowerCase()} on the store page">${use[2] ? '✓ In use' : 'Use this'}</button>` : ''}</div>
         <div class="b-frame">${html}</div></div>`
     }).join('')
     document.querySelectorAll('#banner-list .banner').forEach(el => { paint(el, s); showOrder(el) })
@@ -620,7 +634,7 @@
   function fitBanners() {
     const list = $('banner-list'), n = list.children.length
     if (view !== 'banners' || !n) return
-    const gap = 12, top = 40, wide = list.clientWidth, tall = innerHeight - list.getBoundingClientRect().top - scrollY - 12
+    const gap = 12, top = 40, wide = list.clientWidth, tall = innerHeight - list.getBoundingClientRect().top - scrollY - 20
     list.style.setProperty('--fit', 1)
     const shape = Math.max(...[...list.querySelectorAll('.b-frame')].map(f => f.offsetHeight)) / 1000 // height for each unit of width
     let best = [0, 1]
@@ -636,9 +650,35 @@
     list.style.setProperty('--fit', w / 1000)
   }
   addEventListener('resize', fitBanners)
+  // A set is a favorite, hidden, or neither: turning one on turns the other off.
+  function markSet(id, list) {
+    const other = list === 'fav' ? 'hide' : 'fav', on = !state[list].includes(id)
+    track(() => {
+      state[list] = on ? [...state[list], id] : without(state[list], id)
+      state[other] = without(state[other], id)
+    })
+    save()
+    chrome()
+    if (view === 'grid') DRAW.grid(); else drawPick()
+    const again = document.querySelector(`[data-mark="${list}"][data-id="${id}"]`), box = again.closest('details')
+    ;(box && !box.open ? box.firstElementChild : again).focus({ preventScroll: true })
+    if (list === 'hide' && on) toast(`${byId[id].name} hidden. ${editing() ? 'Undo brings it back.' : 'Find it under Hidden on the left.'}`)
+  }
+  // In All schemes, a color button goes to that color's card.
+  function jump(id) {
+    const el = document.querySelector(`#grid .card[data-id="${id}"]`)
+    if (!el) return
+    jumped = id
+    document.querySelectorAll('[data-in]').forEach(b => b.setAttribute('aria-pressed', b.dataset.in === id))
+    document.querySelectorAll('#grid .card').forEach(x => x.classList.toggle('here', x === el))
+    scrollTo({ top: el.getBoundingClientRect().top + scrollY - $('pick-top').offsetHeight - 8, behavior: 'smooth' })
+  }
   $('banner-colors').addEventListener('click', e => {
     const id = e.target.closest('[data-in]')?.dataset.in, gone = e.target.closest('[data-remove]')?.dataset.remove
     if (gone) return removeSet(gone)
+    const mark = e.target.closest('[data-mark]')
+    if (mark) return markSet(mark.dataset.id, mark.dataset.mark)
+    if (id && view === 'grid') return jump(id)
     // Clicking the set in use puts its own colors back.
     if (!id || (id === chosen().id && !state.draft.base)) return
     const lost = !!state.draft.base
@@ -655,7 +695,7 @@
     track(() => { state[key === 'pic' ? 'banner' : key] = value })
     save()
     DRAW[view]()
-    document.querySelector(`[data-${key}="${value}"]`).focus({ preventScroll: true })
+    $('banner-pics').querySelector(`[data-${key}="${value}"]`)?.focus({ preventScroll: true })
   })
   $('banner-list').addEventListener('click', e => {
     const part = e.target.closest('[data-part]'), turn = e.target.closest('[data-order]')?.dataset.order
@@ -698,7 +738,6 @@
     $('f-hide').textContent = gone(open) ? 'Restore' : 'Hide'
     document.querySelectorAll('[data-device]').forEach(b => b.setAttribute('aria-pressed', b.dataset.device === state.device))
     $('f-name').textContent = s.name
-    $('f-from').textContent = s.from
   }
   function drawSwatches() {
     const s = byId[open], { c } = colorsOf(s)
@@ -786,7 +825,7 @@
     document.querySelectorAll('[data-brand]').forEach(b => b.setAttribute('aria-pressed', b.dataset.brand === state.brand))
     document.querySelectorAll('nav a').forEach(a => a.dataset.view === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'))
   }
-  function render() { chrome(); $('pick').hidden = $('editor').hidden = view !== 'banners' && view !== 'store'; DRAW[view]() }
+  function render() { chrome(); $('pick').hidden = false; $('editor').hidden = !editing(); $('banner-colors').hidden = view === 'compare' || view === 'finalists'; DRAW[view]() }
   function route() {
     ColorPicker.close(true)
     const [v, id] = location.hash.replace(/^#\/?/, '').split('/')
