@@ -9845,7 +9845,10 @@ if (animB) { animB.addEventListener('click', () => playAnimRange('B')); }
 updatePlayButton();
 updateTrackButtons();
 // Initial default track load
-selectTrack(currentTrackKey, { welcome: true });
+// ?track=raisins opens with that song loaded and waiting for Play.
+const requestedTrack = new URLSearchParams(location.search).get('track');
+if (requestedTrack && Object.hasOwn(TRACKS, requestedTrack)) selectTrack(requestedTrack, { autoplay: false });
+else selectTrack(currentTrackKey, { welcome: true });
 // ---- Audio loading ----
 async function loadAudio(url, generation = trackLoadGeneration, trackKey = currentTrackKey) {
   try {
@@ -9963,12 +9966,12 @@ function detectTrailingSilence(buffer) {
     return ms;
   } catch (e) { console.warn('detectTrailingSilence failed', e); return 0; }
 }
-async function selectTrack(key, { welcome = false } = {}) {
+async function selectTrack(key, { welcome = false, autoplay = !welcome } = {}) {
   if (!TRACKS[key]) { console.warn('Unknown track', key); return; }
   ++trackLoadGeneration;
   const generation = trackLoadGeneration;
-  pendingTrackAutoplay = welcome ? null : generation;
-  if (!welcome) ensureAudioContextRunning();
+  pendingTrackAutoplay = autoplay ? generation : null;
+  if (autoplay) ensureAudioContextRunning();
   ++trackSeekGeneration;
   cancelPendingTrackSeek?.();
   currentTrackKey = key;
@@ -10002,7 +10005,8 @@ async function selectTrack(key, { welcome = false } = {}) {
   ]);
   if (!musicWelcome) {
     startTrackVideoPlayback(key);
-    setMusicPlaybackKeyboardFocus(true);
+    if (autoplay) setMusicPlaybackKeyboardFocus(true);
+    else trackVideo.keyboardFocused = true; // Space plays, without taking focus while the page opens
   }
   updateTrackButtons();
   renderTopPadGrid();

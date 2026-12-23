@@ -25,7 +25,7 @@ ${room('games', 678, 76, 366, 142, '#d7c3ea', 'Arcade · playable projects', 'ga
 ${room('music', 678, 238, 366, 142, '#c9dfbd', 'Piano · compositions', 'music')}
 ${room('docs', 678, 400, 366, 142, '#d6d6cf', 'Teaching resources · presentations', 'docs')}
 ${room('start', 76, 568, 250, 174, '#d7e7cf', 'Welcome · comfort settings')}
-${room('selected-work', 348, 568, 424, 174, '#e7d5b2', 'Just Speak · Global Conquest')}
+${room('selected-work', 348, 568, 424, 174, '#e7d5b2', 'Just Speak · Toy Piano')}
 ${room('shared-utilities', 794, 568, 250, 174, '#decce2', 'Résumé · email · help')}
 <g aria-hidden="true"><circle cx="560" cy="408" r="21" fill="#8b3656" stroke="#fff" stroke-width="5"/><path d="M549 425L560 445 571 425" fill="#8b3656"/><text x="560" y="474" text-anchor="middle" class="here-title">You are here</text><text x="560" y="498" text-anchor="middle" class="here-detail">Directory</text>
 <text x="560" y="122" text-anchor="middle" class="hall-label">EXPLORE</text><text x="560" y="146" text-anchor="middle" class="hall-label">AT YOUR PACE</text></g></svg>`;

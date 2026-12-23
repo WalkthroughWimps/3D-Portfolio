@@ -53,6 +53,7 @@
 /* A single preview shell owns the rail and the available media rectangle. */
 .start-project-dialog { --preview-rail-width: clamp(164px, 14vw, 218px); --preview-gutter: clamp(12px, 1.7vw, 28px); --preview-accent: #f8b89c; background: #18131a url('../../assets/overlays/overlay-graphics-dark.png') repeat center / 650px; }
 .start-project-dialog[data-project="neotube"] { --preview-accent: var(--blue-tertiary, #82d9f5); --start-video-red: var(--blue-primary, #0b032d); --start-video-blue: var(--blue-tertiary, #82d9f5); background-image: url('../../assets/overlays/overlay-videos-dark.png'); }
+.start-project-dialog[data-project="toy-piano"] { --preview-accent: var(--green-tertiary, #c4ee75); background-image: url('../../assets/overlays/overlay-music-dark.png'); }
 .start-project-dialog[data-project="plunky"] { --preview-accent: var(--purple-tertiary, #d6a7ff); background-image: url('../../assets/overlays/overlay-games-dark.png'); }
 .start-project-shell { display: grid; grid-template-columns: var(--preview-rail-width) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
 .start-project-rail { grid-column: 1; grid-row: 1 / -1; display: flex; flex-direction: column; min-height: 0; gap: 10px; padding: 20px 10px 12px; overflow: hidden; background: #312d41f5; border-right: 1px solid #fff3; color: #fff1d4; font: 14px/1.4 system-ui,sans-serif; }

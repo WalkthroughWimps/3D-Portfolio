@@ -366,6 +366,13 @@
           "inPage": true
         },
         {
+          "id": "preview-toy-piano",
+          "label": "Toy Piano",
+          "path": "index.html",
+          "action": "Open Start and choose Toy Piano in Selected work to view it with the other previews.",
+          "inPage": true
+        },
+        {
           "id": "preview-global-conquest",
           "label": "Global Conquest",
           "path": "index.html",

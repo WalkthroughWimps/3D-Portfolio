@@ -124,7 +124,7 @@ test('recorded track starts without a sampled keyboard instrument', () => {
     console: { log: () => {} }
   };
   runInNewContext(`${source.slice(start, end)}\nstartMIDIPlayback();`, context);
-  assert.match(source, /if \(!welcome\) ensureAudioContextRunning\(\);/);
+  assert.match(source, /autoplay = !welcome[\s\S]*if \(autoplay\) ensureAudioContextRunning\(\);/);
   assert.deepEqual(calls, ['notes', 'audio', 'video']);
   assert.equal(context.playingMIDI, true);
   assert.equal(context.playbackPaused, false);
