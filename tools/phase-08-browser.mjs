@@ -45,7 +45,7 @@ try {
         await page.screenshot({path:result.screenshot});
         result.requiredLocalFailures=requiredLocalFailures([...httpErrors,...failedRequests]);
         const renderedLinks = result.links.filter(link => link.width > 0 && link.height > 0);
-        result.passed=result.mains===1 && !!result.title && !!result.description && errors.length===0 && result.requiredLocalFailures.length===0 && (mode==='nojs' ? renderedLinks.length===(route==='index.html'?6:7)&&renderedLinks.every(link=>link.x>=0&&link.right<=width)&&(route==='index.html'||result.skipPassed):true) && (mode!=='reduced-motion'||result.motionClass);
+        result.passed=result.mains===1 && !!result.title && !!result.description && errors.length===0 && result.requiredLocalFailures.length===0 && (mode==='nojs' ? renderedLinks.length===(route==='index.html'?5:6)&&renderedLinks.every(link=>link.x>=0&&link.right<=width)&&(route==='index.html'||result.skipPassed):true) && (mode!=='reduced-motion'||result.motionClass);
         // Media/fault-injection and external-host failures remain separate from this bounded local shell gate.
       } catch (error) { result.error=String(error); result.passed=false; }
       results.push(result); console.log(mode,route,width,result.passed?'PASS':'FAIL',errors.map(error=>error.message).join('; '));

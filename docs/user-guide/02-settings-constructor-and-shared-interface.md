@@ -58,7 +58,7 @@ Focused media layering/movement belongs to `core/presentation-ui.js`; controls a
 
 `core/page-summary.js` contains shared descriptions and receives actual actions through `registerPageSummaryPoints`. To add a point, register the owner callback, label it accurately and preserve readiness/input guards. Use `getPoiMotion` for navigation timing rather than changing media playback speed.
 
-Selected work spans `core/selected-work.js`, header markup and Start's `start/project-overlays.js`. The featured set currently includes coursebooks, NeoTube, Global Conquest and Plunky. Match visible labels/art to the real launcher; do not invent factual project outcomes.
+Selected work spans `core/selected-work.js`, header markup and Start's `start/project-overlays.js`. The featured set currently includes coursebooks, Global Conquest and Plunky. Match visible labels/art to the real launcher; do not invent factual project outcomes.
 
 ## Verify a shared interface change
 

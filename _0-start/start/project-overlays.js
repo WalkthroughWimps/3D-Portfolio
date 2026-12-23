@@ -6,14 +6,12 @@ import { isAudioAllowed, onAudioConsentChange } from '../../_7-shared-scripts/au
 
 const PROJECTS = Object.freeze({
   coursebooks: { title: 'Just Speak', url: '../../_3-graphics/graphics.html?embed=1&preview=coursebooks', page: '../../_3-graphics/graphics.html', image: 'assets/selected-work/coursebooks.png', kind: 'frame' },
-  neotube: { title: 'NeoTube Studios', page: '../../_2-videos/videos.html', image: 'Videos/videos-page/neotube-studios.jpg', kind: 'video' },
   'global-conquest': { title: 'Global Conquest', url: '../../_3-graphics/shelf/tabletop.html?embed=1', page: '../../_3-graphics/graphics.html', image: 'assets/selected-work/global-conquest.png', kind: 'frame' },
   plunky: { title: 'Go Plunky, Go!', url: '../../games/plinko/index.html?embed=1', page: '../../_4-games/games.html', image: 'games/images/plinko.png', kind: 'game' }
 });
 
 const PROJECT_EXPLAINERS = Object.freeze({
   coursebooks: 'An illustrated coursebook collection for Grades 1–6. Choose a book from the spread to browse its pages.',
-  neotube: 'A reel combining live action, compositing and illustrated settings. Play the video or explore Related work.',
   'global-conquest': 'Map, card and component design in a freeform tabletop. Move the pieces and explore the artwork; no game rules are enforced.',
   plunky: 'A team game with customizable names and tokens. Read the introduction, then press Play when you’re ready.'
 });
@@ -300,7 +298,7 @@ export function mountStartProjectOverlays({ scope, onOpen, onClose, returnLabel 
     dialog.querySelector('.start-work-explainer').textContent = PROJECT_EXPLAINERS[key];
     const source = dialog.querySelector('.start-project-source');
     source.href = new URL(project.page, import.meta.url).href;
-    source.textContent = key === 'coursebooks' ? 'Explore Graphics →' : `Explore ${key === 'neotube' ? 'Videos' : key === 'plunky' ? 'Games' : 'Graphics'} →`;
+    source.textContent = key === 'coursebooks' ? 'Explore Graphics →' : `Explore ${key === 'plunky' ? 'Games' : 'Graphics'} →`;
     for (const link of dialog.querySelectorAll('.start-project-choice')) {
       if (link.dataset.startProject === key) link.setAttribute('aria-current', 'true');
       else link.removeAttribute('aria-current');

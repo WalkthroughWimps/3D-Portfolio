@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updated": "2026-11-21",
+  "updated": "2026-12-23",
   "scope": "Visitor-facing rooms and named entries. In-page items link to their parent section with instructions; no direct destination is implied for an unsupported action.",
   "rooms": [
     {
@@ -99,63 +99,6 @@
           "label": "Notes",
           "path": "_1-about/about.html",
           "action": "Choose the Notes face through the cube or Page summary.",
-          "inPage": true
-        }
-      ]
-    },
-    {
-      "id": "videos",
-      "label": "Videos",
-      "description": "Video & animation studio",
-      "path": "_2-videos/videos.html",
-      "entries": [
-        {
-          "id": "videos",
-          "label": "Videos — Video tablet",
-          "path": "_2-videos/videos.html",
-          "action": "Open the section.",
-          "inPage": false
-        },
-        {
-          "id": "video-online-classes",
-          "label": "Online Classes",
-          "path": "_2-videos/videos.html",
-          "action": "Choose the matching tablet category or current Page summary action.",
-          "inPage": true
-        },
-        {
-          "id": "video-a-list-videos",
-          "label": "A-List Videos",
-          "path": "_2-videos/videos.html",
-          "action": "Choose the matching tablet category or current Page summary action.",
-          "inPage": true
-        },
-        {
-          "id": "video-news-broadcast",
-          "label": "News Broadcast",
-          "path": "_2-videos/videos.html",
-          "action": "Choose the matching tablet category or current Page summary action.",
-          "inPage": true
-        },
-        {
-          "id": "video-neotube-studios",
-          "label": "NeoTube Studios",
-          "path": "_2-videos/videos.html",
-          "action": "Choose the matching tablet category or current Page summary action.",
-          "inPage": true
-        },
-        {
-          "id": "video-music-videos",
-          "label": "Music Videos",
-          "path": "_2-videos/videos.html",
-          "action": "Choose the matching tablet category or current Page summary action.",
-          "inPage": true
-        },
-        {
-          "id": "video-random-vids",
-          "label": "Random Vids",
-          "path": "_2-videos/videos.html",
-          "action": "Choose the matching tablet category or current Page summary action.",
           "inPage": true
         }
       ]
@@ -420,13 +363,6 @@
           "label": "Just Speak",
           "path": "index.html",
           "action": "Open Start and choose Just Speak in Selected work to view it with the other previews.",
-          "inPage": true
-        },
-        {
-          "id": "preview-neotube",
-          "label": "NeoTube Studios",
-          "path": "index.html",
-          "action": "Open Start and choose NeoTube Studios in Selected work to view it with the other previews.",
           "inPage": true
         },
         {

@@ -1,6 +1,6 @@
 import { VIDEO_PRESENTATION_EVENT } from './header.js';
 
-const PROJECTS = new Set(['coursebooks', 'neotube', 'global-conquest', 'plunky']);
+const PROJECTS = new Set(['coursebooks', 'global-conquest', 'plunky']);
 const OVERLAY_STYLE = new URL('../../_0-start/start/project-overlays.css', import.meta.url).href;
 
 export function mountSelectedWork({ root = document, scope, onOpen, onClose } = {}) {

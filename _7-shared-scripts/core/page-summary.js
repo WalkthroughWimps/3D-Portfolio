@@ -10,7 +10,7 @@ const pages = {
     summary: 'Set sound and visual preferences, browse selected work, or continue to the site sections.',
     points: [
       { label: 'Sound & visual controls', selector: '#startNativeControls summary', openDetails: true, description: 'Adjust volume, audio sync, brightness, and contrast before entering the site.' },
-      { label: 'Choose a site section', selector: '#proceedToSite', description: 'Open the section chooser for About, Videos, Graphics, Games, Music, and Docs.' }
+      { label: 'Choose a site section', selector: '#proceedToSite', description: 'Open the section chooser for About, Graphics, Games, Music, and Docs.' }
     ]
   },
   about: {
