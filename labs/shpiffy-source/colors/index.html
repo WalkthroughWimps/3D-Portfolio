@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="data:,">
+<title>Amazon brand colors</title>
+<link rel="stylesheet" href="review.css?v=25372929">
+</head>
+<body>
+<header class="bar">
+  <h1>Amazon brand colors</h1>
+  <div id="editor" role="group" aria-label="Edit colors" hidden></div>
+  <div class="seg brands" role="group" aria-label="Brand">
+    <button type="button" data-brand="tp" aria-pressed="true">Tiny Poke</button>
+    <button type="button" data-brand="tf" aria-pressed="false">Top Fruit</button>
+  </div>
+  <nav aria-label="Views">
+    <a href="#/grid" data-view="grid">All schemes</a>
+    <a href="#/banners" data-view="banners">Banners</a>
+    <a href="#/store" data-view="store">Store page</a>
+    <a href="#/compare" data-view="compare">Compare</a>
+    <a href="#/finalists" data-view="finalists">Finalists <b id="count"></b></a>
+  </nav>
+  <p class="saved" id="saved"></p>
+</header>
+
+<main>
+  <div id="pick" hidden><div id="banner-colors" role="group" aria-label="Colors"></div><div id="pick-top"><div id="banner-pics"></div></div></div>
+  <section id="grid" hidden>
+    <div id="groups"></div>
+  </section>
+  <section id="banners" hidden>
+    <h2 class="vh">Banners</h2>
+        <div id="banner-list"></div>
+  </section>
+  <section id="store" hidden>
+    <h2 class="vh">Store page</h2>
+    <div class="frame" id="store-frame"></div>
+  </section>
+  <section id="compare" hidden>
+    <h2 class="vh">Compare two schemes</h2>
+    <div class="pair">
+      <div><div class="pair-top"><label for="pick-a">First scheme</label><span id="swap-a"></span></div><select id="pick-a"></select><div class="frame" id="cmp-a"></div></div>
+      <div><div class="pair-top"><label for="pick-b">Second scheme</label><span id="swap-b"></span></div><select id="pick-b"></select><div class="frame" id="cmp-b"></div></div>
+    </div>
+  </section>
+  <section id="finalists" hidden>
+    <h2>Your finalists</h2>
+    <div class="grid" id="final-grid"></div>
+    <div class="copybox">
+      <button type="button" class="primary" id="copy">Copy my choices</button>
+      <label for="summary">What gets copied</label>
+      <textarea id="summary" rows="10" readonly></textarea>
+    </div>
+  </section>
+</main>
+
+<div id="full" role="dialog" aria-modal="true" aria-labelledby="f-name" hidden>
+  <div class="f-bar">
+    <button type="button" id="f-back">← Back</button>
+    <span class="f-nav">
+      <button type="button" id="f-prev" aria-label="Previous scheme">‹</button>
+      <span id="f-count"></span>
+      <button type="button" id="f-next" aria-label="Next scheme">›</button>
+    </span>
+    <span class="seg" role="group" aria-label="Brand">
+      <button type="button" data-brand="tp">Tiny Poke</button>
+      <button type="button" data-brand="tf">Top Fruit</button>
+    </span>
+    <span class="seg" role="group" aria-label="Screen size">
+      <button type="button" data-device="computer">Computer</button>
+      <button type="button" data-device="phone">Phone</button>
+    </span>
+    <span class="f-act">
+      <button type="button" class="heart" id="f-fav"></button>
+      <button type="button" id="f-hide">Hide</button>
+    </span>
+  </div>
+  <div class="f-body">
+    <div class="f-stage" id="f-stage"><div class="frame" id="f-frame"></div></div>
+    <aside>
+      <h2 id="f-name" tabindex="-1"></h2>
+      <h3>Colors</h3>
+      <ul id="f-swatches"></ul>
+      <button type="button" id="f-reset">Reset colors</button>
+      <fieldset id="f-brown">
+        <legend>Brown</legend>
+        <label><input type="radio" name="brown" value="text"> Text only</label>
+        <label><input type="radio" name="brown" value="both"> Text and trim</label>
+        <label><input type="radio" name="brown" value="none"> None</label>
+      </fieldset>
+      <label for="f-note">Your notes</label>
+      <textarea id="f-note" rows="4" maxlength="2000"></textarea>
+    </aside>
+  </div>
+</div>
+<div id="toast" role="status"><span></span><button type="button" hidden>Undo</button></div>
+<noscript>This page needs JavaScript turned on.</noscript>
+<script src="picker.js?v=aeba8e99"></script>
+<script src="review.js?v=4acb4b74"></script>
+</body>
+</html>
