@@ -398,8 +398,11 @@ button.dots:hover{border-color:var(--ink)!important}
   .sample .solo .t-text h4{font-size:7.400cqw}
 }
 @media(max-height:600px){#banner-colors,#pick-top{position:static}}
-/* The colors stay in reach while the store page scrolls. */
-@media(min-width:1200px) and (min-height:601px){.bar:has(#editor:not([hidden])){position:sticky;top:0;z-index:3}.bar:has(#editor:not([hidden])) ~ main :is(#pick-top,#banner-colors){top:var(--bar,0)}.bar ~ main #banner-colors{max-height:calc(100vh - var(--bar,0px))}}
+/* The header and the option rows stay put while the page scrolls under them. */
+@media(min-width:801px) and (min-height:601px){.bar{position:sticky;top:0;z-index:3}#pick-top,#banner-colors{top:var(--bar,0px)}#banner-colors{max-height:calc(100vh - var(--bar,0px))}}
+/* Solid past both ends, so the blue "In use" outline can't show beside it. */
+#pick-top{box-shadow:-22px 0 #fafafa,40px 0 #fafafa}
+@media(max-width:800px){#pick-top{box-shadow:-10px 0 #fafafa,12px 0 #fafafa}}
 @media(max-width:560px){
   .grid{grid-template-columns:minmax(0,1fr)}
   .f-bar{gap:6px 4px}
@@ -414,3 +417,39 @@ main:has(#banner-colors[hidden]){display:block!important}
 .s-ledge img.wrapped{width:15cqw;height:12cqw;object-fit:contain}
 .s-ledge>span{width:15cqw}
 .t-candy.wrapped{left:4cqw;width:auto;height:18cqw;max-width:22cqw;object-fit:contain;transform:rotate(-14deg)}
+/* Same scrollbar as the 3D portfolio's panels: 32px wide, 3px edge, 12px corners. */
+@media(min-width:801px) and (hover:hover){
+  html{overflow-y:scroll}
+  html:has(body.locked){overflow:hidden}
+  html::-webkit-scrollbar,.f-stage::-webkit-scrollbar{width:32px;height:32px}
+  html::-webkit-scrollbar-track,.f-stage::-webkit-scrollbar-track{background:var(--fill);border-left:1px solid var(--line)}
+  html::-webkit-scrollbar-thumb,.f-stage::-webkit-scrollbar-thumb{min-height:44px;border:3px solid var(--fill);border-radius:12px;background:#a9adb7}
+  html::-webkit-scrollbar-thumb:hover,.f-stage::-webkit-scrollbar-thumb:hover{background:var(--mute)}
+}
+/* Pop-ups on the end products open inward, so none run off the side of the page. */
+.b-frame .s-spot:first-child .s-tip{left:0;transform:none}
+.b-frame .s-spot:last-child .s-tip{left:auto;right:0;transform:none}
+/* The color swap button: the same on banners, cards, Compare and the store page. */
+.swap{display:inline-flex;align-items:center;gap:4px;flex:none;min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:16px;background:#fff;color:var(--mute);font-weight:500}
+.pick-group .swap{min-height:40px;justify-self:start;border-radius:20px}
+.pair-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.pair .pair-top label{margin:0}
+.parts{margin-left:0}
+.parts .part{width:30px;min-width:30px;height:28px;min-height:28px;font-size:12px}
+/* On narrow cards the swap button already shows the colors, so the name gets the room. */
+.card{container-type:inline-size}
+@container (max-width:310px){.row .strip{display:none}.row{justify-content:space-between}}
+/* Sizes from the real photos. Every wrapper is about as long as the others (the pictures carry the small differences),
+   and beside a bag a wrapper is about half the bag's width and a loose candy a little less. */
+.wrap.tp:not(.real) .s-art img{width:auto;height:25.500cqw;margin-left:0;translate:-50%}
+.t-candy{width:15cqw}
+.t-candy.wrapped{height:17cqw;left:5cqw;max-width:none}
+.s-scene.tp{--bag:16.500cqw}.s-scene.tp.n3{--bag:22cqw}.s-scene.tp.n4{--bag:19cqw}
+.s-scene.tp .s-ledge img{width:calc(var(--bag)*.52);margin-top:-3cqw}
+.s-scene.tp .s-ledge img.wrapped{width:calc(var(--bag)*.52);height:calc(var(--bag)*.6)}
+@media(max-width:560px){.wrap.tp:not(.real) .s-art img{height:36cqw}.s-scene.tp{--bag:24cqw}.s-scene.tp.n3{--bag:31cqw}.s-scene.tp.n4{--bag:25cqw}}
+/* Color tiles: short enough that every wrapper keeps its true size beside the others. */
+.wrap.tp.d-tiles:not(.real) .s-art img{height:22cqw!important}
+/* The straight AI bars need a little air, or the fan reads as one long bar. */
+.candy.ai.tp .s-art img{width:15.500cqw;margin-left:-7.750cqw;transform:rotate(calc(var(--i)*33deg))}
+@media(max-width:560px){.candy.ai.tp .s-art img{width:26cqw;margin-left:-13cqw}}
